@@ -21,6 +21,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
+import { MobileNav } from "@/components/layout/mobile-nav";
 
 export default function DiscoveryPage() {
   const [activeTab, setActiveTab] = useState<"business" | "hashtag" | "quota" | "errors">("business");
@@ -123,11 +126,13 @@ export default function DiscoveryPage() {
   };
 
   // Handle Error Resolver
-  const handleResolveError = async () => {
-    if (!errorCode.trim()) return;
+  const handleResolveError = async (overrideCode?: string, overrideSubcode?: string) => {
+    const targetCode = (overrideCode ?? errorCode).trim();
+    const targetSubcode = (overrideSubcode ?? errorSubcode).trim();
+    if (!targetCode) return;
     try {
-      let url = `/api/meta/discovery?action=error_resolver&code=${encodeURIComponent(errorCode.trim())}`;
-      if (errorSubcode.trim()) url += `&subcode=${encodeURIComponent(errorSubcode.trim())}`;
+      let url = `/api/meta/discovery?action=error_resolver&code=${encodeURIComponent(targetCode)}`;
+      if (targetSubcode) url += `&subcode=${encodeURIComponent(targetSubcode)}`;
       const res = await fetch(url);
       const data = await res.json();
       setErrorResult(data);
@@ -143,7 +148,13 @@ export default function DiscoveryPage() {
   }, [activeTab]);
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 sm:p-6 space-y-6 pb-24 max-w-7xl mx-auto w-full">
+    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans">
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        <Header />
+
+        <main className="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl mx-auto w-full">
       {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
@@ -653,7 +664,7 @@ export default function DiscoveryPage() {
               </div>
 
               <Button
-                onClick={handleResolveError}
+                onClick={() => handleResolveError()}
                 disabled={!errorCode.trim()}
                 className="w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold"
               >
@@ -710,7 +721,7 @@ export default function DiscoveryPage() {
                   onClick={() => {
                     setErrorCode(item.c);
                     setErrorSubcode(item.s);
-                    handleResolveError();
+                    handleResolveError(item.c, item.s);
                   }}
                   className="text-[11px] py-1 px-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
                 >
@@ -721,6 +732,10 @@ export default function DiscoveryPage() {
           </div>
         </div>
       )}
+        </main>
+      </div>
+
+      <MobileNav />
     </div>
   );
 }

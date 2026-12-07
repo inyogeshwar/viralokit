@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/server";
 import { publishSingleImage, publishCarousel, publishReel, publishStory } from "@/lib/meta/publishing";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
+import { sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // max 5 min for Vercel Cron
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    const supabase = await createClient();
+    const supabase = createServiceRoleClient();
 
     // 1. Fetch scheduled posts that are due
     const { data: posts, error: fetchError } = await supabase
@@ -49,21 +50,34 @@ export async function GET(request: Request) {
 
     // 2. Process each post
     for (const post of posts) {
+      let claimed = false;
       try {
-        // Mark as processing
-        await supabase
+        // Atomically claim as processing so concurrent cron runs never double-publish
+        const { data: claimedRow } = await supabase
           .from("posts")
           .update({ status: "processing" })
           .eq("id", post.id)
-          .eq("user_id", post.user_id);
+          .eq("user_id", post.user_id)
+          .eq("status", "scheduled")
+          .select("id")
+          .maybeSingle();
 
-        const credentials = await getUserInstagramCredentials(post.user_id);
+        if (!claimedRow) {
+          results.push({ id: post.id, status: "skipped" });
+          continue;
+        }
+        claimed = true;
+
+        const credentials = await getUserInstagramCredentials(post.user_id, { useServiceRole: true });
         if (!credentials) {
           throw new Error("No Instagram credentials found for user.");
         }
 
-        const media = (post.post_media as any[]).sort((a, b) => a.position - b.position);
-        const imageUrls = media.map(m => m.secure_url);
+        const media = ((post.post_media as any[]) || []).sort((a, b) => a.position - b.position);
+        const imageUrls = media.map((m) => m.secure_url).filter(Boolean);
+        if (imageUrls.length === 0) {
+          throw new Error("No media assets attached to scheduled post.");
+        }
 
         let result;
         if (post.media_type === "IMAGE") {
@@ -95,13 +109,15 @@ export async function GET(request: Request) {
 
         results.push({ id: post.id, status: "success" });
       } catch (err: any) {
-        // Update post with failure
-        await supabase
-          .from("posts")
-          .update({ status: "failed" })
-          .eq("id", post.id);
+        if (claimed) {
+          await supabase
+            .from("posts")
+            .update({ status: "failed" })
+            .eq("id", post.id)
+            .eq("user_id", post.user_id);
+        }
 
-        results.push({ id: post.id, status: "failed", error: err.message });
+        results.push({ id: post.id, status: "failed", error: sanitizeErrorMessage(err, "Publish failed") });
       }
     }
 
@@ -112,7 +128,10 @@ export async function GET(request: Request) {
     });
   } catch (err: any) {
     console.error("Cron publish error:", err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeErrorMessage(err, "Scheduled publish job failed.") },
+      { status: 500 }
+    );
   }
 }
 

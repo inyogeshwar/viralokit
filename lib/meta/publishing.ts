@@ -88,6 +88,10 @@ async function waitForContainer(
     }
     await new Promise((res) => setTimeout(res, delayMs));
   }
+
+  throw new MetaApiError(
+    "Media container processing timed out before reaching FINISHED state. Please retry publishing."
+  );
 }
 
 export async function publishSingleImage(

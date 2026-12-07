@@ -3,13 +3,16 @@ import assert from "node:assert";
 import {
   sanitizeErrorMessage,
   sanitizePromptInput,
+  sanitizeRedirectPath,
+  isValidMetaId,
+  isValidMetaUsername,
   isSafePublicUrl,
 } from "../lib/security/sanitize";
 import { isAuthorizedUser } from "../lib/config";
 
 // To run this test suite:
 // npx tsx tests/security.test.ts
-// The HTTP checks are skipped when no server is running at BASE_URL.
+// HTTP checks call t.skip() when no server is running at BASE_URL.
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
@@ -22,12 +25,14 @@ describe("Unauthenticated Rejection", () => {
     { method: "GET", path: "/api/meta/oauth/start" },
     { method: "GET", path: "/api/meta/discovery" },
     { method: "GET", path: "/api/meta/dm" },
+    { method: "GET", path: "/api/meta/conversations" },
+    { method: "GET", path: "/api/meta/posts" },
     { method: "GET", path: "/api/cloudinary/storage" },
     { method: "GET", path: "/api/ai/analyze-image" },
   ];
 
   for (const endpoint of protectedEndpoints) {
-    test(`Should reject unauthenticated ${endpoint.method} request to ${endpoint.path}`, async () => {
+    test(`Should reject unauthenticated ${endpoint.method} request to ${endpoint.path}`, async (t) => {
       try {
         const response = await fetch(`${BASE_URL}${endpoint.path}`, {
           method: endpoint.method,
@@ -40,7 +45,7 @@ describe("Unauthenticated Rejection", () => {
       } catch (err: any) {
         const errorCode = err.cause?.code || err.cause?.errors?.[0]?.code || err.code;
         if (errorCode === "ECONNREFUSED") {
-          console.warn(`[SKIPPED] Server is not running at ${BASE_URL}.`);
+          t.skip(`Server is not running at ${BASE_URL}`);
         } else {
           throw err;
         }
@@ -92,20 +97,46 @@ describe("Prompt Injection Filtering", () => {
 });
 
 describe("SSRF URL Validation", () => {
-  test("rejects private and loopback addresses", async () => {
+  test("rejects private, loopback, and IPv4-mapped IPv6 addresses", async () => {
     assert.strictEqual(await isSafePublicUrl("http://127.0.0.1:3000"), false);
+    assert.strictEqual(await isSafePublicUrl("https://[::ffff:127.0.0.1]/secret"), false);
+    assert.strictEqual(await isSafePublicUrl("https://[0:0:0:0:0:0:0:1]/secret"), false);
+    assert.strictEqual(await isSafePublicUrl("https://user:pass@res.cloudinary.com/a.png"), false);
     assert.strictEqual(await isSafePublicUrl("http://169.254.169.254/latest/meta-data"), false);
     assert.strictEqual(await isSafePublicUrl("https://10.0.0.5/image.png"), false);
     assert.strictEqual(await isSafePublicUrl("http://example.com/image.png"), false);
   });
 
-  test("allows ordinary public HTTPS URLs", async () => {
+  test("allows ordinary public HTTPS URLs when DNS resolves", async (t) => {
+    const { lookup } = await import("node:dns/promises");
+    try {
+      await lookup("res.cloudinary.com");
+    } catch {
+      t.skip("DNS unavailable in current environment");
+      return;
+    }
     assert.strictEqual(await isSafePublicUrl("https://res.cloudinary.com/demo/image.png"), true);
   });
 });
 
+describe("Redirect & Meta ID Validation", () => {
+  test("sanitizeRedirectPath blocks open redirects", () => {
+    assert.strictEqual(sanitizeRedirectPath("https://evil.com"), "/dashboard");
+    assert.strictEqual(sanitizeRedirectPath("//evil.com"), "/dashboard");
+    assert.strictEqual(sanitizeRedirectPath("/\\evil.com"), "/dashboard");
+    assert.strictEqual(sanitizeRedirectPath("/posts?tab=scheduled"), "/posts?tab=scheduled");
+  });
+
+  test("Meta ID and username validators reject path traversal characters", () => {
+    assert.strictEqual(isValidMetaId("17841400123456"), true);
+    assert.strictEqual(isValidMetaId("123/../../me"), false);
+    assert.strictEqual(isValidMetaUsername("@viralokit.app"), true);
+    assert.strictEqual(isValidMetaUsername("user?fields=secret"), false);
+  });
+});
+
 describe("OAuth Callback Safety", () => {
-  test("callback rejects missing or invalid state parameter", async () => {
+  test("callback rejects missing or invalid state parameter", async (t) => {
     try {
       const response = await fetch(
         `${BASE_URL}/api/meta/oauth/callback?code=fake_code&state=invalid_state`,
@@ -116,7 +147,11 @@ describe("OAuth Callback Safety", () => {
       assert.ok(location.includes("error="));
     } catch (err: any) {
       const errorCode = err.cause?.code || err.cause?.errors?.[0]?.code || err.code;
-      if (errorCode !== "ECONNREFUSED") throw err;
+      if (errorCode === "ECONNREFUSED") {
+        t.skip(`Server is not running at ${BASE_URL}`);
+      } else {
+        throw err;
+      }
     }
   });
 });

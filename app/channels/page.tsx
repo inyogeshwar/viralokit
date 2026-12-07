@@ -48,7 +48,7 @@ export default function ChannelsPage() {
   const [fbPhotoUrl, setFbPhotoUrl] = useState("");
   const [fbPhotoCaption, setFbPhotoCaption] = useState("");
   const [isPostingFb, setIsPostingFb] = useState(false);
-  const [fbMode, setFbMode] = useState<"status" | "photo">("status");
+  const [fbMode, setFbMode] = useState<"post" | "photo">("post");
 
   // Fetch capabilities & user
   const { data: authData } = useQuery({
@@ -208,7 +208,7 @@ export default function ChannelsPage() {
     setIsPostingFb(true);
     try {
       const payload: any = { action: fbMode };
-      if (fbMode === "status") {
+      if (fbMode === "post") {
         if (!fbPostText.trim()) {
           toast.error("Please enter status update text.");
           setIsPostingFb(false);
@@ -554,8 +554,8 @@ export default function ChannelsPage() {
                   <div className="flex items-center bg-zinc-900 p-1 rounded-xl text-xs">
                     <button
                       type="button"
-                      onClick={() => setFbMode("status")}
-                      className={`px-3 py-1 rounded-lg ${fbMode === "status" ? "bg-blue-600 text-white font-semibold" : "text-zinc-400"}`}
+                      onClick={() => setFbMode("post")}
+                      className={`px-3 py-1 rounded-lg ${fbMode === "post" ? "bg-blue-600 text-white font-semibold" : "text-zinc-400"}`}
                     >
                       Status / Link
                     </button>
@@ -570,7 +570,7 @@ export default function ChannelsPage() {
                 </div>
 
                 <form onSubmit={handlePostFb} className="space-y-3">
-                  {fbMode === "status" ? (
+                  {fbMode === "post" ? (
                     <>
                       <textarea
                         rows={4}

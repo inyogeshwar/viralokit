@@ -22,12 +22,19 @@ async function executePublishPost(
     throw new Error("No media assets found for this post.");
   }
 
-  // Mark as processing to avoid duplicate runs
-  await supabase
+  // Atomically claim the scheduled row as processing to prevent concurrent duplicate publishes
+  const { data: claimed } = await supabase
     .from("posts")
     .update({ status: "processing" })
     .eq("id", post.id)
-    .eq("user_id", post.user_id);
+    .eq("user_id", post.user_id)
+    .eq("status", "scheduled")
+    .select("id")
+    .maybeSingle();
+
+  if (!claimed) {
+    throw new Error("Post is already being processed or has been published.");
+  }
 
   try {
     let result;

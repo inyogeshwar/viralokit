@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generateCaptionWithAi, CaptionTone, CaptionAction } from "@/lib/ai/caption-generator";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { createClient } from "@/lib/supabase/server";
-import { sanitizePromptInput, sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { sanitizePromptInput, sanitizeErrorMessage, isSafePublicUrl } from "@/lib/security/sanitize";
 
 const captionSchema = z.object({
   context: z.string().max(1000).default(""),
@@ -50,6 +50,13 @@ export async function POST(request: Request) {
     } = validated.data;
 
     const effectiveApiKey = bodyApiKey?.trim() || headerApiKey;
+
+    if (imageUrl && !(await isSafePublicUrl(imageUrl))) {
+      return NextResponse.json(
+        { error: "Invalid or restricted image URL. Only public HTTPS URLs are permitted." },
+        { status: 400 }
+      );
+    }
 
     // Sanitize user inputs to neutralize prompt injection attacks
     const sanitizedContext = sanitizePromptInput(context, 1000);

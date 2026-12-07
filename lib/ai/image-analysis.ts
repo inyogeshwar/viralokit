@@ -51,11 +51,8 @@ export async function analyzeImageWithAi(
   const chosenModel = modelId || "gemini-3.5-flash";
 
   try {
-    const imgRes = await fetch(imageUrl);
-    if (!imgRes.ok) throw new Error("Unable to fetch image for analysis");
-    const imgBuffer = await imgRes.arrayBuffer();
-    const base64Data = Buffer.from(imgBuffer).toString("base64");
-    const mimeType = imgRes.headers.get("content-type") || "image/jpeg";
+    const { safeFetchExternalImage } = await import("@/lib/security/sanitize");
+    const { base64: base64Data, mimeType } = await safeFetchExternalImage(imageUrl);
 
     jsonText = await generateWithGemini(
       ANALYSIS_PROMPT,

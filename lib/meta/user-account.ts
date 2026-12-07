@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { decryptToken } from "@/lib/security/encryption";
 import { config } from "@/lib/config";
 
@@ -14,6 +14,21 @@ export interface UserMetaCredentials {
 
 export type UserInstagramCredentials = UserMetaCredentials;
 
+function mapDbAccountToCredentials(account: any): UserMetaCredentials {
+  const accessToken = decryptToken(account.access_token_encrypted);
+  const caps = (account.capabilities_json as any) || {};
+
+  return {
+    instagramUserId: account.instagram_user_id,
+    accessToken,
+    username: account.username,
+    pageId: caps.page_id || null,
+    pageAccessToken: caps.page_access_token ? decryptToken(caps.page_access_token) : null,
+    threadsUserId: caps.threads_user_id || null,
+    threadsAccessToken: caps.threads_access_token ? decryptToken(caps.threads_access_token) : null,
+  };
+}
+
 /**
  * Retrieves and decrypts the connected Meta/Instagram/Threads account credentials
  * for a given user. Environment fallback is opt-in for trusted server contexts only;
@@ -21,31 +36,22 @@ export type UserInstagramCredentials = UserMetaCredentials;
  */
 export async function getUserInstagramCredentials(
   userId?: string,
-  options?: { allowEnvironmentFallback?: boolean }
+  options?: { allowEnvironmentFallback?: boolean; useServiceRole?: boolean }
 ): Promise<UserMetaCredentials | null> {
   const allowEnv = options?.allowEnvironmentFallback === true;
   try {
     if (userId) {
-      const supabase = await createClient();
+      const supabase = options?.useServiceRole ? createServiceRoleClient() : await createClient();
       const { data: account, error } = await supabase
         .from("instagram_accounts")
         .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
         .eq("user_id", userId)
-        .single();
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (!error && account && account.access_token_encrypted) {
-        const accessToken = decryptToken(account.access_token_encrypted);
-        const caps = (account.capabilities_json as any) || {};
-
-        return {
-          instagramUserId: account.instagram_user_id,
-          accessToken,
-          username: account.username,
-          pageId: caps.page_id || config.meta.facebookPageId || null,
-          pageAccessToken: caps.page_access_token ? decryptToken(caps.page_access_token) : (config.meta.facebookPageAccessToken || accessToken),
-          threadsUserId: caps.threads_user_id || config.threads.userId || null,
-          threadsAccessToken: caps.threads_access_token ? decryptToken(caps.threads_access_token) : (config.threads.accessToken || null),
-        };
+        return mapDbAccountToCredentials(account);
       }
     }
 
@@ -81,4 +87,54 @@ export async function getUserInstagramCredentials(
 
     return null;
   }
+}
+
+/**
+ * Resolves tenant Meta credentials for an incoming Meta webhook `entry.id`
+ * (matches `instagram_user_id` or stored `capabilities_json.page_id`).
+ * Falls back to configured environment credentials only if `entry.id` matches them.
+ */
+export async function getTenantCredentialsByMetaId(metaEntryId: string): Promise<UserMetaCredentials | null> {
+  if (!metaEntryId) return null;
+
+  try {
+    const supabase = createServiceRoleClient();
+    const { data: igMatch } = await supabase
+      .from("instagram_accounts")
+      .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
+      .eq("instagram_user_id", metaEntryId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (igMatch?.access_token_encrypted) {
+      return mapDbAccountToCredentials(igMatch);
+    }
+
+    const { data: pageMatch } = await supabase
+      .from("instagram_accounts")
+      .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
+      .eq("capabilities_json->>page_id", metaEntryId)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (pageMatch?.access_token_encrypted) {
+      return mapDbAccountToCredentials(pageMatch);
+    }
+  } catch (err) {
+    console.warn("Webhook tenant DB lookup failed:", err);
+  }
+
+  // Only allow env fallback when the webhook entry ID actually belongs to configured env account
+  const matchesEnv =
+    metaEntryId === config.meta.defaultUserId ||
+    metaEntryId === config.meta.instagramId ||
+    metaEntryId === config.meta.facebookPageId;
+
+  if (matchesEnv) {
+    return getUserInstagramCredentials(undefined, { allowEnvironmentFallback: true });
+  }
+
+  return null;
 }

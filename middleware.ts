@@ -7,11 +7,20 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const ip = getClientIp(request.headers);
 
+  // Skip middleware rate-limiting and cookie session overhead for webhooks and cron triggers
+  if (pathname.startsWith("/api/meta/webhook") || pathname.startsWith("/api/cron/")) {
+    return NextResponse.next({ request });
+  }
+
   // 1. PRODUCTION RATE LIMITING (Layer 1 Defense against abuse and DoS)
   if (pathname.startsWith("/api/")) {
     let tier: RateLimitTier = RATE_LIMIT_TIERS.GENERAL_API;
 
-    if (pathname.startsWith("/api/auth/")) {
+    if (
+      pathname.startsWith("/api/auth/login") ||
+      pathname.startsWith("/api/auth/callback") ||
+      pathname.startsWith("/api/auth/logout")
+    ) {
       tier = RATE_LIMIT_TIERS.AUTH;
     } else if (pathname.startsWith("/api/ai/")) {
       tier = RATE_LIMIT_TIERS.AI_PROXY;
@@ -78,6 +87,10 @@ export async function middleware(request: NextRequest) {
     "/analytics",
     "/ai-analysis",
     "/settings",
+    "/automations",
+    "/channels",
+    "/discovery",
+    "/messages",
   ];
 
   const isPageProtected = protectedRoutes.some((route) => pathname.startsWith(route));
@@ -98,6 +111,7 @@ export async function middleware(request: NextRequest) {
   if (isPageProtected && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
     return NextResponse.redirect(url);
   }
 
@@ -112,6 +126,10 @@ export const config = {
     "/analytics/:path*",
     "/ai-analysis/:path*",
     "/settings/:path*",
+    "/automations/:path*",
+    "/channels/:path*",
+    "/discovery/:path*",
+    "/messages/:path*",
     "/api/auth/:path*",
     "/api/meta/:path*",
     "/api/cloudinary/:path*",

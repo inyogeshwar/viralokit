@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { config, getMetaGraphUrl } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 import { encryptToken } from "@/lib/security/encryption";
+import { sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
@@ -45,26 +46,38 @@ export async function GET(request: NextRequest) {
 
     let longLivedToken = "";
     let expiresIn = 5184000;
-    let igAccount: { id: string; username?: string; profile_picture_url?: string } | null = null;
+    let igAccount: {
+      id: string;
+      username?: string;
+      profile_picture_url?: string | null;
+      pageId?: string | null;
+      pageAccessToken?: string | null;
+    } | null = null;
 
-    // 1. Try Instagram Business Login token exchange first
-    const igForm = new URLSearchParams({
-      client_id: instagramAppId,
-      client_secret: instagramAppSecret,
-      grant_type: "authorization_code",
-      redirect_uri: redirectUri,
-      code: code,
-    });
+    let igTokenData: any = null;
+    let igTokenOk = false;
 
-    const igTokenRes = await fetch("https://api.instagram.com/oauth/access_token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: igForm.toString(),
-    });
+    // 1. Try Instagram Business Login token exchange when IG app credentials exist
+    if (instagramAppId && instagramAppSecret) {
+      const igForm = new URLSearchParams({
+        client_id: instagramAppId,
+        client_secret: instagramAppSecret,
+        grant_type: "authorization_code",
+        redirect_uri: redirectUri,
+        code: code,
+      });
 
-    const igTokenData = await igTokenRes.json();
+      const igTokenRes = await fetch("https://api.instagram.com/oauth/access_token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: igForm.toString(),
+      });
 
-    if (igTokenRes.ok && igTokenData.access_token) {
+      igTokenData = await igTokenRes.json();
+      igTokenOk = igTokenRes.ok && Boolean(igTokenData?.access_token);
+    }
+
+    if (igTokenOk && igTokenData?.access_token) {
       const shortToken = igTokenData.access_token;
       const userId = String(igTokenData.user_id || "");
 
@@ -129,7 +142,7 @@ export async function GET(request: NextRequest) {
       longLivedToken = exchangeData.access_token;
       expiresIn = exchangeData.expires_in || 5184000;
 
-      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
+      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=id,access_token,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
         longLivedToken
       )}`;
       const accountsRes = await fetch(accountsUrl);
@@ -138,7 +151,11 @@ export async function GET(request: NextRequest) {
       if (accountsData.data && Array.isArray(accountsData.data)) {
         for (const page of accountsData.data) {
           if (page.instagram_business_account?.id) {
-            igAccount = page.instagram_business_account;
+            igAccount = {
+              ...page.instagram_business_account,
+              pageId: page.id || null,
+              pageAccessToken: page.access_token || null,
+            };
             break;
           }
         }
@@ -154,12 +171,24 @@ export async function GET(request: NextRequest) {
 
     const encryptedToken = encryptToken(longLivedToken);
     const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+    const capabilitiesJson: Record<string, any> = {};
+    if (igAccount.pageId) capabilitiesJson.page_id = igAccount.pageId;
+    if (igAccount.pageAccessToken) {
+      capabilitiesJson.page_access_token = encryptToken(igAccount.pageAccessToken);
+    }
 
     const { data: existingAccount } = await supabase
       .from("instagram_accounts")
-      .select("id")
+      .select("id, capabilities_json")
       .eq("user_id", user.id)
+      .order("updated_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
+
+    const mergedCapabilities = {
+      ...((existingAccount?.capabilities_json as Record<string, any>) || {}),
+      ...capabilitiesJson,
+    };
 
     if (existingAccount) {
       const { error: updateError } = await supabase
@@ -170,8 +199,10 @@ export async function GET(request: NextRequest) {
           profile_picture_url: igAccount.profile_picture_url || null,
           access_token_encrypted: encryptedToken,
           token_expires_at: expiresAt,
+          ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
           updated_at: new Date().toISOString(),
         })
+        .eq("id", existingAccount.id)
         .eq("user_id", user.id);
       
       if (updateError) throw new Error(updateError.message);
@@ -185,6 +216,7 @@ export async function GET(request: NextRequest) {
           profile_picture_url: igAccount.profile_picture_url || null,
           access_token_encrypted: encryptedToken,
           token_expires_at: expiresAt,
+          ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
         });
         
       if (insertError) throw new Error(insertError.message);
@@ -197,6 +229,8 @@ export async function GET(request: NextRequest) {
 
   } catch (err: any) {
     console.error("Meta OAuth Callback Error:", err);
-    return redirectWithClearedState(`${config.app.url}/settings?error=${encodeURIComponent(err?.message || "Failed to connect account")}`);
+    return redirectWithClearedState(
+      `${config.app.url}/settings?error=${encodeURIComponent(sanitizeErrorMessage(err, "Failed to connect account"))}`
+    );
   }
 }

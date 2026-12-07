@@ -61,13 +61,10 @@ export async function generateCaptionWithAi({
   // 1. If Image is provided, use Google Gemini Multimodal Vision!
   if (imageUrl) {
     try {
-      const imgRes = await fetch(imageUrl);
-      if (imgRes.ok) {
-        const imgBuffer = await imgRes.arrayBuffer();
-        const base64Data = Buffer.from(imgBuffer).toString("base64");
-        const mimeType = imgRes.headers.get("content-type") || "image/jpeg";
+      const { safeFetchExternalImage } = await import("@/lib/security/sanitize");
+      const { base64: base64Data, mimeType } = await safeFetchExternalImage(imageUrl);
 
-        const visionPrompt = `
+      const visionPrompt = `
 You are an expert Instagram creator. Look closely at this image.
 Write a clean, aesthetic, high-engagement Instagram caption matching this exact visual and vibe.
 
@@ -93,12 +90,11 @@ Return ONLY a valid JSON object matching this schema without markdown:
 }
 `;
 
-        jsonText = await generateWithGemini(
-          visionPrompt,
-          { data: base64Data, mimeType },
-          { maxOutputTokens: 1000, temperature: 0.6, model: chosenModel, apiKey }
-        );
-      }
+      jsonText = await generateWithGemini(
+        visionPrompt,
+        { data: base64Data, mimeType },
+        { maxOutputTokens: 1000, temperature: 0.6, model: chosenModel, apiKey }
+      );
     } catch (visionErr: any) {
       console.warn("Direct Gemini Vision error, falling back to text prompt:", visionErr);
       if (visionErr?.message?.includes("API key")) {

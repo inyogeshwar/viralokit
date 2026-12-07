@@ -43,43 +43,85 @@ export function sanitizePromptInput(input: unknown, maxLength = 1000): string {
   return sanitized.trim();
 }
 
+import { isIPv4, isIPv6 } from "node:net";
+
+/**
+ * Normalizes an IPv6 literal/mapped address so IPv4-mapped IPv6 forms
+ * (e.g. ::ffff:127.0.0.1 or ::ffff:7f00:1) are checked against IPv4 rules too.
+ */
+function extractMappedIpv4(ip: string): string | null {
+  const dottedMatch = ip.match(/^(?:0{0,4}:){5}ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i)
+    || ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);
+  if (dottedMatch && isIPv4(dottedMatch[1])) {
+    return dottedMatch[1];
+  }
+
+  const hexMatch = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+  if (hexMatch) {
+    const hi = parseInt(hexMatch[1], 16);
+    const lo = parseInt(hexMatch[2], 16);
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+
+  return null;
+}
+
 /**
  * Returns true for private, loopback, link-local, metadata or unspecified addresses.
  * Shared by literal IPs and DNS results so hostnames resolving internally are rejected.
  */
 function isForbiddenAddress(address: string): boolean {
-  const ip = address.toLowerCase().replace(/^\[|\]$/g, "");
+  const ip = address.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
 
-  if (ip === "::1" || ip === "::" || ip.startsWith("fc") || ip.startsWith("fd") || ip.startsWith("fe80")) {
-    return true;
+  const mappedV4 = extractMappedIpv4(ip);
+  const ipv4Candidate = mappedV4 || (isIPv4(ip) ? ip : null);
+  if (ipv4Candidate) {
+    const [o1, o2] = ipv4Candidate.split(".").map(Number);
+    return (
+      o1 === 0 ||
+      o1 === 127 ||
+      o1 === 10 ||
+      (o1 === 100 && o2 >= 64 && o2 <= 127) ||
+      (o1 === 172 && o2 >= 16 && o2 <= 31) ||
+      (o1 === 192 && o2 === 168) ||
+      (o1 === 169 && o2 === 254) ||
+      o1 >= 224
+    );
   }
 
-  const parts = ip.split(".");
-  if (parts.length !== 4 || parts.some((p) => !/^\d+$/.test(p))) return false;
+  if (isIPv6(ip)) {
+    // Canonical check for expanded loopback/unspecified forms
+    if (
+      ip === "::1" ||
+      ip === "::" ||
+      /^(0{1,4}:){7}0{0,3}1$/.test(ip) ||
+      /^(0{1,4}:){7}0{1,4}$/.test(ip) ||
+      ip.startsWith("fc") ||
+      ip.startsWith("fd") ||
+      ip.startsWith("fe80") ||
+      ip.startsWith("fe9") ||
+      ip.startsWith("fea") ||
+      ip.startsWith("feb") ||
+      ip.startsWith("ff")
+    ) {
+      return true;
+    }
+  }
 
-  const [o1, o2] = parts.map(Number);
-  return (
-    o1 === 0 ||
-    o1 === 127 ||
-    o1 === 10 ||
-    (o1 === 172 && o2 >= 16 && o2 <= 31) ||
-    (o1 === 192 && o2 === 168) ||
-    (o1 === 169 && o2 === 254) ||
-    o1 >= 224
-  );
+  return false;
 }
 
 /**
  * Validate that an external URL is safe for server-side fetching (SSRF protection).
- * Rejects private networks, loopbacks, link-local addresses, and cloud metadata APIs.
+ * Rejects private networks, loopbacks, link-local addresses, credentials-in-URL, and cloud metadata APIs.
  * Resolves DNS names and validates every returned address to limit rebinding risk.
  */
 export async function isSafePublicUrl(urlString: string): Promise<boolean> {
   try {
     const parsed = new URL(urlString);
 
-    // 1. Enforce HTTPS only
-    if (parsed.protocol !== "https:") {
+    // 1. Enforce HTTPS only without embedded credentials
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
       return false;
     }
 
@@ -113,7 +155,74 @@ export async function isSafePublicUrl(urlString: string): Promise<boolean> {
 }
 
 /**
- * Return a safe error message without exposing database schema, internal file paths, or stack traces.
+ * Safely fetch an external image with SSRF protection, redirect blocking, MIME check, and size cap.
+ */
+export async function safeFetchExternalImage(
+  imageUrl: string,
+  maxBytes = 10 * 1024 * 1024
+): Promise<{ base64: string; mimeType: string }> {
+  if (!(await isSafePublicUrl(imageUrl))) {
+    throw new Error("Invalid or restricted image URL. Only public HTTPS URLs are permitted.");
+  }
+
+  const res = await fetch(imageUrl, {
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Unable to fetch image (HTTP ${res.status}).`);
+  }
+
+  const contentType = (res.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (!contentType.startsWith("image/")) {
+    throw new Error("URL did not return a valid image content type.");
+  }
+
+  const contentLength = Number(res.headers.get("content-length") || "0");
+  if (contentLength > maxBytes) {
+    throw new Error("External image exceeds maximum allowed size.");
+  }
+
+  const arrayBuffer = await res.arrayBuffer();
+  if (arrayBuffer.byteLength > maxBytes) {
+    throw new Error("External image exceeds maximum allowed size.");
+  }
+
+  return {
+    base64: Buffer.from(arrayBuffer).toString("base64"),
+    mimeType: contentType,
+  };
+}
+
+/**
+ * Restricts post-login redirect targets to safe internal relative paths.
+ */
+export function sanitizeRedirectPath(rawPath: string | null | undefined, fallback = "/dashboard"): string {
+  if (!rawPath || typeof rawPath !== "string") return fallback;
+  const trimmed = rawPath.replace(/[\x00-\x1F\x7F]/g, "").trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\") || trimmed.includes("\\")) {
+    return fallback;
+  }
+  try {
+    const parsed = new URL(trimmed, "http://localhost");
+    if (parsed.origin !== "http://localhost") return fallback;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export function isValidMetaId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9_]{1,64}$/.test(value);
+}
+
+export function isValidMetaUsername(value: unknown): value is string {
+  return typeof value === "string" && /^@?[a-zA-Z0-9._]{1,64}$/.test(value.trim());
+}
+
+/**
+ * Return a safe error message without exposing database schema, internal file paths, tokens, or stack traces.
  */
 export function sanitizeErrorMessage(err: unknown, fallbackMessage = "An unexpected error occurred."): string {
   if (!err) return fallbackMessage;
@@ -122,11 +231,14 @@ export function sanitizeErrorMessage(err: unknown, fallbackMessage = "An unexpec
     ? String((err as any).message)
     : String(err);
 
-  // In production, mask database connection strings, paths, and internal stack keywords
+  // In production, mask database connection strings, tokens, paths, and internal stack keywords
   const sensitivePatterns = [
     /postgresql:\/\//i,
     /ep-.*\.aws\.neon\.tech/i,
     /password=/i,
+    /access_token=/i,
+    /\b(EAA|IGAA|IGQV|AIza)[A-Za-z0-9_-]{12,}/,
+    /Bearer\s+[A-Za-z0-9._-]{12,}/i,
     /select .* from/i,
     /syntax error at or near/i,
     /relation .* does not exist/i,

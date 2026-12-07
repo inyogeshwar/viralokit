@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { config } from "@/lib/config";
 
@@ -26,4 +27,21 @@ export async function createClient() {
       },
     }
   );
+}
+
+/**
+ * Privileged server-only Supabase client bypassing RLS.
+ * ONLY use in authenticated cron/webhook handlers where no user cookie session exists.
+ */
+export function createServiceRoleClient() {
+  if (!config.supabase.url || !config.supabase.serviceRoleKey) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is missing in environment variables.");
+  }
+
+  return createSupabaseAdminClient(config.supabase.url, config.supabase.serviceRoleKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
 }

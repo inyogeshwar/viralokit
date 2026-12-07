@@ -54,6 +54,15 @@ export async function POST(request: Request) {
     const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB for video/reels
     const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/jpg", "video/mp4", "video/quicktime"];
 
+    const hasValidMediaSignature = (buf: Buffer): boolean => {
+      if (buf.length < 12) return false;
+      const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+      const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+      const isWebp = buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
+      const isIsoBmff = buf.subarray(4, 8).toString("ascii") === "ftyp"; // mp4, mov, heic
+      return isJpeg || isPng || isWebp || isIsoBmff;
+    };
+
     const uploadedAssets = [];
     for (const file of files) {
       // Validate file size
@@ -64,17 +73,24 @@ export async function POST(request: Request) {
         );
       }
 
-      // Validate MIME type
-      if (file.type && !ALLOWED_MIME_TYPES.includes(file.type.toLowerCase())) {
+      // Require and validate MIME type
+      if (!file.type || !ALLOWED_MIME_TYPES.includes(file.type.toLowerCase())) {
         return NextResponse.json(
-          { error: `File "${file.name}" has an unsupported format (${file.type}). Supported formats: JPG, PNG, WEBP, MP4, MOV.` },
+          { error: `File "${file.name}" has an unsupported or missing format. Supported formats: JPG, PNG, WEBP, HEIC, MP4, MOV.` },
           { status: 400 }
         );
       }
 
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
-      const result = await uploadImageBuffer(buffer, userFolderInfo.folder);
+      if (!hasValidMediaSignature(buffer)) {
+        return NextResponse.json(
+          { error: `File "${file.name}" failed media signature verification.` },
+          { status: 400 }
+        );
+      }
+
+      const result = await uploadImageBuffer(buffer, userFolderInfo.folder, file.type.toLowerCase());
       uploadedAssets.push(result);
     }
 

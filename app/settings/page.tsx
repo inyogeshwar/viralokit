@@ -492,12 +492,12 @@ export default function SettingsPage() {
               )}
 
               {authData?.user ? (
-                <a href="/api/auth/logout">
-                  <Button variant="outline" size="sm" className="text-xs h-9 px-3.5 rounded-md gap-2 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer">
+                <form action="/api/auth/logout" method="POST">
+                  <Button type="submit" variant="outline" size="sm" className="text-xs h-9 px-3.5 rounded-md gap-2 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer">
                     <LogOut className="w-3.5 h-3.5" />
                     <span>Sign Out</span>
                   </Button>
-                </a>
+                </form>
               ) : (
                 <a href="/login">
                   <Button size="sm" className="text-xs h-9 px-4 rounded-md gap-2 bg-pink-600 text-white font-medium cursor-pointer">

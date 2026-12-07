@@ -20,11 +20,14 @@ export interface CloudinaryUploadResult {
 
 export async function uploadImageBuffer(
   buffer: Buffer,
-  folder = "viralokit/uploads"
+  folder = "viralokit/uploads",
+  mimeType?: string
 ): Promise<CloudinaryUploadResult> {
   if (!config.cloudinary.cloudName || !config.cloudinary.apiKey || !config.cloudinary.apiSecret) {
     throw new Error("Cloudinary credentials are not configured in environment variables.");
   }
+
+  const isVideo = Boolean(mimeType?.startsWith("video/"));
 
   return new Promise((resolve, reject) => {
     let finished = false;
@@ -38,8 +41,8 @@ export async function uploadImageBuffer(
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: "auto",
-        transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }],
+        resource_type: isVideo ? "video" : "auto",
+        ...(isVideo ? {} : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
       },
       (error, result) => {
         if (finished) return;

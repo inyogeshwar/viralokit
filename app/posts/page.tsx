@@ -75,14 +75,20 @@ export default function PostsPage() {
     }
   }, [scheduledData?.newlyPublishedCount]);
 
-  // Client-side auto-trigger fallback for due posts
+  const autoTriggeredIdsRef = React.useRef<Set<string>>(new Set());
+
+  // Client-side auto-trigger fallback for due posts (once per post ID per session)
   React.useEffect(() => {
     if (scheduledPosts.length > 0 && !publishingScheduledId) {
       const now = new Date();
       const overduePost = scheduledPosts.find(
-        (p: any) => p.scheduled_for && new Date(p.scheduled_for) <= now
+        (p: any) =>
+          p.scheduled_for &&
+          new Date(p.scheduled_for) <= now &&
+          !autoTriggeredIdsRef.current.has(p.id)
       );
       if (overduePost) {
+        autoTriggeredIdsRef.current.add(overduePost.id);
         handlePublishNow(overduePost.id);
       }
     }
@@ -286,7 +292,11 @@ export default function PostsPage() {
                       {/* Media Thumbnail */}
                       <div className="relative aspect-square bg-[#050505] overflow-hidden">
                         <img
-                          src={post.media_url || post.thumbnail_url}
+                          src={
+                            post.media_type === "VIDEO" || post.media_type === "REELS"
+                              ? post.thumbnail_url || post.media_url
+                              : post.media_url || post.thumbnail_url
+                          }
                           alt={post.caption || "Instagram post"}
                           onError={(e) => {
                             e.currentTarget.onerror = null;
@@ -384,7 +394,11 @@ export default function PostsPage() {
                       >
                         <div className="w-14 h-14 rounded-xl bg-zinc-950 overflow-hidden shrink-0 border border-zinc-800 group-hover:border-purple-500 transition-colors">
                           <img
-                            src={post.media_url || post.thumbnail_url}
+                            src={
+                              post.media_type === "VIDEO" || post.media_type === "REELS"
+                                ? post.thumbnail_url || post.media_url
+                                : post.media_url || post.thumbnail_url
+                            }
                             alt="Thumbnail"
                             onError={(e) => {
                               e.currentTarget.onerror = null;
@@ -472,7 +486,18 @@ export default function PostsPage() {
                         {/* Media preview */}
                         <div className="w-16 h-16 rounded-2xl bg-zinc-950 overflow-hidden shrink-0 border border-white/[0.1]">
                           {post.imageUrls?.[0] ? (
-                            <img src={post.imageUrls[0]} alt="Media" className="w-full h-full object-cover" />
+                            post.media_type === "REELS" ||
+                            /\.(mp4|mov)(\?|$)/i.test(post.imageUrls[0]) ? (
+                              <video
+                                src={post.imageUrls[0]}
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <img src={post.imageUrls[0]} alt="Media" className="w-full h-full object-cover" />
+                            )
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-xs text-zinc-600">No Img</div>
                           )}

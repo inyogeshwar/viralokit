@@ -60,7 +60,6 @@ const WISHLINK_TEMPLATES = [
 export default function AutomationsPage() {
   const [activeTab, setActiveTab] = useState<"wishlink" | "global" | "runner">("wishlink");
   const [copiedUrl, setCopiedUrl] = useState(false);
-  const [copiedToken, setCopiedToken] = useState(false);
 
   // --- Wishlink Studio State ---
   const [wishlinkMode, setWishlinkMode] = useState<"specific" | "all">("specific");
@@ -120,17 +119,11 @@ export default function AutomationsPage() {
     typeof window !== "undefined"
       ? `${window.location.origin}/api/meta/webhook`
       : "https://viralokit.vercel.app/api/meta/webhook";
-  const verifyToken = "viralokit_webhook_secure";
 
-  const handleCopy = (text: string, type: "url" | "token") => {
+  const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text);
-    if (type === "url") {
-      setCopiedUrl(true);
-      setTimeout(() => setCopiedUrl(false), 2000);
-    } else {
-      setCopiedToken(true);
-      setTimeout(() => setCopiedToken(false), 2000);
-    }
+    setCopiedUrl(true);
+    setTimeout(() => setCopiedUrl(false), 2000);
     toast.success("Copied to clipboard!");
   };
 
@@ -332,7 +325,7 @@ export default function AutomationsPage() {
                   <span className="text-xs font-mono text-zinc-300 truncate block">{webhookUrl}</span>
                 </div>
                 <button
-                  onClick={() => handleCopy(webhookUrl, "url")}
+                  onClick={() => handleCopy(webhookUrl)}
                   className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 shrink-0"
                 >
                   {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
@@ -342,14 +335,8 @@ export default function AutomationsPage() {
               <div className="bg-zinc-900/60 p-2.5 rounded-md border border-white/[0.04] flex items-center justify-between">
                 <div className="min-w-0 pr-2">
                   <span className="text-[10px] text-zinc-500 block uppercase tracking-wider font-semibold">Verify Token</span>
-                  <span className="text-xs font-mono text-zinc-300 truncate block">{verifyToken}</span>
+                  <span className="text-xs font-mono text-zinc-300 truncate block">Configured via META_WEBHOOK_VERIFY_TOKEN env var</span>
                 </div>
-                <button
-                  onClick={() => handleCopy(verifyToken, "token")}
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 shrink-0"
-                >
-                  {copiedToken ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
               </div>
             </div>
           </div>

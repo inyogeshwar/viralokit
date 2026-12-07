@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createServiceRoleClient } from "@/lib/supabase/server";
 import { decryptToken } from "@/lib/security/encryption";
+import { sanitizeErrorMessage, sanitizePromptInput } from "@/lib/security/sanitize";
 import { getMediaComments, replyToComment } from "@/lib/meta/interactions";
 import { generateWithGemini } from "@/lib/ai/gemini";
 
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
       return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    const supabase = await createClient();
+    const supabase = createServiceRoleClient();
 
     // 1. Fetch active instagram accounts
     const { data: accounts, error: accountErr } = await supabase
@@ -61,17 +62,21 @@ export async function GET(request: Request) {
                 .from("auto_replies")
                 .select("id")
                 .eq("comment_id", comment.id)
-                .single();
+                .maybeSingle();
 
               if (existingReply) continue; // Already replied
 
               // We found a new comment! Generate an AI reply.
+              const safeCaption = sanitizePromptInput(post.caption || "", 500);
+              const safeComment = sanitizePromptInput(comment.text || "", 500);
+              const safeCommenter = sanitizePromptInput(comment.from?.username || "user", 60);
+
               const systemPrompt = `You are an AI assistant managing the Instagram account @${account.username || "Creator"}. 
 A user commented on a post. Write a short, engaging, and friendly reply (max 1-2 sentences). 
 Do NOT use hashtags. Feel free to use 1 relevant emoji.
-Context of the post caption: "${post.caption}"`;
+Context of the post caption: "${safeCaption}"`;
 
-              const userPrompt = `Comment from ${comment.from?.username || "user"}: "${comment.text}"`;
+              const userPrompt = `Comment from ${safeCommenter}: "${safeComment}"`;
 
               const fullPrompt = `${systemPrompt}\n\n${userPrompt}\n\nReply in 1-2 friendly sentences:`;
               const replyText = (await generateWithGemini(fullPrompt, undefined, {
@@ -82,15 +87,17 @@ Context of the post caption: "${post.caption}"`;
 
               if (!replyText) throw new Error("Empty AI response");
 
-              // Post the reply to Instagram
+              // Record first or after reply cleanly
               await replyToComment(comment.id, replyText, accessToken);
 
-              // Record the reply in the database
-              await supabase.from("auto_replies").insert({
+              const { error: insertErr } = await supabase.from("auto_replies").insert({
                 comment_id: comment.id,
                 instagram_account_id: account.instagram_user_id,
                 reply_text: replyText
               });
+              if (insertErr) {
+                console.warn(`Failed recording auto_reply for ${comment.id}:`, insertErr.message);
+              }
 
               results.push({
                 commentId: comment.id,
@@ -114,7 +121,10 @@ Context of the post caption: "${post.caption}"`;
     });
   } catch (err: any) {
     console.error("Cron auto-reply error:", err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: sanitizeErrorMessage(err, "Auto-reply job failed.") },
+      { status: 500 }
+    );
   }
 }
 

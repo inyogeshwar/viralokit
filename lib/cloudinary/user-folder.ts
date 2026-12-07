@@ -54,14 +54,16 @@ export async function getUserCloudinaryFolder(
     // Database query fallback
   }
 
-  // Fallback: User email prefix or friendly name (no numeric IDs, never global IG account)
-  let fallbackName = user.email ? user.email.split("@")[0] : user.name || "creator";
-  const cleanFallback = sanitizeForPath(fallbackName);
+  // Fallback: Isolate strictly by immutable user.id so users sharing email prefixes never collide
+  const cleanUserId = user.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16);
+  const rawName = user.email ? user.email.split("@")[0] : user.name || "creator";
+  const cleanPrefix = sanitizeForPath(rawName).slice(0, 20) || "creator";
+  const uniqueFallback = cleanUserId ? `${cleanPrefix}_${cleanUserId}` : cleanPrefix;
 
   return {
-    folder: `viralokit/users/u_${cleanFallback || "creator"}`,
-    prefix: `viralokit/users/u_${cleanFallback || "creator"}/`,
-    userIdentifier: cleanFallback || "creator",
+    folder: `viralokit/users/u_${uniqueFallback}`,
+    prefix: `viralokit/users/u_${uniqueFallback}/`,
+    userIdentifier: uniqueFallback,
     isIgUsername: false,
   };
 }
@@ -75,6 +77,7 @@ export function validateFolderOwnership(
   userFolderInfo: UserFolderInfo
 ): boolean {
   if (!targetPrefix || typeof targetPrefix !== "string") return false;
+  if (targetPrefix.includes("..") || targetPrefix.includes("\\")) return false;
 
   // Must start strictly with "viralokit/users/" or legacy "postgram/users/"
   const isAllowedRoot = targetPrefix.startsWith("viralokit/users/") || targetPrefix.startsWith("postgram/users/");

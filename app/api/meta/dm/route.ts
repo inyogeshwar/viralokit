@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
-import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { isSafePublicUrl, isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 import {
   sendInstagramDM,
   reactToMessage,
@@ -40,8 +40,11 @@ export async function POST(request: Request) {
         replyToMessageId,
       } = body;
 
-      if (!recipientId) {
-        return NextResponse.json({ error: "recipientId is required." }, { status: 400 });
+      if (!isValidMetaId(recipientId)) {
+        return NextResponse.json({ error: "Valid recipientId is required." }, { status: 400 });
+      }
+      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
+        return NextResponse.json({ error: "Invalid attachmentUrl. Must be a public HTTPS URL." }, { status: 400 });
       }
 
       const res = await sendInstagramDM({
@@ -61,9 +64,9 @@ export async function POST(request: Request) {
     if (action === "react") {
       const { recipientId, messageId, reaction = "❤️", reactionAction = "react" } = body;
 
-      if (!recipientId || !messageId) {
+      if (!isValidMetaId(recipientId) || !messageId || typeof messageId !== "string") {
         return NextResponse.json(
-          { error: "recipientId and messageId are required for reactions." },
+          { error: "Valid recipientId and messageId are required for reactions." },
           { status: 400 }
         );
       }
@@ -83,9 +86,9 @@ export async function POST(request: Request) {
     if (action === "sender_action") {
       const { recipientId, senderAction } = body;
 
-      if (!recipientId || !senderAction) {
+      if (!isValidMetaId(recipientId) || !senderAction) {
         return NextResponse.json(
-          { error: "recipientId and senderAction are required." },
+          { error: "Valid recipientId and senderAction are required." },
           { status: 400 }
         );
       }

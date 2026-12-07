@@ -52,15 +52,49 @@ export async function checkUserFollowsAccount(
 }
 
 /**
- * Like a comment on Instagram
+ * Like a comment on Instagram.
+ * Note: Meta Instagram Graph API does not expose a comment-like write edge,
+ * so this returns cleanly without issuing an invalid Graph request.
  */
-export async function likeComment(commentId: string, instagramId: string, accessToken: string) {
-  return graphRequest({
-    endpoint: `/${instagramId}/likes`,
-    method: "POST",
-    data: { comment_id: commentId },
-    accessToken,
-  });
+export async function likeComment(_commentId: string, _instagramId: string, _accessToken: string) {
+  return { unsupported: true };
+}
+
+async function sendCommentPrivateMessages(params: {
+  pageId: string;
+  commentId: string;
+  accessToken: string;
+  text: string;
+  attachmentType?: "audio" | "file" | "image" | "video";
+  attachmentUrl?: string;
+  attachmentId?: string;
+}) {
+  const sendOne = (message: any) =>
+    graphRequest({
+      endpoint: `/${params.pageId}/messages`,
+      method: "POST",
+      data: {
+        recipient: { comment_id: params.commentId },
+        message,
+      },
+      isJson: true,
+      accessToken: params.accessToken,
+    });
+
+  if (params.text) {
+    await sendOne({ text: params.text });
+  }
+
+  if (params.attachmentType && (params.attachmentId || params.attachmentUrl)) {
+    await sendOne({
+      attachment: {
+        type: params.attachmentType,
+        payload: params.attachmentId
+          ? { attachment_id: params.attachmentId }
+          : { url: params.attachmentUrl, is_reusable: true },
+      },
+    });
+  }
 }
 
 /**
@@ -131,14 +165,10 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
       status: "",
     };
 
-    // 1. Auto-like matching comment
+    // 1. Auto-like matching comment (skipped cleanly if Graph edge is unsupported)
     if (opts.likeMatchingComments !== false) {
-      try {
-        await likeComment(commentId, opts.instagramId, opts.accessToken);
-        log.liked = true;
-      } catch (e: any) {
-        log.error = `Like error: ${e.message}`;
-      }
+      const likeRes = await likeComment(commentId, opts.instagramId, opts.accessToken);
+      log.liked = !Boolean((likeRes as any)?.unsupported);
     }
 
     // 2. Post public reply
@@ -180,31 +210,14 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
         log.status = "FOLLOW_GATE_SENT";
       } else {
         const unlockedText = opts.unlockedContentText.replace(/\{username\}/gi, commenterUsername);
-        const messageObj: any = { text: unlockedText };
-
-        if (opts.attachmentType) {
-          if (opts.attachmentId) {
-            messageObj.attachment = {
-              type: opts.attachmentType,
-              payload: { attachment_id: opts.attachmentId },
-            };
-          } else if (opts.attachmentUrl) {
-            messageObj.attachment = {
-              type: opts.attachmentType,
-              payload: { url: opts.attachmentUrl, is_reusable: true },
-            };
-          }
-        }
-
-        await graphRequest({
-          endpoint: `/${opts.pageId}/messages`,
-          method: "POST",
-          data: {
-            recipient: { comment_id: commentId },
-            message: messageObj,
-          },
-          isJson: true,
+        await sendCommentPrivateMessages({
+          pageId: opts.pageId,
+          commentId,
           accessToken: opts.accessToken,
+          text: unlockedText,
+          attachmentType: opts.attachmentType,
+          attachmentUrl: opts.attachmentUrl,
+          attachmentId: opts.attachmentId,
         });
         log.dm_sent = true;
         log.status = "UNLOCKED_CONTENT_SENT";
@@ -305,28 +318,17 @@ export async function processWebhookComment({
       isJson: true,
       accessToken,
     });
-    return { matched: true, status: "FOLLOW_GATE_SENT" };
+    return { matched: true, status: "FOLLOW_GATE_SENT", isFollower: false };
   } else {
     const unlockedText = funnel.unlockedContentText.replace(/\{username\}/gi, commenterUsername);
-    const messageObj: any = { text: unlockedText };
-
-    if (funnel.attachmentType && funnel.attachmentUrl) {
-      messageObj.attachment = {
-        type: funnel.attachmentType,
-        payload: { url: funnel.attachmentUrl, is_reusable: true },
-      };
-    }
-
-    await graphRequest({
-      endpoint: `/${pageId}/messages`,
-      method: "POST",
-      data: {
-        recipient: { comment_id: commentId },
-        message: messageObj,
-      },
-      isJson: true,
+    await sendCommentPrivateMessages({
+      pageId,
+      commentId,
       accessToken,
+      text: unlockedText,
+      attachmentType: funnel.attachmentType,
+      attachmentUrl: funnel.attachmentUrl,
     });
-    return { matched: true, status: "UNLOCKED_CONTENT_SENT" };
+    return { matched: true, status: "UNLOCKED_CONTENT_SENT", isFollower: isFollowing };
   }
 }

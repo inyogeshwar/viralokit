@@ -12,8 +12,8 @@ export async function GET(request: Request) {
     );
   }
 
-  const { appId } = config.meta;
-  if (!appId) {
+  const instagramAppId = config.instagram?.appId || config.meta.appId;
+  if (!instagramAppId) {
     return NextResponse.json(
       { error: "Meta App ID is not configured.", code: "MISSING_CONFIG" },
       { status: 500 }
@@ -25,7 +25,6 @@ export async function GET(request: Request) {
   const nonce = crypto.randomBytes(16).toString("hex");
   const state = `${nonce}:${user.id}`;
 
-  const instagramAppId = config.instagram?.appId || config.meta.appId;
   const redirectUri = `${config.app.url}/api/meta/oauth/callback`;
   const scopes = [
     "instagram_business_basic",

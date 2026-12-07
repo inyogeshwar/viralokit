@@ -45,6 +45,7 @@ export const config = {
   supabase: {
     url: clean(process.env.NEXT_PUBLIC_SUPABASE_URL),
     anonKey: clean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
+    serviceRoleKey: clean(process.env.SUPABASE_SERVICE_ROLE_KEY),
   },
   ai: {
     geminiKey: clean(process.env.GEMINI_API_KEY),

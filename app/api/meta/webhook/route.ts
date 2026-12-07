@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/lib/config";
 import { processWebhookComment } from "@/lib/meta/funnel";
-import { getUserInstagramCredentials } from "@/lib/meta/user-account";
-import { createClient } from "@/lib/supabase/server";
+import { getTenantCredentialsByMetaId } from "@/lib/meta/user-account";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -60,35 +61,45 @@ export async function POST(request: Request) {
       return NextResponse.json({ status: "ignored_non_instagram" }, { status: 200 });
     }
 
-    const credentials = await getUserInstagramCredentials(undefined, {
-      allowEnvironmentFallback: true,
-    });
-    if (!credentials || !credentials.pageAccessToken || !credentials.pageId) {
-      console.warn("[Meta Webhook] Received webhook but Meta credentials are not configured.");
-      return NextResponse.json({ status: "credentials_missing" }, { status: 200 });
-    }
-
-    // Process entry items
+    // Process entry items per-tenant based on entry.id
     const entries = body.entry || [];
     for (const entry of entries) {
+      const entryId = entry?.id ? String(entry.id) : "";
+      const credentials = await getTenantCredentialsByMetaId(entryId);
+      const tokenForDm = credentials?.pageAccessToken || credentials?.accessToken;
+      const targetPageOrIgId = credentials?.pageId || credentials?.instagramUserId;
+
+      if (!credentials || !tokenForDm || !targetPageOrIgId) {
+        console.warn(`[Meta Webhook] No tenant credentials resolved for entry ${entryId}.`);
+        continue;
+      }
+
       // 1. Changes (e.g. comments on posts/reels)
       const changes = entry.changes || [];
       for (const change of changes) {
         if (change.field === "comments") {
           const value = change.value;
-          const commentId = value.id;
-          const commentText = value.text || "";
-          const commenterUsername = value.from?.username || "creator";
-          const commenterId = value.from?.id;
-          const mediaId = value.media?.id || value.id;
+          const commentId = value?.id;
+          const commentText = value?.text || "";
+          const commenterUsername = value?.from?.username || "creator";
+          const commenterId = value?.from?.id;
+          const mediaId = value?.media?.id || value?.id;
+
+          if (!commentId) continue;
 
           // Don't auto-process our own comments
-          if (commenterUsername === credentials.username) continue;
+          if (
+            (credentials.username && commenterUsername === credentials.username) ||
+            (commenterId && String(commenterId) === credentials.instagramUserId)
+          ) {
+            continue;
+          }
 
-          // Check database or default funnels
+          // Check database growth_funnels via privileged service role client
           let funnels: any[] = [];
+          let supabase: ReturnType<typeof createServiceRoleClient> | null = null;
           try {
-            const supabase = await createClient();
+            supabase = createServiceRoleClient();
             const { data } = await supabase
               .from("growth_funnels")
               .select("*")
@@ -97,8 +108,8 @@ export async function POST(request: Request) {
             if (data && data.length > 0) {
               funnels = data;
             }
-          } catch {
-            // DB table might not exist yet; fallback to default trigger if keyword in text
+          } catch (dbErr) {
+            console.warn("[Meta Webhook] growth_funnels query failed:", dbErr);
           }
 
           if (funnels.length === 0) {
@@ -109,14 +120,14 @@ export async function POST(request: Request) {
                 publicReplyTemplate: "Sent you the link in DM! 📩 Check your inbox @{username}!",
                 requireFollow: true,
                 followGateMessage: "Hey @{username}! 👋 Follow our account first to unlock this link! Once followed, reply DONE 🚀",
-                unlockedContentText: "Here is your exclusive link: https://viralokit.vercel.app 🚀 Enjoy!",
+                unlockedContentText: `Here is your exclusive link: ${config.app.url} 🚀 Enjoy!`,
               },
               {
                 keyword: "guide",
                 publicReplyTemplate: "I just sent the guide to your DM @{username}! 🎁",
                 requireFollow: true,
                 followGateMessage: "Hey @{username}! 👋 Follow our account first to unlock the free guide! Once followed, reply DONE 🎁",
-                unlockedContentText: "Here is your guide: https://viralokit.vercel.app 🚀 Enjoy!",
+                unlockedContentText: `Here is your guide: ${config.app.url} 🚀 Enjoy!`,
               },
             ];
           }
@@ -129,7 +140,7 @@ export async function POST(request: Request) {
             }
 
             if (commentText.toLowerCase().includes(funnel.keyword.toLowerCase())) {
-              await processWebhookComment({
+              const funnelResult = await processWebhookComment({
                 commentId,
                 commentText,
                 commenterId,
@@ -143,10 +154,22 @@ export async function POST(request: Request) {
                   attachmentType: funnel.attachment_type,
                   attachmentUrl: funnel.attachment_url,
                 },
-                pageId: credentials.pageId,
+                pageId: targetPageOrIgId,
                 instagramId: credentials.instagramUserId,
-                accessToken: credentials.pageAccessToken,
+                accessToken: tokenForDm,
               });
+
+              if (supabase && funnel.id && !String(funnel.id).startsWith("default-")) {
+                await supabase.from("funnel_logs").insert({
+                  funnel_id: funnel.id,
+                  comment_id: String(commentId),
+                  commenter_username: commenterUsername,
+                  commenter_id: commenterId ? String(commenterId) : null,
+                  status: funnelResult.status,
+                  is_follower: Boolean(funnelResult.isFollower),
+                });
+              }
+
               break; // Only trigger one funnel per comment
             }
           }
@@ -158,7 +181,7 @@ export async function POST(request: Request) {
   } catch (err: any) {
     console.error("[Meta Webhook POST Error]:", err);
     return NextResponse.json(
-      { error: err.message || "Failed to process webhook event." },
+      { error: sanitizeErrorMessage(err, "Failed to process webhook event.") },
       { status: 500 }
     );
   }

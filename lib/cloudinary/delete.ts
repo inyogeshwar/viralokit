@@ -47,13 +47,18 @@ export async function deleteCloudinaryAsset(
     return false;
   }
 
-  if (expectedPrefix && !publicId.startsWith(expectedPrefix)) {
+  if (expectedPrefix && (!publicId.startsWith(expectedPrefix) || publicId.includes("..") || publicId.includes("\\"))) {
     throw new Error("Access denied: You cannot delete assets outside your assigned directory.");
   }
 
   try {
-    const result = await cloudinary.uploader.destroy(publicId);
-    return result.result === "ok";
+    for (const resourceType of ["image", "video"] as const) {
+      const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+      if (result.result === "ok") {
+        return true;
+      }
+    }
+    return false;
   } catch (err) {
     console.error("Cloudinary delete asset error:", err);
     return false;
@@ -81,22 +86,26 @@ export async function deleteUserFolderAssets(
 
   try {
     let allDeletedIds: string[] = [];
-    let hasMore = true;
-    let iterations = 0;
 
-    // Cloudinary batch deletes up to 100-500 resources at a time
-    while (hasMore && iterations < 10) {
-      iterations++;
-      const result = await cloudinary.api.delete_resources_by_prefix(userPrefix, {
-        keep_original: false,
-      });
+    // Cloudinary batch deletes up to 100-500 resources per resource_type at a time
+    for (const resourceType of ["image", "video"] as const) {
+      let hasMore = true;
+      let iterations = 0;
 
-      const deletedMap = result?.deleted || {};
-      const deletedKeys = Object.keys(deletedMap);
-      allDeletedIds = [...allDeletedIds, ...deletedKeys];
+      while (hasMore && iterations < 10) {
+        iterations++;
+        const result = await cloudinary.api.delete_resources_by_prefix(userPrefix, {
+          keep_original: false,
+          resource_type: resourceType,
+        });
 
-      if (!result?.partial || deletedKeys.length === 0) {
-        hasMore = false;
+        const deletedMap = result?.deleted || {};
+        const deletedKeys = Object.keys(deletedMap);
+        allDeletedIds = [...allDeletedIds, ...deletedKeys];
+
+        if (!result?.partial || deletedKeys.length === 0) {
+          hasMore = false;
+        }
       }
     }
 
@@ -140,14 +149,24 @@ export async function getUserStorageStats(
   }
 
   try {
-    // 1. Fetch user resources
-    const listRes = await cloudinary.api.resources({
-      type: "upload",
-      prefix: prefix,
-      max_results: 100,
-    });
+    // 1. Fetch user image + video resources strictly within their prefix
+    const [imageRes, videoRes] = await Promise.all([
+      cloudinary.api.resources({
+        type: "upload",
+        resource_type: "image",
+        prefix: prefix,
+        max_results: 100,
+      }),
+      cloudinary.api.resources({
+        type: "upload",
+        resource_type: "video",
+        prefix: prefix,
+        max_results: 100,
+      }),
+    ]);
 
-    const resources: UserResourceItem[] = (listRes.resources || []).map((r: any) => ({
+    const combined = [...(imageRes.resources || []), ...(videoRes.resources || [])];
+    const resources: UserResourceItem[] = combined.map((r: any) => ({
       publicId: r.public_id,
       secureUrl: r.secure_url,
       format: r.format,
@@ -160,22 +179,6 @@ export async function getUserStorageStats(
     const totalBytes = resources.reduce((acc, curr) => acc + curr.bytes, 0);
     const totalMB = Number((totalBytes / (1024 * 1024)).toFixed(2));
 
-    // 2. Fetch global account usage (Credits / 25 GB limit)
-    let globalUsage: UserStorageStats["globalUsage"] = null;
-    try {
-      const usageRes = await cloudinary.api.usage();
-      globalUsage = {
-        plan: usageRes.plan || "Free",
-        creditsUsed: usageRes.credits?.usage ?? 0,
-        creditsLimit: usageRes.credits?.limit ?? 25,
-        creditsUsedPercent: usageRes.credits?.used_percent ?? 0,
-        storageBytes: usageRes.storage?.usage ?? 0,
-        bandwidthBytes: usageRes.bandwidth?.usage ?? 0,
-      };
-    } catch (err) {
-      console.warn("Could not fetch global Cloudinary usage:", err);
-    }
-
     return {
       folder,
       prefix,
@@ -183,7 +186,7 @@ export async function getUserStorageStats(
       totalBytes,
       totalMB,
       resources,
-      globalUsage,
+      globalUsage: null,
     };
   } catch (err: any) {
     console.error("Error fetching user storage stats:", err);

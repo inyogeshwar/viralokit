@@ -23,7 +23,11 @@ import { createClient } from "@/lib/supabase/client";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = searchParams.get("next") || "/dashboard";
+  const rawNext = searchParams.get("next");
+  const nextUrl =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\")
+      ? rawNext
+      : "/dashboard";
   const urlError = searchParams.get("error");
 
   const [authMode, setAuthMode] = useState<"magic-link" | "password">("magic-link");
@@ -40,7 +44,7 @@ function LoginForm() {
   };
 
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(
-    urlError ? { type: "error", text: formatErrorMessage(decodeURIComponent(urlError)) } : null
+    urlError ? { type: "error", text: formatErrorMessage(urlError) } : null
   );
 
   const supabase = createClient();

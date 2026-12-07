@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import { runCommentGrowthFunnel } from "@/lib/meta/funnel";
 import { createClient } from "@/lib/supabase/server";
-import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { isSafePublicUrl, isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export const dynamic = "force-dynamic";
 
@@ -105,6 +105,12 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      if (mediaId && !isValidMetaId(mediaId)) {
+        return NextResponse.json({ error: "Invalid mediaId format." }, { status: 400 });
+      }
+      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
+        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      }
 
       const results = await runCommentGrowthFunnel({
         mediaId,
@@ -145,78 +151,71 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-
-      try {
-        const supabase = await createClient();
-        const insertData: any = {
-          instagram_account_id: credentials.instagramUserId,
-          keyword: keyword.trim().toUpperCase(),
-          public_reply_template: publicReplyTemplate,
-          require_follow: requireFollow,
-          follow_gate_message: followGateMessage,
-          unlocked_content_text: unlockedContentText,
-          attachment_type: attachmentType || null,
-          attachment_url: attachmentUrl || null,
-          target_media_id: targetMediaId || null,
-          target_media_caption: targetMediaCaption || null,
-          target_media_permalink: targetMediaPermalink || null,
-          funnel_type: funnelType || (targetMediaId ? "wishlink" : "keyword"),
-          is_active: true,
-        };
-
-        insertData.user_id = user.id;
-
-        const { data, error } = await supabase
-          .from("growth_funnels")
-          .insert(insertData)
-          .select()
-          .single();
-
-        if (error) {
-          console.warn("DB insert error on growth_funnels:", error.message);
-        } else if (data) {
-          return NextResponse.json({ success: true, rule: data });
-        }
-      } catch (dbErr: any) {
-        console.warn("DB exception on growth_funnels:", dbErr.message);
+      if (targetMediaId && !isValidMetaId(targetMediaId)) {
+        return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
+      }
+      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
+        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
       }
 
-      // Fallback response with in-memory rule
-      return NextResponse.json({
-        success: true,
-        rule: {
-          id: `rule-${Date.now()}`,
-          keyword: keyword.trim().toUpperCase(),
-          public_reply_template: publicReplyTemplate,
-          require_follow: requireFollow,
-          follow_gate_message: followGateMessage,
-          unlocked_content_text: unlockedContentText,
-          attachment_type: attachmentType,
-          attachment_url: attachmentUrl,
-          target_media_id: targetMediaId,
-          target_media_caption: targetMediaCaption,
-          target_media_permalink: targetMediaPermalink,
-          funnel_type: funnelType,
-          is_active: true,
-        },
-      });
+      const supabase = await createClient();
+      const insertData: any = {
+        user_id: user.id,
+        instagram_account_id: credentials.instagramUserId,
+        keyword: keyword.trim().toUpperCase(),
+        public_reply_template: publicReplyTemplate,
+        require_follow: requireFollow,
+        follow_gate_message: followGateMessage,
+        unlocked_content_text: unlockedContentText,
+        attachment_type: attachmentType || null,
+        attachment_url: attachmentUrl || null,
+        target_media_id: targetMediaId || null,
+        target_media_caption: targetMediaCaption || null,
+        target_media_permalink: targetMediaPermalink || null,
+        funnel_type: funnelType || (targetMediaId ? "wishlink" : "keyword"),
+        is_active: true,
+      };
+
+      const { data, error } = await supabase
+        .from("growth_funnels")
+        .insert(insertData)
+        .select()
+        .single();
+
+      if (error || !data) {
+        return NextResponse.json(
+          { error: sanitizeErrorMessage(error, "Failed to save automation rule to database.") },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ success: true, rule: data });
     }
 
     if (action === "delete_rule") {
       const { ruleId } = body;
-      if (!ruleId) {
+      if (!ruleId || typeof ruleId !== "string") {
         return NextResponse.json({ error: "ruleId is required." }, { status: 400 });
       }
+      if (ruleId.startsWith("default-")) {
+        return NextResponse.json(
+          { error: "Built-in starter templates cannot be deleted." },
+          { status: 400 }
+        );
+      }
 
-      try {
-        const supabase = await createClient();
-        await supabase
-          .from("growth_funnels")
-          .delete()
-          .eq("id", ruleId)
-          .eq("user_id", user.id);
-      } catch (err: any) {
-        console.warn("Failed to delete rule from DB:", err.message);
+      const supabase = await createClient();
+      const { error } = await supabase
+        .from("growth_funnels")
+        .delete()
+        .eq("id", ruleId)
+        .eq("user_id", user.id);
+
+      if (error) {
+        return NextResponse.json(
+          { error: sanitizeErrorMessage(error, "Failed to delete automation rule.") },
+          { status: 500 }
+        );
       }
 
       return NextResponse.json({ success: true, deletedId: ruleId });

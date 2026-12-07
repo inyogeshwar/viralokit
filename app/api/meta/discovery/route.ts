@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { isValidMetaId, isValidMetaUsername, sanitizeErrorMessage } from "@/lib/security/sanitize";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import {
   discoverBusinessProfile,
@@ -42,8 +42,8 @@ export async function GET(req: NextRequest) {
 
     if (action === "business") {
       const username = searchParams.get("username");
-      if (!username) {
-        return NextResponse.json({ error: "username parameter is required" }, { status: 400 });
+      if (!isValidMetaUsername(username)) {
+        return NextResponse.json({ error: "Valid Instagram username is required" }, { status: 400 });
       }
       const data = await discoverBusinessProfile(credentials, username);
       return NextResponse.json(data);
@@ -51,8 +51,8 @@ export async function GET(req: NextRequest) {
 
     if (action === "search_hashtag") {
       const query = searchParams.get("query");
-      if (!query) {
-        return NextResponse.json({ error: "query parameter is required" }, { status: 400 });
+      if (!query || query.trim().length > 100) {
+        return NextResponse.json({ error: "Valid hashtag query parameter is required" }, { status: 400 });
       }
       const data = await searchHashtag(credentials, query);
       return NextResponse.json(data);
@@ -60,20 +60,22 @@ export async function GET(req: NextRequest) {
 
     if (action === "top_media") {
       const hashtagId = searchParams.get("hashtagId");
-      if (!hashtagId) {
-        return NextResponse.json({ error: "hashtagId parameter is required" }, { status: 400 });
+      if (!isValidMetaId(hashtagId)) {
+        return NextResponse.json({ error: "Valid numeric hashtagId parameter is required" }, { status: 400 });
       }
-      const limit = Number(searchParams.get("limit")) || 10;
+      const rawLimit = Number(searchParams.get("limit")) || 10;
+      const limit = Math.min(Math.max(rawLimit, 1), 50);
       const data = await getHashtagTopMedia(credentials, hashtagId, limit);
       return NextResponse.json(data);
     }
 
     if (action === "recent_media") {
       const hashtagId = searchParams.get("hashtagId");
-      if (!hashtagId) {
-        return NextResponse.json({ error: "hashtagId parameter is required" }, { status: 400 });
+      if (!isValidMetaId(hashtagId)) {
+        return NextResponse.json({ error: "Valid numeric hashtagId parameter is required" }, { status: 400 });
       }
-      const limit = Number(searchParams.get("limit")) || 10;
+      const rawLimit = Number(searchParams.get("limit")) || 10;
+      const limit = Math.min(Math.max(rawLimit, 1), 50);
       const data = await getHashtagRecentMedia(credentials, hashtagId, limit);
       return NextResponse.json(data);
     }
@@ -114,9 +116,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "moderate_comment") {
-      if (!commentId || !moderateAction) {
+      if (!isValidMetaId(commentId) || !moderateAction) {
         return NextResponse.json(
-          { error: "commentId and moderateAction (hide|unhide|delete) are required." },
+          { error: "Valid numeric commentId and moderateAction (hide|unhide|delete) are required." },
           { status: 400 }
         );
       }

@@ -82,19 +82,21 @@ export async function fetchAccountAnalytics(
     let followerGrowth: number | null = null;
 
     try {
-      const insightsUrl = `${getMetaGraphUrl(`${userId}/insights`)}?metric=reach,impressions&period=day&access_token=${encodeURIComponent(accessToken)}`;
+      const insightsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
+      const insightsUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach,views&period=day&access_token=${encodeURIComponent(accessToken)}`;
       const insightsRes = await fetch(insightsUrl);
       const insightsData = await insightsRes.json();
       if (insightsRes.ok && Array.isArray(insightsData.data)) {
         reach = extractMetricValue(insightsData.data, "reach");
-        impressions = extractMetricValue(insightsData.data, "impressions");
+        impressions = extractMetricValue(insightsData.data, "views") ?? extractMetricValue(insightsData.data, "impressions");
       }
     } catch {
       // Metric not supported for this account type
     }
 
     try {
-      const interactionsUrl = `${getMetaGraphUrl(`${userId}/insights`)}?metric=profile_views,accounts_engaged,total_interactions&period=day&metric_type=total_value&access_token=${encodeURIComponent(accessToken)}`;
+      const interactionsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
+      const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=profile_views,accounts_engaged,total_interactions&period=day&metric_type=total_value&access_token=${encodeURIComponent(accessToken)}`;
       const interRes = await fetch(interactionsUrl);
       const interData = await interRes.json();
       if (interRes.ok && Array.isArray(interData.data)) {
@@ -113,7 +115,8 @@ export async function fetchAccountAnalytics(
     let onlineFollowers: Record<string, number> | undefined;
 
     try {
-      const demoUrl = `${getMetaGraphUrl(`${userId}/insights`)}?metric=audience_city,audience_country,audience_gender_age,online_followers&period=lifetime&access_token=${encodeURIComponent(accessToken)}`;
+      const demoTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
+      const demoUrl = `${getMetaGraphUrl(demoTarget, accessToken)}?metric=audience_city,audience_country,audience_gender_age,online_followers&period=lifetime&access_token=${encodeURIComponent(accessToken)}`;
       const demoRes = await fetch(demoUrl);
       const demoData = await demoRes.json();
       if (demoRes.ok && Array.isArray(demoData.data)) {
@@ -163,9 +166,9 @@ export async function fetchAccountAnalytics(
         profilePictureUrl: userData.profile_picture_url || null,
       },
       insights: {
-        reach: reach ?? (totalInteractionsCalculated > 0 ? totalInteractionsCalculated * 5 : 0),
-        impressions: impressions ?? (totalInteractionsCalculated > 0 ? totalInteractionsCalculated * 7 : 0),
-        profileViews: profileViews ?? (totalInteractionsCalculated > 0 ? totalInteractionsCalculated * 2 : 0),
+        reach: reach ?? 0,
+        impressions: impressions ?? 0,
+        profileViews: profileViews ?? 0,
         totalInteractions: totalInteractions ?? totalInteractionsCalculated,
         accountsEngaged: accountsEngaged ?? (totalLikes + totalComments),
         followerGrowth,
@@ -205,17 +208,12 @@ export async function fetchMediaInsights(
 
   if (accessToken && mediaId) {
     try {
-      let metricParams = "reach,saved,total_interactions";
-      if (mediaItem?.media_type === "VIDEO" || mediaItem?.media_type === "REELS") {
-        metricParams += ",plays";
-      } else {
-        metricParams += ",impressions";
-      }
-      const url = `${getMetaGraphUrl(`${mediaId}/insights`)}?metric=${metricParams}&access_token=${encodeURIComponent(accessToken)}`;
+      const metricParams = "reach,saved,total_interactions,views";
+      const url = `${getMetaGraphUrl(`${mediaId}/insights`, accessToken)}?metric=${metricParams}&access_token=${encodeURIComponent(accessToken)}`;
       const res = await fetch(url);
       const data = await res.json();
       if (res.ok && Array.isArray(data.data)) {
-        views = extractMetricValue(data.data, "plays") || extractMetricValue(data.data, "impressions");
+        views = extractMetricValue(data.data, "views") ?? extractMetricValue(data.data, "plays") ?? extractMetricValue(data.data, "impressions");
         reach = extractMetricValue(data.data, "reach");
         saved = extractMetricValue(data.data, "saved");
         totalInteractions = extractMetricValue(data.data, "total_interactions");

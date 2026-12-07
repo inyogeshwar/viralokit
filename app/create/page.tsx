@@ -319,25 +319,27 @@ export default function CreatePostPage() {
     const fileList = Array.from(files);
     if (fileList.length === 0) return;
 
-    if (postType === "IMAGE" && fileList.length > 1) {
+    let effectivePostType = postType;
+    if (effectivePostType === "IMAGE" && fileList.length > 1) {
       toast.info("Switched to Carousel mode for multiple images.");
+      effectivePostType = "CAROUSEL";
       setPostType("CAROUSEL");
     }
 
-    if (postType === "CAROUSEL" && images.length + fileList.length > 10) {
+    if (effectivePostType === "CAROUSEL" && images.length + fileList.length > 10) {
       toast.error("Instagram carousels support a maximum of 10 images.");
       return;
     }
-    
-    if ((postType === "REELS" || postType === "STORIES" || postType === "IMAGE") && fileList.length > 1) {
-      toast.error(`Only 1 file can be uploaded for ${postType}.`);
+
+    if ((effectivePostType === "REELS" || effectivePostType === "STORIES" || effectivePostType === "IMAGE") && fileList.length > 1) {
+      toast.error(`Only 1 file can be uploaded for ${effectivePostType}.`);
       return;
     }
 
     // 1. INSTANT LOCAL PREVIEWS: Shows thumbnails in editor & Live Phone Preview IMMEDIATELY!
     const localPreviews = fileList.map((file) => URL.createObjectURL(file));
 
-    if (postType === "IMAGE" || postType === "REELS" || postType === "STORIES") {
+    if (effectivePostType === "IMAGE" || effectivePostType === "REELS" || effectivePostType === "STORIES") {
       setImages([localPreviews[0]]);
     } else {
       setImages((prev) => [...prev, ...localPreviews].slice(0, 10));

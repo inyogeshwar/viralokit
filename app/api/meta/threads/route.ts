@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
-import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 import {
   getThreadsProfile,
   publishThreadsPost,
@@ -35,8 +35,13 @@ export async function GET(request: Request) {
 
     const { searchParams } = new URL(request.url);
     const type = searchParams.get("type") || "profile";
-    const limit = parseInt(searchParams.get("limit") || "5", 10);
+    const parsedLimit = parseInt(searchParams.get("limit") || "5", 10);
+    const limit = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 5, 1), 50);
     const threadId = searchParams.get("threadId") || undefined;
+
+    if (threadId && !isValidMetaId(threadId)) {
+      return NextResponse.json({ error: "Invalid threadId format." }, { status: 400 });
+    }
 
     if (type === "posts") {
       const posts = await getThreadsPosts({
@@ -132,9 +137,9 @@ export async function POST(request: Request) {
 
     if (action === "reply") {
       const { threadId, text } = body;
-      if (!threadId || !text) {
+      if (!isValidMetaId(threadId) || !text) {
         return NextResponse.json(
-          { error: "threadId and reply text are required." },
+          { error: "Valid threadId and reply text are required." },
           { status: 400 }
         );
       }

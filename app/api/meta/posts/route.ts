@@ -8,7 +8,14 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const user = await getCurrentUser();
-  const credentials = await getUserInstagramCredentials(user?.id);
+  if (!user) {
+    return NextResponse.json(
+      { error: "Authentication required", code: "UNAUTHORIZED" },
+      { status: 401 }
+    );
+  }
+
+  const credentials = await getUserInstagramCredentials(user.id);
 
   if (!credentials || !credentials.instagramUserId || !credentials.accessToken) {
     return NextResponse.json({ posts: [], total: 0, fetchedAt: new Date().toISOString() });
@@ -16,7 +23,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const limitParam = searchParams.get("limit");
-  const limit = limitParam ? Math.min(parseInt(limitParam, 10) || 25, 50) : 25;
+  const parsedLimit = limitParam ? parseInt(limitParam, 10) : 25;
+  const limit = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 25, 1), 50);
 
   try {
     const posts = await fetchRecentMedia(limit, credentials.instagramUserId, credentials.accessToken);

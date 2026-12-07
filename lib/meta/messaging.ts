@@ -85,17 +85,32 @@ export async function sendInstagramDM({
   pageId,
   accessToken,
 }: SendDmOptions) {
-  const messageObj: any = {};
-  if (messageText) messageObj.text = messageText;
+  const sendPayload = (messageObj: any) => {
+    const payload: any = {
+      recipient: { id: recipientId },
+      message: messageObj,
+    };
+    if (replyToMessageId) {
+      payload.reply_to = { mid: replyToMessageId };
+    }
+    return graphRequest({
+      endpoint: `/${pageId}/messages`,
+      method: "POST",
+      data: payload,
+      isJson: true,
+      accessToken,
+    });
+  };
 
+  let attachmentObj: any = null;
   if (attachmentType) {
     if (attachmentId) {
-      messageObj.attachment = {
+      attachmentObj = {
         type: attachmentType,
         payload: { attachment_id: attachmentId },
       };
     } else if (attachmentUrl) {
-      messageObj.attachment = {
+      attachmentObj = {
         type: attachmentType,
         payload: {
           url: attachmentUrl,
@@ -105,22 +120,18 @@ export async function sendInstagramDM({
     }
   }
 
-  const payload: any = {
-    recipient: { id: recipientId },
-    message: messageObj,
-  };
-
-  if (replyToMessageId) {
-    payload.reply_to = { mid: replyToMessageId };
+  // Meta Messaging API forbids combining `text` and `attachment` in one message object
+  if (messageText && attachmentObj) {
+    const textResult = await sendPayload({ text: messageText });
+    const attachmentResult = await sendPayload({ attachment: attachmentObj });
+    return { textResult, attachmentResult };
   }
 
-  return graphRequest({
-    endpoint: `/${pageId}/messages`,
-    method: "POST",
-    data: payload,
-    isJson: true,
-    accessToken,
-  });
+  if (attachmentObj) {
+    return sendPayload({ attachment: attachmentObj });
+  }
+
+  return sendPayload({ text: messageText || "" });
 }
 
 /**

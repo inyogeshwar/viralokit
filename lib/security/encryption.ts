@@ -16,7 +16,7 @@ function getKey(): Buffer {
     throw new Error("ENCRYPTION_KEY environment variable is missing.");
   }
   // If the secret is exactly 32 bytes (64 hex chars), use it directly
-  if (secret.length === 64) {
+  if (/^[0-9a-fA-F]{64}$/.test(secret)) {
     return Buffer.from(secret, "hex");
   }
   // Otherwise, hash it to get 32 bytes
@@ -49,13 +49,17 @@ export function decryptToken(encryptedData: string): string {
   if (!encryptedData) return "";
   
   const parts = encryptedData.split(":");
-  if (parts.length !== 3) {
+  if (parts.length !== 3 || parts.some((p) => !p || !/^[0-9a-fA-F]+$/.test(p))) {
     throw new Error("Invalid encrypted data format.");
   }
   
   const iv = Buffer.from(parts[0], "hex");
   const authTag = Buffer.from(parts[1], "hex");
   const encryptedText = Buffer.from(parts[2], "hex");
+
+  if (iv.length !== IV_LENGTH || authTag.length !== TAG_LENGTH) {
+    throw new Error("Invalid encrypted token metadata.");
+  }
   
   const key = getKey();
   const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);

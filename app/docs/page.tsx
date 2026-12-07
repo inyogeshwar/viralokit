@@ -17,6 +17,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Sidebar } from "@/components/layout/sidebar";
+import { Header } from "@/components/layout/header";
+import { MobileNav } from "@/components/layout/mobile-nav";
 
 interface DocItem {
   title: string;
@@ -86,7 +89,13 @@ export default function DocsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-4 sm:p-6 space-y-6 pb-24 max-w-7xl mx-auto w-full">
+    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans">
+      <Sidebar />
+
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        <Header />
+
+        <main className="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl mx-auto w-full">
       {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
@@ -238,6 +247,10 @@ export default function DocsPage() {
           )}
         </div>
       )}
+        </main>
+      </div>
+
+      <MobileNav />
     </div>
   );
 }

@@ -27,19 +27,28 @@ export async function POST(request: Request) {
     const userFolderInfo = await getUserCloudinaryFolder(user);
 
     let body: any = {};
-    try {
-      body = await request.json();
-    } catch {
-      // Empty body implies delete_all for this user's folder
-      body = { action: "delete_all" };
+    const rawBody = await request.text();
+    if (rawBody.trim().length > 0) {
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return NextResponse.json(
+          { error: "Invalid JSON request body." },
+          { status: 400 }
+        );
+      }
     }
 
     // 1. Single asset deletion
     if (body.publicId && typeof body.publicId === "string") {
       const { publicId } = body;
-      
-      // Strict ownership check: Must be inside this user's folder
-      if (!publicId.startsWith(userFolderInfo.prefix)) {
+
+      // Strict ownership check: Must be inside this user's folder without traversal
+      if (
+        publicId.includes("..") ||
+        publicId.includes("\\") ||
+        !publicId.startsWith(userFolderInfo.prefix)
+      ) {
         return NextResponse.json(
           {
             error: "Forbidden: You cannot delete an asset outside your designated directory.",
@@ -64,7 +73,13 @@ export async function POST(request: Request) {
       });
     }
 
-    // 2. Mass delete all assets in user's folder
+    // 2. Mass delete all assets in user's folder (must be explicitly requested)
+    if (body.action !== "delete_all") {
+      return NextResponse.json(
+        { error: "Specify either publicId or action: \"delete_all\"." },
+        { status: 400 }
+      );
+    }
     if (!validateFolderOwnership(userFolderInfo.prefix, userFolderInfo)) {
       return NextResponse.json(
         { error: "Security violation: Invalid user directory path.", code: "FORBIDDEN" },
