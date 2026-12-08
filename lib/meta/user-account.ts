@@ -123,22 +123,53 @@ export async function getTenantCredentialsByMetaId(metaEntryId: string): Promise
     const supabase = createServiceRoleClient();
     const lookupFields = [
       "instagram_user_id",
-      "capabilities_json->>page_id",
       "capabilities_json->>ig_professional_id",
       "capabilities_json->>ig_scoped_id",
+      "capabilities_json->>page_id",
     ];
 
+    // Pick the most recently updated matching row across all Meta ID columns
+    let bestMatch: any = null;
     for (const column of lookupFields) {
       const { data: match } = await supabase
         .from("instagram_accounts")
-        .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json")
+        .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json, updated_at")
         .eq(column, metaEntryId)
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       if (match?.access_token_encrypted) {
-        return mapDbAccountToCredentials(match);
+        if (
+          !bestMatch ||
+          new Date(match.updated_at || 0).getTime() > new Date(bestMatch.updated_at || 0).getTime()
+        ) {
+          bestMatch = match;
+        }
+      }
+    }
+
+    if (bestMatch) {
+      return mapDbAccountToCredentials(bestMatch);
+    }
+
+    // Fallback: if env-configured IG ID matches webhook entry, prefer an active DB row for that username
+    if (
+      (metaEntryId === config.meta.defaultUserId ||
+        metaEntryId === config.meta.instagramId ||
+        metaEntryId === config.meta.facebookPageId) &&
+      process.env.INSTAGRAM_USERNAME
+    ) {
+      const { data: byUsername } = await supabase
+        .from("instagram_accounts")
+        .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json")
+        .eq("username", process.env.INSTAGRAM_USERNAME.replace(/^@/, ""))
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (byUsername?.access_token_encrypted) {
+        return mapDbAccountToCredentials(byUsername);
       }
     }
   } catch (err) {

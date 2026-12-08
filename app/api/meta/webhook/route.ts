@@ -146,17 +146,39 @@ export async function POST(request: Request) {
         continue;
       }
 
-      // Load active creator-owned rules once per entry
+      // Load active creator-owned rules once per entry across user_id & all known Meta IDs
       let funnels: any[] = [];
       let supabase: ReturnType<typeof createServiceRoleClient> | null = null;
       try {
         supabase = createServiceRoleClient();
-        const { data } = await supabase
+        const candidateAccountIds = Array.from(
+          new Set(
+            [
+              entryId,
+              credentials.instagramUserId,
+              credentials.igProfessionalId,
+              credentials.igScopedId,
+            ].filter((v): v is string => Boolean(v && /^[a-zA-Z0-9_.-]+$/.test(v)))
+          )
+        );
+        let query = supabase
           .from("growth_funnels")
           .select("*")
-          .eq("instagram_account_id", credentials.instagramUserId)
           .eq("is_active", true)
           .order("created_at", { ascending: false });
+
+        if (credentials.userId) {
+          query = query.or(
+            `user_id.eq.${credentials.userId},instagram_account_id.in.(${candidateAccountIds.join(",")})`
+          );
+        } else {
+          query = query.in("instagram_account_id", candidateAccountIds);
+        }
+
+        const { data, error: funnelErr } = await query;
+        if (funnelErr) {
+          console.warn("[Meta Webhook] growth_funnels query error:", funnelErr.message);
+        }
         if (data && data.length > 0) {
           funnels = data;
         }
@@ -274,6 +296,9 @@ export async function POST(request: Request) {
         const postbackPayload = event.postback?.payload ? String(event.postback.payload) : "";
         const quickReplyPayload = event.message?.quick_reply?.payload ? String(event.message.quick_reply.payload) : "";
         const dmText = event.message?.text ? String(event.message.text) : "";
+        console.info(
+          `[Meta Webhook] Messaging event entry=${entryId} sender=${senderId} postback=${postbackPayload || "none"} qr=${quickReplyPayload || "none"} funnels=${funnels.length}`
+        );
         const eventKey = event.message?.mid
           ? `dm_${event.message.mid}`
           : postbackPayload
