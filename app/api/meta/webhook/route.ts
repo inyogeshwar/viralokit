@@ -167,7 +167,7 @@ export async function POST(request: Request) {
       // 1. Changes (e.g. comments on posts/reels)
       const changes = entry.changes || [];
       for (const change of changes) {
-        if (change.field === "comments" && funnels.length > 0) {
+        if (change.field === "comments") {
           const value = change.value;
           const commentId = value?.id || value?.comment_id;
           const commentText = value?.text || "";
@@ -175,7 +175,11 @@ export async function POST(request: Request) {
           const commenterId = value?.from?.id;
           const mediaId = value?.media?.id ? String(value.media.id) : null;
 
-          if (!commentId) continue;
+          console.info(
+            `[Meta Webhook] Comment event entry=${entryId} media=${mediaId || "none"} comment=${commentId || "none"} funnels=${funnels.length}`
+          );
+
+          if (funnels.length === 0 || !commentId) continue;
 
           // Don't auto-process our own comments
           if (
