@@ -19,8 +19,10 @@ interface HeaderProps {
 }
 
 export function Header({ user, accountUsername, isConnected }: HeaderProps) {
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+
   // Automatically fallback to live query if parent component didn't provide props
-  const { data: fetchedAccount } = useQuery({
+  const { data: fetchedAccount, isLoading: isAccountLoading } = useQuery({
     queryKey: ["meta-account"],
     queryFn: async () => {
       const res = await fetch("/api/meta/account");
@@ -40,6 +42,7 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
     staleTime: 60000,
   });
 
+  const checkingConnection = isConnected === undefined && isAccountLoading;
   const finalConnected = isConnected !== undefined ? isConnected : Boolean(fetchedAccount?.connected);
   const finalUsername = accountUsername || fetchedAccount?.username || null;
   const finalUser = user !== undefined ? user : (fetchedUser?.user || null);
@@ -47,7 +50,12 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
   return (
     <header className="h-16 border-b border-[#262623] bg-[#111110]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
       <div className="flex items-center gap-3">
-        {finalConnected && finalUsername ? (
+        {checkingConnection ? (
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#6b6b66] animate-pulse" />
+            <span className="text-xs font-mono text-[#8e8e88]">Checking account...</span>
+          </div>
+        ) : finalConnected && finalUsername ? (
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#34d399]" />
             <span className="text-xs font-mono font-medium text-[#f5f5f3]">
@@ -70,7 +78,7 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
 
       <div className="flex items-center gap-3">
         <Link href="/create">
-          <Button size="sm" className="gap-1.5 text-xs h-8 bg-[#fafaf9] hover:bg-white text-[#0f0f0e] font-medium">
+          <Button size="sm" className="gap-1.5 text-xs h-8 bg-[#fafaf9] hover:bg-white text-[#0f0f0e] font-medium whitespace-nowrap">
             <Plus className="w-3.5 h-3.5 text-[#fc4c02]" />
             <span className="hidden sm:inline">Create Post</span>
             <span className="sm:hidden">Create</span>
@@ -79,9 +87,16 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
 
         {finalUser && (
           <div className="flex items-center gap-2 pl-2 border-l border-[#262623]">
-            <div className="w-7 h-7 rounded-full bg-[#1c1c1a] border border-[#2e2e2a] flex items-center justify-center text-xs font-mono font-medium text-[#f5f5f3] overflow-hidden">
-              {finalUser.avatarUrl ? (
-                <img src={finalUser.avatarUrl} alt={finalUser.name} className="w-full h-full object-cover" />
+            <div className="w-7 h-7 rounded-full bg-[#1c1c1a] border border-[#2e2e2a] flex items-center justify-center text-xs font-mono font-medium text-[#f5f5f3] overflow-hidden shrink-0">
+              {finalUser.avatarUrl && !avatarFailed ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={finalUser.avatarUrl}
+                  alt={finalUser.name || "User"}
+                  className="w-full h-full object-cover"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                />
               ) : (
                 (finalUser.name || "U").charAt(0).toUpperCase()
               )}

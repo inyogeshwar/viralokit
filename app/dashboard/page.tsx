@@ -72,6 +72,14 @@ const featureCards = [
     border: "border-[#262623] hover:border-[#3e3e38]",
     desc: "Offline reader for official Meta Graph API guides — webhooks, error codes, and publishing rules.",
   },
+  {
+    title: "AI & Caption Studio",
+    href: "/ai-analysis",
+    icon: Sparkles,
+    color: "text-[#fc4c02]",
+    border: "border-[#262623] hover:border-[#3e3e38]",
+    desc: "Run visual account audits, score carousel caption hooks, and pair your Google Gemini BYOK key.",
+  },
 ];
 
 export default function DashboardPage() {
@@ -183,21 +191,21 @@ export default function DashboardPage() {
               </div>
 
               {/* Quick actions */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
                 <Link href="/automations">
-                  <Button variant="accent" className="h-10 px-5 font-medium text-xs gap-2">
+                  <Button variant="accent" className="h-10 px-4 font-medium text-xs gap-2 whitespace-nowrap">
                     <Zap className="w-3.5 h-3.5" />
                     <span>Growth Funnels</span>
                   </Button>
                 </Link>
                 <Link href="/messages">
-                  <Button variant="secondary" className="h-10 px-5 text-xs gap-2">
+                  <Button variant="secondary" className="h-10 px-4 text-xs gap-2 whitespace-nowrap">
                     <MessageSquare className="w-3.5 h-3.5 text-[#c9c9c4]" />
                     <span>Direct Inbox</span>
                   </Button>
                 </Link>
                 <Link href="/create">
-                  <Button className="h-10 px-5 text-xs gap-2">
+                  <Button className="h-10 px-4 text-xs gap-2 whitespace-nowrap">
                     <PlusSquare className="w-3.5 h-3.5 text-[#fc4c02]" />
                     <span>Create Post</span>
                   </Button>

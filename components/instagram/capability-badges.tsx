@@ -44,11 +44,11 @@ export function CapabilityBadges({ capabilities, isLoading, onRefresh }: Capabil
   }
 
   return (
-    <div className="p-4 bg-zinc-900/70 border border-zinc-800 rounded-xl space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+    <div className="p-4 bg-[#181816] border border-[#262623] rounded-[14px] space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262623] pb-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center p-0.5">
-            <div className="w-full h-full bg-black rounded-full flex items-center justify-center overflow-hidden">
+          <div className="w-8 h-8 rounded-full border border-[#fc4c02]/50 bg-[#111110] flex items-center justify-center p-0.5">
+            <div className="w-full h-full bg-[#111110] rounded-full flex items-center justify-center overflow-hidden">
               {capabilities.profilePictureUrl ? (
                 <img
                   src={capabilities.profilePictureUrl}
@@ -56,7 +56,7 @@ export function CapabilityBadges({ capabilities, isLoading, onRefresh }: Capabil
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <Instagram className="w-4 h-4 text-white" />
+                <Instagram className="w-4 h-4 text-[#f5f5f3]" />
               )}
             </div>
           </div>

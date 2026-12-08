@@ -23,9 +23,9 @@ import { Badge } from "@/components/ui/badge";
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Automations", href: "/automations", icon: Zap, badge: "Funnels" },
-  { name: "Discovery & Limits", href: "/discovery", icon: Search, badge: "Meta v27" },
+  { name: "Discovery", href: "/discovery", icon: Search, badge: "v27.0" },
   { name: "Messages", href: "/messages", icon: MessageSquare, badge: "Direct" },
-  { name: "Channels", href: "/channels", icon: Share2, badge: "FB + Threads" },
+  { name: "Channels", href: "/channels", icon: Share2, badge: "FB · Threads" },
   { name: "Meta Docs", href: "/docs", icon: BookOpen, badge: "Guides" },
   { name: "Create Post", href: "/create", icon: PlusSquare, badge: "Publish" },
   { name: "Posts", href: "/posts", icon: Images },
@@ -38,7 +38,7 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex flex-col w-60 border-r border-[#262623] bg-[#111110] h-screen sticky top-0 p-4 justify-between z-30 shrink-0">
+    <aside className="hidden md:flex flex-col w-64 border-r border-[#262623] bg-[#111110] h-screen sticky top-0 p-4 justify-between z-30 shrink-0">
       <div className="space-y-5">
         {/* Logo */}
         <Link
@@ -83,19 +83,19 @@ export function Sidebar() {
                     : "text-[#8e8e88] hover:text-[#f5f5f3] hover:bg-[#181816]"
                 )}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <Icon
                     className={cn(
                       "w-4 h-4 shrink-0",
                       isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
                     )}
                   />
-                  <span>{item.name}</span>
+                  <span className="truncate whitespace-nowrap">{item.name}</span>
                 </div>
                 {item.badge && (
                   <Badge
                     variant={isActive ? "default" : "secondary"}
-                    className="text-[10px] py-0 px-1.5 font-mono font-normal"
+                    className="text-[10px] py-0 px-1.5 font-mono font-normal whitespace-nowrap shrink-0 ml-2"
                   >
                     {item.badge}
                   </Badge>
