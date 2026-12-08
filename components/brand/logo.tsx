@@ -53,7 +53,7 @@ export function ViraloKitLogo({
             </span>
             <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/30">
               <Sparkles className="w-2.5 h-2.5 mr-0.5" />
-              v23.0
+              v27.0
             </span>
           </div>
           {showSubtitle && (

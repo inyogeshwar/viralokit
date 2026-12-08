@@ -95,7 +95,7 @@ export default function AnalyticsPage() {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/20 px-2 py-0.5 rounded-md">
                   Insights Telemetry
                 </span>
-                <span className="text-[11px] text-zinc-500">• Meta Graph v23.0 Verified</span>
+                <span className="text-[11px] text-zinc-500">• Meta Graph v27.0 Verified</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline flex items-center gap-2">
                 Creator Analytics

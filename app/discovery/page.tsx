@@ -163,7 +163,7 @@ export default function DiscoveryPage() {
             Meta Official API Suite
           </Badge>
           <Badge variant="outline" className="border-blue-500/40 text-blue-400 bg-blue-500/10 py-1 px-2.5">
-            Graph API v26.0
+            Graph API v27.0
           </Badge>
         </div>
         <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Intelligence & Discovery Studio</h1>

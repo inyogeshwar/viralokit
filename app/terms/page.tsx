@@ -25,7 +25,7 @@ export default function TermsOfServicePage() {
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold text-[#0f0f0e] dark:text-white tracking-tight font-headline">Terms of Service</h1>
           </div>
-          <p className="text-xs text-zinc-500">Last updated: September 8, 2026 • Meta Graph v23.0 Compliant</p>
+          <p className="text-xs text-zinc-500">Last updated: September 8, 2026 • Meta Graph v27.0 Compliant</p>
         </div>
 
         <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-3xl p-6 sm:p-8 space-y-6 text-sm leading-relaxed text-[#3a3a37] dark:text-zinc-300 shadow-xl">

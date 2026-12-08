@@ -169,7 +169,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
                 Post Insights
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-500" />}
               </h2>
-              <p className="text-[11px] text-zinc-400">Meta Graph API v23.0 Verified Data</p>
+              <p className="text-[11px] text-zinc-400">Meta Graph API v27.0 Verified Data</p>
             </div>
 
             {post.permalink && (
