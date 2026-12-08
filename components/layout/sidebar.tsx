@@ -23,14 +23,14 @@ import { Badge } from "@/components/ui/badge";
 const navItems = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Automations", href: "/automations", icon: Zap, badge: "Funnels" },
-  { name: "Discovery & Limits", href: "/discovery", icon: Search, badge: "Meta v23" },
+  { name: "Discovery & Limits", href: "/discovery", icon: Search, badge: "Meta v27" },
   { name: "Messages", href: "/messages", icon: MessageSquare, badge: "Direct" },
   { name: "Channels", href: "/channels", icon: Share2, badge: "FB + Threads" },
-  { name: "Meta Docs", href: "/docs", icon: BookOpen, badge: "70 Guides" },
+  { name: "Meta Docs", href: "/docs", icon: BookOpen, badge: "Guides" },
   { name: "Create Post", href: "/create", icon: PlusSquare, badge: "Publish" },
   { name: "Posts", href: "/posts", icon: Images },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "AI Analysis", href: "/ai-analysis", icon: Sparkles, badge: "AI" },
+  { name: "AI Analysis", href: "/ai-analysis", icon: Sparkles, badge: "BYOK" },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -38,21 +38,19 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex flex-col w-60 border-r border-zinc-800 bg-zinc-950 h-screen sticky top-0 p-4 justify-between z-30 shrink-0">
+    <aside className="hidden md:flex flex-col w-60 border-r border-[#262623] bg-[#111110] h-screen sticky top-0 p-4 justify-between z-30 shrink-0">
       <div className="space-y-5">
         {/* Logo */}
         <Link
           href="/dashboard"
-          className="flex items-center gap-2.5 px-2 py-2 min-h-[48px]"
+          className="flex items-center gap-2 px-2 py-2 min-h-[44px]"
         >
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center shrink-0">
-            <Instagram className="w-4 h-4 text-white" />
-          </div>
+          <span className="font-mono text-lg font-medium text-[#fc4c02]">/</span>
           <div>
-            <span className="text-base font-bold tracking-tight text-white font-headline">
-              ViraloKit
+            <span className="text-[20px] font-brand tracking-[-0.02em] text-[#f5f5f3] block leading-none">
+              viralokit
             </span>
-            <span className="text-[10px] text-zinc-500 block -mt-0.5 tracking-wider uppercase">
+            <span className="text-[10px] font-mono text-[#8e8e88] block mt-1 tracking-wider uppercase">
               Creator Studio
             </span>
           </div>
@@ -62,9 +60,9 @@ export function Sidebar() {
         <div className="px-1">
           <Link
             href="/create"
-            className="w-full primary-gradient-bg text-white text-xs font-semibold py-3 px-3 rounded-md flex justify-center items-center gap-2 hover:opacity-90 transition-opacity min-h-[48px]"
+            className="w-full bg-[#fafaf9] text-[#0f0f0e] hover:bg-white text-xs font-medium py-2.5 px-3 rounded-full flex justify-center items-center gap-2 transition-colors min-h-[42px]"
           >
-            <PlusSquare className="w-4 h-4" />
+            <PlusSquare className="w-4 h-4 text-[#fc4c02]" />
             <span>New Post</span>
           </Link>
         </div>
@@ -79,17 +77,17 @@ export function Sidebar() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex items-center justify-between px-3 rounded-md text-sm font-medium transition-colors min-h-[44px]",
+                  "flex items-center justify-between px-3 rounded-[10px] text-[13px] font-medium transition-colors min-h-[40px]",
                   isActive
-                    ? "bg-zinc-800 text-white border-l-2 border-pink-500"
-                    : "text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900"
+                    ? "bg-[#1c1c1a] text-[#f5f5f3] border-l-2 border-[#fc4c02]"
+                    : "text-[#8e8e88] hover:text-[#f5f5f3] hover:bg-[#181816]"
                 )}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <Icon
                     className={cn(
                       "w-4 h-4 shrink-0",
-                      isActive ? "text-pink-400" : "text-zinc-500"
+                      isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
                     )}
                   />
                   <span>{item.name}</span>
@@ -97,7 +95,7 @@ export function Sidebar() {
                 {item.badge && (
                   <Badge
                     variant={isActive ? "default" : "secondary"}
-                    className="text-[10px] py-0 px-1.5 font-medium"
+                    className="text-[10px] py-0 px-1.5 font-mono font-normal"
                   >
                     {item.badge}
                   </Badge>
@@ -109,18 +107,18 @@ export function Sidebar() {
       </div>
 
       {/* Status footer */}
-      <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-md space-y-1">
+      <div className="p-3 bg-[#181816] border border-[#262623] rounded-[12px] space-y-1">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-white flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+          <span className="font-medium text-[#f5f5f3] flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
             Meta Social Suite
           </span>
-          <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-pink-500/40 text-pink-300">
-            v23.0
+          <Badge variant="outline" className="text-[9px] font-mono px-1.5 py-0 border-[#2e2e2a] text-[#c9c9c4]">
+            v27.0
           </Badge>
         </div>
-        <p className="text-[11px] text-zinc-500 leading-snug">
-          Instagram DMs, Growth Funnels, Facebook &amp; Threads
+        <p className="text-[11px] text-[#8e8e88] leading-snug">
+          Instagram DMs, Funnels, Facebook &amp; Threads
         </p>
       </div>
     </aside>

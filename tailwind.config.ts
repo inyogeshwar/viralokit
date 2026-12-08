@@ -59,8 +59,10 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        headline: ["Archivo", "sans-serif"],
-        sans: ["Space Grotesk", "Inter", "sans-serif"],
+        brand: ["Fraunces", "Georgia", "serif"],
+        headline: ["Newsreader", "Georgia", "serif"],
+        sans: ["Geist", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        mono: ["Geist Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       keyframes: {
         shimmer: {

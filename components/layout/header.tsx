@@ -45,23 +45,23 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
   const finalUser = user !== undefined ? user : (fetchedUser?.user || null);
 
   return (
-    <header className="h-16 border-b border-zinc-800/80 bg-zinc-950/60 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+    <header className="h-16 border-b border-[#262623] bg-[#111110]/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
       <div className="flex items-center gap-3">
         {finalConnected && finalUsername ? (
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-xs font-semibold text-zinc-300">
+            <span className="w-2 h-2 rounded-full bg-[#34d399]" />
+            <span className="text-xs font-mono font-medium text-[#f5f5f3]">
               @{finalUsername}
             </span>
-            <Badge variant="success" className="text-[10px] hidden sm:inline-flex py-0 px-1.5 bg-emerald-500/10 text-emerald-400 border-emerald-500/30">
-              Live Meta v23.0
+            <Badge variant="success" className="text-[10px] hidden sm:inline-flex py-0 px-2 font-mono">
+              Live Meta v27.0
             </Badge>
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span className="text-xs text-zinc-400">Instagram Disconnected</span>
-            <Link href="/settings" className="text-xs text-pink-400 hover:underline">
+            <span className="w-2 h-2 rounded-full bg-[#fc4c02]" />
+            <span className="text-xs text-[#8e8e88]">Instagram Disconnected</span>
+            <Link href="/settings" className="text-xs text-[#fc4c02] hover:underline font-medium">
               Connect
             </Link>
           </div>
@@ -70,16 +70,16 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
 
       <div className="flex items-center gap-3">
         <Link href="/create">
-          <Button size="sm" className="gap-1.5 text-xs h-8 bg-pink-500 hover:bg-pink-600 text-white font-medium">
-            <Plus className="w-3.5 h-3.5" />
+          <Button size="sm" className="gap-1.5 text-xs h-8 bg-[#fafaf9] hover:bg-white text-[#0f0f0e] font-medium">
+            <Plus className="w-3.5 h-3.5 text-[#fc4c02]" />
             <span className="hidden sm:inline">Create Post</span>
             <span className="sm:hidden">Create</span>
           </Button>
         </Link>
 
         {finalUser && (
-          <div className="flex items-center gap-2 pl-2 border-l border-zinc-800">
-            <div className="w-7 h-7 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xs font-bold text-zinc-200 overflow-hidden">
+          <div className="flex items-center gap-2 pl-2 border-l border-[#262623]">
+            <div className="w-7 h-7 rounded-full bg-[#1c1c1a] border border-[#2e2e2a] flex items-center justify-center text-xs font-mono font-medium text-[#f5f5f3] overflow-hidden">
               {finalUser.avatarUrl ? (
                 <img src={finalUser.avatarUrl} alt={finalUser.name} className="w-full h-full object-cover" />
               ) : (
@@ -87,7 +87,7 @@ export function Header({ user, accountUsername, isConnected }: HeaderProps) {
               )}
             </div>
             {finalUser.isDemoUser && (
-              <Badge variant="secondary" className="text-[9px] py-0 px-1 text-zinc-400">
+              <Badge variant="secondary" className="text-[9px] py-0 px-1 text-[#8e8e88]">
                 Dev
               </Badge>
             )}

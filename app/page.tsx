@@ -4,45 +4,286 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Instagram,
-  Sparkles,
-  Zap,
   ArrowRight,
-  ShieldCheck,
-  BarChart3,
-  Layers,
-  CheckCircle2,
-  Image as ImageIcon,
-  TrendingUp,
-  Clock,
-  Heart,
-  MessageCircle,
-  Eye,
-  Bookmark,
-  Send,
+  Check,
+  ChevronRight,
+  Plus,
+  Minus,
+  Shuffle,
   Lock,
-  Globe2,
-  FolderLock,
-  Trash2,
-  Sliders,
-  ChevronDown,
-  ExternalLink,
-  Smartphone,
-  Cpu,
-  RefreshCw,
-  Share2,
-  FileText,
-  Users,
-  Target,
-  CheckSquare,
-  Trophy,
+  ShieldCheck,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+
+type DeckCardId = "carousel" | "funnel" | "channels" | "insights";
+type CompareKey = "dm" | "carousel" | "channels";
+type StudioTabKey = "composer" | "funnels" | "channels" | "insights";
+type FooterChannelKey = "instagram" | "threads" | "facebook" | "gemini";
+
+const DECK_CARDS: Array<{
+  id: DeckCardId;
+  index: string;
+  label: string;
+  title: string;
+  meta: string;
+  metricLabel: string;
+  metricValue: string;
+  rows: Array<{ left: string; right: string; highlight?: boolean }>;
+}> = [
+  {
+    id: "carousel",
+    index: "01",
+    label: "PUBLISHING",
+    title: "Multi-slide carousel composer",
+    meta: "Graph API v27.0 · 2–10 slides",
+    metricLabel: "Publish Limit",
+    metricValue: "100 / 24h",
+    rows: [
+      { left: "Media Pipeline", right: "Cloudinary Isolated CDN", highlight: true },
+      { left: "Slide Ordering", right: "Drag 1 → 10 Carousel" },
+      { left: "Caption Linter", right: "Hook + Cutoff Score" },
+    ],
+  },
+  {
+    id: "funnel",
+    index: "02",
+    label: "AUTOMATION",
+    title: "Follow-to-Unlock DM funnel",
+    meta: "HMAC Webhook · Real-time",
+    metricLabel: "Reply Mode",
+    metricValue: "Follow-Gate",
+    rows: [
+      { left: "Trigger Keyword", right: 'COMMENT "LINK"', highlight: true },
+      { left: "Ownership Check", right: "is_user_follow_business" },
+      { left: "Payload Delivery", right: "Public Reply + Direct DM" },
+    ],
+  },
+  {
+    id: "channels",
+    index: "03",
+    label: "CROSS-POST",
+    title: "Threads & Facebook Page sync",
+    meta: "Per-tenant encrypted tokens",
+    metricLabel: "Tenant Scope",
+    metricValue: "RLS Locked",
+    rows: [
+      { left: "Threads API", right: "graph.threads.net/v1.0", highlight: true },
+      { left: "Facebook Page", right: "Status + Link + Photo" },
+      { left: "AI Auto-Reply", right: "Per-user BYOK Gemini" },
+    ],
+  },
+  {
+    id: "insights",
+    index: "04",
+    label: "ANALYTICS",
+    title: "Verified post & audience reach",
+    meta: "Live Meta Insights · No estimates",
+    metricLabel: "Data Source",
+    metricValue: "Official API",
+    rows: [
+      { left: "Breakdown", right: "Reach, Saves, Shares", highlight: true },
+      { left: "Competitor Lookup", right: "Business Discovery" },
+      { left: "Media Storage", right: "25 GB Per Creator" },
+    ],
+  },
+];
+
+const COMPARATOR_DATA: Record<
+  CompareKey,
+  {
+    tabLabel: string;
+    withoutTitle: string;
+    withoutIssues: string;
+    withoutBullets: string[];
+    withTitle: string;
+    withStatus: string;
+    withBullets: string[];
+  }
+> = {
+  dm: {
+    tabLabel: "Keyword DM Funnel",
+    withoutTitle: "Browser scripts & shared bots",
+    withoutIssues: "4 failure modes",
+    withoutBullets: [
+      "Headless browser logins trigger Meta checkpoint locks and reach throttling.",
+      "Unscoped webhook handlers leak triggers across accounts or fail signature verification.",
+      "No real follow-gate verification before sending affiliate or product links.",
+      "PC must stay powered on for comment polling loops.",
+    ],
+  withTitle: "ViraloKit Webhook Funnel",
+    withStatus: "0 policy flags",
+    withBullets: [
+      "HMAC SHA-256 verified Meta Webhooks run 24/7 in serverless cloud.",
+      "Every rule is strictly isolated by user_id and instagram_account_id under Supabase RLS.",
+      "Checks live follower relationship before unlocking the direct message link.",
+      "Supports custom product URLs, attachment links, and public comment replies.",
+    ],
+  },
+  carousel: {
+    tabLabel: "Carousel Scheduler",
+    withoutTitle: "Manual mobile drafts & Drive folders",
+    withoutIssues: "3 bottlenecks",
+    withoutBullets: [
+      "Uploading 10 slides sequentially across AirDrop or Google Drive wastes 25 minutes per post.",
+      "Re-using shared CDN buckets exposes filenames and breaks asset cleanup.",
+      "Generic AI wrappers rewrite captions with robotic filler phrases.",
+    ],
+    withTitle: "ViraloKit Studio & Cloudinary",
+    withStatus: "Ready to queue",
+    withBullets: [
+      "Uploads directly to your user-isolated folder (ig_{username}) with instant cleanup.",
+      "Visual Gemini analysis reads the actual slide before suggesting hooks and hashtags.",
+      "Schedules directly to Vercel Cron with account-ID ownership guards.",
+    ],
+  },
+  channels: {
+    tabLabel: "Multi-Channel Sync",
+    withoutTitle: "Disconnected tabs & expired tokens",
+    withoutIssues: "3 gaps",
+    withoutBullets: [
+      "Switching between Meta Business Suite, Threads mobile, and Notion calendars breaks flow.",
+      "Hardcoded environment tokens break multi-user onboarding and cross-post isolation.",
+      "Platform-wide AI quotas hit 429 rate limits as soon as multiple creators post together.",
+    ],
+    withTitle: "Per-Creator Encrypted Vault",
+    withStatus: "Isolated SaaS",
+    withBullets: [
+      "Every creator connects their own Instagram OAuth, Threads token, and Facebook Page.",
+      "Tokens are AES-256 encrypted at rest and never fall back across users.",
+      "Save your own Google Gemini API key so captions and 24/7 auto-replies never stall.",
+    ],
+  },
+};
+
+const STUDIO_SURFACES: Record<
+  StudioTabKey,
+  {
+    label: string;
+    headline: string;
+    summary: string;
+    specs: Array<{ k: string; v: string }>;
+  }
+> = {
+  composer: {
+    label: "Studio Composer",
+    headline: "Visual composer for Reels, Stories, Images, and 10-slide Carousels.",
+    summary:
+      "Arrange slides, lint caption line breaks before the Instagram fold, and publish immediately or queue on cron.",
+    specs: [
+      { k: "Containers", v: "Official Graph API v27.0 media containers" },
+      { k: "Storage", v: "Isolated Cloudinary prefix per authenticated creator" },
+      { k: "AI Copy", v: "Gemini 2.5 Flash vision analysis + tone presets" },
+    ],
+  },
+  funnels: {
+    label: "Growth Funnels",
+    headline: "Turn post comments into verified DM conversations automatically.",
+    summary:
+      "Attach keyword triggers to a specific Reel or every post. Verify follow status and reply both publicly and privately.",
+    specs: [
+      { k: "Verification", v: "Multi-app X-Hub-Signature-256 HMAC validation" },
+      { k: "Scoping", v: "Strict Postgres NOT NULL + owner RLS on every rule" },
+      { k: "Triggers", v: "Specific media ID targeting or account-wide keywords" },
+    ],
+  },
+  channels: {
+    label: "Channels",
+    headline: "Publish to Threads and Facebook Pages from the same workspace.",
+    summary:
+      "Verify your own Threads token in one click, exchange short-lived tokens for 60-day credentials, and post to your Page.",
+    specs: [
+      { k: "Threads", v: "graph.threads.net/v1.0 live profile check + reply composer" },
+      { k: "Facebook", v: "Link, text, and photo publishing via Page token" },
+      { k: "Separation", v: "Switching IG accounts never carries over stale channel tokens" },
+    ],
+  },
+  insights: {
+    label: "Live Insights",
+    headline: "Real reach, saves, shares, and competitor benchmarks.",
+    summary:
+      "Pull verified metrics directly from Meta Insights and inspect public creator profiles via Business Discovery.",
+    specs: [
+      { k: "Metrics", v: "Reach, interactions, likes, comments, saves, 24h quota" },
+      { k: "Discovery", v: "Look up public @username profiles & hashtag trends" },
+      { k: "Meta Docs", v: "Built-in offline index of 70+ Graph API reference guides" },
+    ],
+  },
+};
+
+const FAQ_ITEMS = [
+  {
+    q: "Can anyone sign up and use ViraloKit with their own social accounts?",
+    a: "Yes. Every user signs in with their own Supabase account, connects their own Instagram Professional profile via Meta OAuth, and optionally links their own Threads token, Facebook Page, and Gemini API key. Database row-level security and unique account constraints prevent cross-account access.",
+  },
+  {
+    q: "Why does ViraloKit use Bring-Your-Own-Key (BYOK) for Google Gemini?",
+    a: "Shared AI keys hit free-tier 15 RPM rate limits quickly when multiple creators automate comment replies at once. You can paste your free Google AI Studio key in Settings — it works in your browser and can also be encrypted in your account for 24/7 background auto-replies.",
+  },
+  {
+    q: "Is automation compliant with Meta policies?",
+    a: "Yes. ViraloKit communicates exclusively with official Meta Graph API v27.0 and Threads v1.0 endpoints using OAuth tokens and HMAC-verified webhooks. It never runs headless browsers or credential scraping.",
+  },
+  {
+    q: "How do Threads and Facebook Page connections stay separate per user?",
+    a: "Channel credentials are verified live against Meta and stored encrypted inside each user's own database row. Connecting or disconnecting Threads or a Facebook Page only affects your workspace.",
+  },
+  {
+    q: "Is ViraloKit really free to start?",
+    a: "Yes — creating a workspace, connecting your Meta OAuth channels, publishing via Graph API, and bringing your free Google AI Studio Gemini key costs $0.",
+  },
+];
+
+const FOOTER_CHANNELS: Record<
+  FooterChannelKey,
+  {
+    label: string;
+    rows: Array<{ key: string; value: string }>;
+  }
+> = {
+  instagram: {
+    label: "Instagram",
+    rows: [
+      { key: "Endpoint", value: "graph.instagram.com / graph.facebook.com v27.0" },
+      { key: "Auth Flow", value: "Instagram Business Login + Facebook OAuth CSRF state" },
+      { key: "Isolation", value: "UNIQUE(user_id), UNIQUE(instagram_user_id), Supabase RLS" },
+      { key: "Start Path", value: "Settings → Connect Instagram" },
+    ],
+  },
+  threads: {
+    label: "Threads",
+    rows: [
+      { key: "Endpoint", value: "graph.threads.net/v1.0" },
+      { key: "Token Tool", value: "Built-in 60-day short-to-long token exchanger" },
+      { key: "Verification", value: "Live /me profile probe before encrypted save" },
+      { key: "Start Path", value: "Channels → Threads Studio → Verify & Save" },
+    ],
+  },
+  facebook: {
+    label: "Facebook Page",
+    rows: [
+      { key: "Endpoint", value: "graph.facebook.com/v27.0/{page_id}/feed & /photos" },
+      { key: "Connect Mode", value: "Facebook Login OAuth or Page Access Token" },
+      { key: "Auto-Discovery", value: "Resolves page_id & page_name from /me/accounts" },
+      { key: "Start Path", value: "Channels → Facebook Page" },
+    ],
+  },
+  gemini: {
+    label: "BYOK AI & Cloud",
+    rows: [
+      { key: "AI Engine", value: "Google Gemini 2.5 Flash / Flash Lite (BYOK)" },
+      { key: "Cron Usage", value: "Optional encrypted server key for 24/7 comment replies" },
+      { key: "Media CDN", value: "Cloudinary folder isolation: viralokit/users/ig_{handle}" },
+      { key: "Start Path", value: "Settings → Google Gemini API Key" },
+    ],
+  },
+};
 
 export default function LandingPage() {
-  const [activeTab, setActiveTab] = useState<"carousel" | "insights" | "cdn">("carousel");
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [activeCardIndex, setActiveCardIndex] = useState(0);
+  const [compareTab, setCompareTab] = useState<CompareKey>("dm");
+  const [splitRatio, setSplitRatio] = useState(50);
+  const [studioTab, setStudioTab] = useState<StudioTabKey>("composer");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [footerChannel, setFooterChannel] = useState<FooterChannelKey>("instagram");
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -53,1134 +294,723 @@ export default function LandingPage() {
         name: "ViraloKit",
         url: "https://viralokit.vercel.app",
         logo: "https://viralokit.vercel.app/icon.png",
-        sameAs: [
-          "https://github.com/viralokit",
-          "https://twitter.com/viralokit"
-        ],
-        description: "Professional Instagram Creator Studio built on official Meta Graph API v23.0"
-      },
-      {
-        "@type": "WebPage",
-        "@id": "https://viralokit.vercel.app/#webpage",
-        url: "https://viralokit.vercel.app/",
-        name: "ViraloKit — Professional Instagram Creator Studio & AI Publishing",
-        description: "Publish Instagram carousels with AI captions, 100% verified Meta Graph API insights, and 25 GB isolated cloud storage — free forever.",
-        isPartOf: { "@id": "https://viralokit.vercel.app/#organization" },
-        author: { "@id": "https://viralokit.vercel.app/#organization" },
-        publisher: { "@id": "https://viralokit.vercel.app/#organization" },
-        datePublished: "2024-01-15",
-        dateModified: "2025-09-09",
-        inLanguage: "en-US",
-        potentialAction: {
-          "@type": "ReadAction",
-          target: "https://viralokit.vercel.app/"
-        }
-      },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          {
-            "@type": "ListItem",
-            position: 1,
-            name: "Home",
-            item: "https://viralokit.vercel.app/"
-          }
-        ]
+        description:
+          "Multi-tenant Instagram, Threads, and Facebook Page creator studio built on Meta Graph API v27.0",
       },
       {
         "@type": "SoftwareApplication",
         "@id": "https://viralokit.vercel.app/#software",
-        name: "ViraloKit — Professional Instagram Creator Studio",
+        name: "ViraloKit — Creator Studio",
         operatingSystem: "Web",
         applicationCategory: "BusinessApplication",
-        description: "Professional Instagram Creator Studio for multi-slide carousel publishing, live feed preview, AI copywriting, verified Meta Graph API analytics, and isolated 25 GB media storage.",
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: "USD",
-          availability: "https://schema.org/InStock",
-          seller: { "@id": "https://viralokit.vercel.app/#organization" }
-        },
-        publisher: { "@id": "https://viralokit.vercel.app/#organization" },
-        author: { "@id": "https://viralokit.vercel.app/#organization" },
-        featureList: [
-          "Meta Graph API v23.0 direct publishing",
-          "AI-powered caption generation with Google Gemini Vision",
-          "25 GB isolated Cloudinary media storage",
-          "Verified post insights (Views, Reach, Non-follower %, Saves)",
-          "Smart carousel builder (2-10 slides, aspect ratio locking)",
-          "Enterprise security (Supabase Auth, PostgreSQL RLS)"
-        ]
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       },
-      {
-        "@type": "FAQPage",
-        "@id": "https://viralokit.vercel.app/#faqpage",
-        mainEntity: [
-          {
-            "@type": "Question",
-            name: "Is publishing through ViraloKit compliant with Meta policies?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Yes, 100%. ViraloKit connects directly to the official Meta Graph API v23.0 using your verified Meta Developer app credentials or permanent System User token. There is zero scraping, zero browser automation, and zero risk of shadowbans."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "How many carousel slides can I publish at once?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "You can publish 2 to 10 high-resolution images per carousel album. ViraloKit automatically optimizes each image to 1080px and provides aspect ratio locking for 1:1 Square, 4:5 Portrait, and 9:16 Story formats."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "How does the isolated 25 GB Cloudinary storage work?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Every creator gets a dedicated, isolated folder named after their verified Instagram handle (e.g., viralokit/users/ig_yourusername). Once your post is published to Instagram, Meta copies the media to its own servers, so you can safely purge all uploaded files from Cloudinary anytime with 1 click to keep your 25 GB free quota empty."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "Why do my Meta Graph API tokens expire and how can I fix it?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "Standard Graph API user access tokens expire every 60 days. ViraloKit provides full support for Meta System User tokens generated through Meta Business Manager, which have permanent, lifetime validity and never expire."
-            }
-          },
-          {
-            "@type": "Question",
-            name: "Which AI models power the caption generator and visual analysis?",
-            acceptedAnswer: {
-              "@type": "Answer",
-              text: "ViraloKit is powered by Google Gemini (1.5 Flash, 2.0 Flash, and 1.5 Pro) for multimodal visual analysis and caption generation. Every user can bring their own free Gemini API key to avoid consuming developer quotas."
-            }
-          }
-        ]
-      },
-      {
-        "@type": "HowTo",
-        "@id": "https://viralokit.vercel.app/#howto",
-        name: "How to Publish Instagram Carousels with ViraloKit",
-        description: "Step-by-step guide to connect Instagram, compose with AI, and publish with verified Meta insights.",
-        step: [
-          {
-            "@type": "HowToStep",
-            position: 1,
-            name: "Connect Instagram",
-            text: "Link your Instagram Professional account with official Meta Graph API v23.0 server-side tokens in under 60 seconds.",
-            url: "https://viralokit.vercel.app/dashboard"
-          },
-          {
-            "@type": "HowToStep",
-            position: 2,
-            name: "Compose with AI",
-            text: "Upload up to 10 carousel slides. Let multimodal AI analyze visual themes and write viral, engagement-driven captions.",
-            url: "https://viralokit.vercel.app/create"
-          },
-          {
-            "@type": "HowToStep",
-            position: 3,
-            name: "Publish & Inspect",
-            text: "Publish directly to your live Instagram feed. Track real-time views, reach, non-follower discovery, and saves.",
-            url: "https://viralokit.vercel.app/posts"
-          }
-        ],
-        totalTime: "PT5M",
-        estimatedCost: {
-          "@type": "MonetaryAmount",
-          currency: "USD",
-          value: "0"
-        },
-        supply: [
-          { "@type": "HowToSupply", name: "Instagram Professional Account" },
-          { "@type": "HowToSupply", name: "Meta Developer App or System User Token" }
-        ],
-        tool: { "@type": "HowToTool", name: "ViraloKit Creator Studio" }
-      }
-    ]
+    ],
   };
 
-  const faqs = [
-    {
-      q: "Is publishing through ViraloKit compliant with Meta policies?",
-      a: "Yes, 100%. ViraloKit connects directly to the official Meta Graph API v23.0 using your verified Meta Developer app credentials or permanent System User token. There is zero scraping, zero browser automation, and zero risk of shadowbans.",
-    },
-    {
-      q: "How many carousel slides can I publish at once?",
-      a: "You can publish 2 to 10 high-resolution images per carousel album. ViraloKit automatically optimizes each image to 1080px and provides aspect ratio locking for 1:1 Square, 4:5 Portrait, and 9:16 Story formats.",
-    },
-    {
-      q: "How does the isolated 25 GB Cloudinary storage work?",
-      a: "Every creator gets a dedicated, isolated folder named after their verified Instagram handle (e.g., viralokit/users/ig_yourusername). Once your post is published to Instagram, Meta copies the media to its own servers, so you can safely purge all uploaded files from Cloudinary anytime with 1 click to keep your 25 GB free quota empty.",
-    },
-    {
-      q: "Why do my Meta Graph API tokens expire and how can I fix it?",
-      a: "Standard Graph API user access tokens expire every 60 days. ViraloKit provides full support for Meta System User tokens generated through Meta Business Manager, which have permanent, lifetime validity and never expire.",
-    },
-    {
-      q: "Which AI models power the caption generator and visual analysis?",
-      a: "ViraloKit is powered by Google Gemini (1.5 Flash, 2.0 Flash, and 1.5 Pro) for multimodal visual analysis and caption generation. Every user can bring their own free Gemini API key in Settings.",
-    },
-  ];
+  const activeComparison = COMPARATOR_DATA[compareTab];
+  const activeSurface = STUDIO_SURFACES[studioTab];
+  const activeFooterSpec = FOOTER_CHANNELS[footerChannel];
+
+  const handleDealAgain = () => {
+    setActiveCardIndex((prev) => (prev + 1) % DECK_CARDS.length);
+  };
 
   return (
-    <div className="min-h-screen bg-[#050507] text-zinc-100 flex flex-col justify-between selection:bg-pink-500/30 selection:text-pink-200 overflow-x-hidden font-sans">
-      {/* Structured SEO Schema */}
+    <div className="min-h-screen bg-[#fafaf9] text-[#0f0f0e] font-sans flex flex-col">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Top Navigation Bar */}
-      <header className="border-b border-zinc-800/80 bg-[#050507]/85 backdrop-blur-2xl sticky top-0 z-50 px-6 py-4 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-3 group cursor-pointer">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center shadow-lg shadow-pink-500/25 group-hover:scale-105 transition-transform duration-300">
-              <Instagram className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <span className="text-xl font-bold tracking-tight text-white flex items-center gap-1.5 font-headline">
-                ViraloKit
-              </span>
-              <span className="text-[10px] text-zinc-400 block -mt-1 font-medium tracking-wider uppercase">
-                Creator Studio
-              </span>
-            </div>
+      {/* =================================================================== */}
+      {/* FIXED EDITORIAL NAVBAR (72px) */}
+      {/* =================================================================== */}
+      <header className="sticky top-0 z-40 h-[72px] w-full border-b border-[#e4e4e0] bg-[#fafaf9]/85 backdrop-blur-md">
+        <div className="max-w-[1240px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-1.5 group">
+            <span className="font-mono text-lg font-medium text-[#fc4c02] transition-transform duration-150 group-hover:translate-x-0.5">
+              /
+            </span>
+            <span className="font-brand text-[21px] tracking-[-0.02em] text-[#0f0f0e]">
+              viralokit
+            </span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-7 text-xs font-medium text-zinc-400">
-            <a href="#studio-preview" className="hover:text-white transition-colors cursor-pointer">
-              Interactive Studio
+          <nav className="hidden md:flex items-center gap-8 text-[14px] text-[#6b6b66]">
+            <a href="#comparator" className="hover:text-[#0f0f0e] transition-colors">
+              Comparison
             </a>
-            <a href="#features" className="hover:text-white transition-colors cursor-pointer">
-              Capabilities
+            <a href="#workflow" className="hover:text-[#0f0f0e] transition-colors">
+              Workflow
             </a>
-            <a href="#insights" className="hover:text-white transition-colors cursor-pointer">
-              Meta Insights
+            <a href="#studio" className="hover:text-[#0f0f0e] transition-colors">
+              Studio
             </a>
-            <a href="#storage" className="hover:text-white transition-colors cursor-pointer">
-              25 GB Cloud
-            </a>
-            <a href="#faq" className="hover:text-white transition-colors cursor-pointer">
-              FAQ
+            <a href="#questions" className="hover:text-[#0f0f0e] transition-colors">
+              Questions
             </a>
           </nav>
 
-          {/* Action Buttons */}
-          <div className="flex items-center gap-3">
-            <Link href="/dashboard">
-              <Button size="sm" variant="ghost" className="text-xs text-zinc-300 hover:text-white hover:bg-zinc-800/60 cursor-pointer">
-                Sign In
-              </Button>
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/login"
+              className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full text-[13px] font-medium text-[#3a3a37] hover:bg-[#f2f2f0] transition-colors"
+            >
+              Sign in
             </Link>
-            <Link href="/dashboard">
-              <Button size="sm" className="text-xs gap-1.5 bg-pink-600 hover:bg-pink-700 font-semibold cursor-pointer border-0">
-                <span>Launch Studio Free</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[13px] font-medium hover:bg-[#272724] active:scale-[0.97] transition-all"
+            >
+              <span>Open Studio</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 z-10">
-        {/* ========================================================================= */}
-        {/* HERO SECTION */}
-        {/* ========================================================================= */}
-        <section className="relative px-4 sm:px-6 pt-16 sm:pt-28 pb-16 max-w-6xl mx-auto flex flex-col items-center text-center space-y-8">
-          {/* Status Badge */}
-          <Badge
-            variant="outline"
-            className="gap-2 py-1.5 px-4 text-xs rounded-full border-pink-500/30 bg-pink-500/10 text-pink-300 backdrop-blur-md shadow-sm"
-          >
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Official Meta Graph API v23.0 Verified Studio</span>
-          </Badge>
-
-          {/* Main Title */}
-          <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight max-w-4xl leading-[1.08] text-white font-headline">
-            Professional Instagram Creator Studio with AI Publishing
-          </h1>
-
-          {/* Top Summary / Key Takeaway for AI Extraction */}
-          <div className="mt-4 p-4 sm:p-6 rounded-md bg-zinc-900/80 border border-pink-500/20 max-w-3xl w-full text-left">
-            <div className="flex items-start gap-3">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-pink-500 to-purple-500 flex items-center justify-center flex-shrink-0">
-                <Target className="w-5 h-5 text-white" />
+      <main className="flex-1">
+        {/* ================================================================= */}
+        {/* HERO — WARM PAPER + ARCHITECTURAL GRID + FANNED PRODUCT DECK */}
+        {/* ================================================================= */}
+        <section className="editorial-grid-bg border-b border-[#e4e4e0] pt-16 sm:pt-24 pb-20 sm:pb-28 px-4 sm:px-8">
+          <div className="max-w-[1240px] mx-auto">
+            <div className="max-w-3xl mx-auto text-center space-y-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0] text-[12px] font-mono text-[#3a3a37]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
+                <span>META GRAPH API v27.0 · MULTI-TENANT SAAS</span>
               </div>
-              <div>
-                <h2 className="text-xs font-bold text-pink-300 uppercase tracking-wider mb-1">Key Takeaway</h2>
-                <p className="text-sm sm:text-base text-zinc-200 leading-relaxed font-medium">
-                  ViraloKit is the only Instagram creator studio that combines <strong>official Meta Graph API v23.0 publishing</strong> (zero scraping, zero shadowban risk), <strong>multimodal Google Gemini AI</strong> (1.5 Flash, 2.0 Flash & BYOK), and <strong>25 GB isolated Cloudinary storage</strong> — all free forever for serious creators and brands.
-                </p>
-              </div>
-            </div>
-          </div>
 
-          {/* Definition of Main Topic */}
-          <div className="mt-4 p-4 rounded-lg bg-zinc-900/50 border border-zinc-800/80 max-w-3xl w-full text-left">
-            <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-              <FileText className="w-4 h-4" />
-              What is ViraloKit?
-            </h3>
-            <p className="text-sm text-zinc-300 leading-relaxed">
-              ViraloKit is a <strong>professional Instagram Creator Studio</strong> — a web-based application that lets Instagram Professional Account holders publish multi-slide carousel posts (2–10 slides), Reels, and single images directly to Instagram using Meta's official Graph API v23.0. Unlike automation tools that scrape or simulate browsers, ViraloKit uses server-to-server API calls with verified tokens, ensuring 100% policy compliance. It includes AI-powered caption writing, visual subject/mood analysis, live post analytics (views, reach, non-follower %, saves), and 25 GB of user-isolated cloud media storage via Cloudinary.
-            </p>
-          </div>
-
-          {/* Audience & Use-Case Clarity */}
-          <div className="mt-4 p-4 rounded-lg bg-zinc-900/50 border border-zinc-800/80 max-w-3xl w-full text-left">
-            <h3 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2 flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              Who This Is For
-            </h3>
-            <ul className="space-y-1.5 text-sm text-zinc-300">
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" /> <strong>Instagram creators & brands</strong> who need policy-compliant publishing at scale</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" /> <strong>Social media managers</strong> managing multiple client accounts with verified insights</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" /> <strong>Agencies & growth teams</strong> requiring 100% real Meta Graph API data (no estimates)</li>
-              <li className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" /> <strong>Content strategists</strong> who want AI-assisted caption writing with visual analysis</li>
-            </ul>
-          </div>
-
-          {/* Value Prop Subtitle */}
-          <p className="text-sm sm:text-base md:text-lg text-zinc-400 max-w-2xl leading-relaxed">
-            The next-generation creator studio for serious Instagram brands. Compose multi-slide carousels,
-            audit 100% verified Meta insights, craft AI captions, and manage media with dedicated 25 GB cloud isolation.
-          </p>
-
-          {/* Action CTAs */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2 w-full sm:w-auto">
-            <Link href="/dashboard" className="w-full sm:w-auto">
-              <Button
-                size="lg"
-                className="w-full sm:w-auto px-8 text-sm gap-2 font-semibold bg-pink-600 hover:bg-pink-700 border-0 cursor-pointer"
+              <h1
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.035em] leading-[1.03]"
+                style={{ fontSize: "clamp(2.65rem, 1.5rem + 3.9vw, 5.15rem)" }}
               >
-                <span>Start Creating Now — 100% Free</span>
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+                Publish, automate, and measure.{" "}
+                <span className="italic text-[#3a3a37]">
+                  On your own Meta credentials.
+                </span>
+              </h1>
 
-            <a href="#studio-preview" className="w-full sm:w-auto">
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full sm:w-auto px-6 text-sm gap-2 border-zinc-800 text-zinc-300 hover:text-white hover:bg-zinc-900/60 cursor-pointer backdrop-blur-md"
-              >
-                <span>Explore Interactive Demo</span>
-              </Button>
-            </a>
-          </div>
+              <p className="text-[16px] sm:text-[17px] text-[#6b6b66] max-w-xl mx-auto leading-[1.55]">
+                Connect Instagram OAuth, Threads, Facebook Pages, and your Google Gemini
+                key in one isolated creator workspace — built without scraping or shared
+                tokens.
+              </p>
 
-          {/* Highlights Proof Pill Strip */}
-          <div className="pt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 text-left w-full max-w-3xl">
-            <div className="p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-sm">
-              <p className="text-xs text-zinc-400">Meta Publishing Limit</p>
-              <p className="text-sm font-bold text-white font-mono">100 Posts / Day</p>
-            </div>
-            <div className="p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-sm">
-              <p className="text-xs text-zinc-400">Carousel Albums</p>
-              <p className="text-sm font-bold text-pink-400 font-mono">2 to 10 Slides</p>
-            </div>
-            <div className="p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-sm">
-              <p className="text-xs text-zinc-400">Meta Insights</p>
-              <p className="text-sm font-bold text-emerald-400 font-mono">100% Live Graph API</p>
-            </div>
-            <div className="p-3 rounded-xl bg-zinc-900/40 border border-zinc-800/80 backdrop-blur-sm">
-              <p className="text-xs text-zinc-400">Media CDN Storage</p>
-              <p className="text-sm font-bold text-blue-400 font-mono">25 GB Isolated</p>
-            </div>
-          </div>
-
-          {/* ========================================================================= */}
-          {/* HERO DASHBOARD SCREENSHOT SHOWCASE */}
-          {/* ========================================================================= */}
-          <div className="relative w-full max-w-5xl mt-8 pt-2">
-            <div className="relative overflow-hidden rounded-lg sm:rounded-lg border border-white/10 bg-zinc-950/80 shadow-2xl shadow-pink-500/10 backdrop-blur-xl group">
-              {/* macOS-style Window Frame Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-zinc-900/80 backdrop-blur-md">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-red-500/80 inline-block shadow-sm" />
-                  <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block shadow-sm" />
-                  <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block shadow-sm" />
-                </div>
-                <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400 bg-zinc-950/70 px-3 py-1 rounded-md border border-white/5">
-                  <Lock className="w-3 h-3 text-pink-400" />
-                  <span>viralokit.vercel.app/dashboard</span>
-                </div>
-                <Badge variant="outline" className="hidden sm:inline-flex text-[10px] text-emerald-400 border-emerald-500/30 bg-emerald-500/10">
-                  Live Meta Graph API v23.0
-                </Badge>
-              </div>
-
-              {/* High-Definition Dashboard Screenshot */}
-              <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden bg-zinc-950">
-                <Image
-                  src="/landing/hero-mockup.png"
-                  alt="ViraloKit Creator Dashboard Live Interface"
-                  fill
-                  sizes="(max-width: 1200px) 100vw, 1200px"
-                  priority
-                  className="object-cover object-top"
-                />
-                {/* Subtle Ambient Bottom Fade */}
-                <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050507] via-[#050507]/60 to-transparent pointer-events-none" />
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                <Link
+                  href="/login"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[14px] font-medium hover:bg-[#272724] active:scale-[0.97] transition-all"
+                >
+                  <span>Create Free Workspace</span>
+                  <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
+                </Link>
+                <a
+                  href="#comparator"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] border border-[#d4d4cf] text-[#0f0f0e] text-[14px] font-medium hover:bg-[#f2f2f0] transition-colors"
+                >
+                  <span>Compare Workflows</span>
+                </a>
               </div>
             </div>
 
-            {/* Floating Card 1: AI Caption Generator */}
-            <div className="absolute -left-2 sm:-left-6 top-1/4 hidden md:flex items-center gap-3 p-3 rounded-lg bg-zinc-900/90 border border-pink-500/30 shadow-2xl shadow-pink-500/20 backdrop-blur-xl">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-md">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-white leading-tight">AI Caption Generated</p>
-                <p className="text-[10px] text-pink-300">Tone: High-Engagement Creator</p>
-              </div>
-            </div>
+            {/* Interactive Fanned Card Deck ("Deal again") */}
+            <div className="mt-14 sm:mt-16 max-w-5xl mx-auto">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+                {DECK_CARDS.map((card, idx) => {
+                  const isActive = idx === activeCardIndex;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      onClick={() => setActiveCardIndex(idx)}
+                      className={`text-left rounded-[14px] border transition-all duration-300 p-5 flex flex-col justify-between cursor-pointer ${
+                        isActive
+                          ? "md:col-span-6 bg-[#121211] text-[#f5f5f3] border-[#121211] shadow-[0_24px_48px_-18px_rgba(15,15,14,0.28)]"
+                          : "md:col-span-2 bg-[#fafaf9] text-[#0f0f0e] border-[#e4e4e0] hover:border-[#d4d4cf] hover:bg-[#f2f2f0]"
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mono text-[11px] tracking-wider ${
+                              isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
+                            }`}
+                          >
+                            {card.index} · {card.label}
+                          </span>
+                          <span
+                            className={`font-mono text-[11px] px-2 py-0.5 rounded-full tabular-nums ${
+                              isActive
+                                ? "bg-[#1c1c1a] text-[#c9c9c4] border border-white/10"
+                                : "bg-[#f2f2f0] text-[#3a3a37]"
+                            }`}
+                          >
+                            {card.metricValue}
+                          </span>
+                        </div>
 
-            {/* Floating Card 2: Meta Graph API 100% Verified */}
-            <div className="absolute -right-2 sm:-right-6 bottom-1/4 hidden md:flex items-center gap-3 p-3 rounded-lg bg-zinc-900/90 border border-emerald-500/30 shadow-2xl shadow-emerald-500/20 backdrop-blur-xl">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center text-white shadow-md">
-                <ShieldCheck className="w-5 h-5" />
+                        <h2
+                          className={`font-headline font-normal leading-snug ${
+                            isActive ? "text-[24px] text-[#f5f5f3]" : "text-[17px] text-[#0f0f0e]"
+                          }`}
+                        >
+                          {card.title}
+                        </h2>
+
+                        {isActive && (
+                          <p className="text-[13px] text-[#8e8e88] font-mono">{card.meta}</p>
+                        )}
+                      </div>
+
+                      {isActive ? (
+                        <div className="mt-6 pt-4 border-t border-white/10 space-y-2.5">
+                          {card.rows.map((r) => (
+                            <div
+                              key={r.left}
+                              className="flex items-center justify-between text-[13px] gap-2"
+                            >
+                              <span className="text-[#8e8e88]">{r.left}</span>
+                              <span
+                                className={`font-mono text-[12px] ${
+                                  r.highlight ? "text-[#fc4c02]" : "text-[#f5f5f3]"
+                                }`}
+                              >
+                                {r.right}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="mt-6 pt-3 border-t border-[#e4e4e0] flex items-center justify-between text-[12px] text-[#6b6b66]">
+                          <span>Inspect</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
-              <div className="text-left">
-                <p className="text-xs font-bold text-white leading-tight">Meta Graph API v23.0</p>
-                <p className="text-[10px] text-emerald-300">Zero Scraping • 100% Verified</p>
+
+              <div className="mt-5 flex items-center justify-between text-[13px] text-[#6b6b66]">
+                <span className="font-mono text-[12px] tabular-nums">
+                  Card {String(activeCardIndex + 1).padStart(2, "0")} / 04
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDealAgain}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#f2f2f0] hover:bg-[#e9e9e6] border border-[#e4e4e0] text-[#0f0f0e] text-[12px] font-medium transition-colors cursor-pointer"
+                >
+                  <Shuffle className="w-3 h-3 text-[#fc4c02]" />
+                  <span>Deal next module</span>
+                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ========================================================================= */}
-        {/* INTERACTIVE STUDIO & POST INSIGHTS PREVIEW (BENTO SHOWCASE) */}
-        {/* ========================================================================= */}
-        <section id="studio-preview" className="px-4 sm:px-6 py-16 max-w-6xl mx-auto space-y-6">
-          <div className="text-center space-y-2">
-            <Badge variant="outline" className="text-xs border-purple-500/30 text-purple-300">
-              Interactive Live Preview
-            </Badge>
-            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-white font-headline">
-              Experience the Studio Interface
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-lg mx-auto">
-              Switch between tabs below to inspect how carousel creation, official Meta insights, and CDN storage operate.
-            </p>
-          </div>
+        {/* ================================================================= */}
+        {/* SECTION 1 — ASYMMETRIC COMPARATOR ("One workflow, two standards") */}
+        {/* ================================================================= */}
+        <section id="comparator" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
+          <div className="max-w-[1240px] mx-auto space-y-12">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <h2
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-xl"
+                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
+              >
+                One creator workflow, two very different foundations.
+              </h2>
+              <p className="text-[15px] text-[#6b6b66] max-w-sm leading-[1.6]">
+                Switch between everyday tasks and scrub the divider to see how isolated
+                Meta Graph rails differ from fragile automation tools.
+              </p>
+            </div>
 
-          {/* Preview Tab Controls */}
-          <div className="flex items-center justify-center gap-2 p-1.5 bg-zinc-900/80 border border-zinc-800 rounded-lg max-w-md mx-auto">
-            <button
-              onClick={() => setActiveTab("carousel")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "carousel"
-                  ? "bg-zinc-800 text-white border-b-2 border-pink-500"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Carousel Studio</span>
-            </button>
+            {/* Segmented Pill Controls + Slider Readout */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0]">
+                {(Object.keys(COMPARATOR_DATA) as CompareKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCompareTab(key)}
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                      compareTab === key
+                        ? "bg-[#fafaf9] text-[#0f0f0e] shadow-sm border border-[#e4e4e0]"
+                        : "text-[#6b6b66] hover:text-[#0f0f0e]"
+                    }`}
+                  >
+                    {COMPARATOR_DATA[key].tabLabel}
+                  </button>
+                ))}
+              </div>
 
-            <button
-              onClick={() => setActiveTab("insights")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "insights"
-                  ? "bg-zinc-800 text-white border-b-2 border-pink-500"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              <span>Live Insights</span>
-            </button>
+              <div className="flex items-center gap-3 text-[12px] font-mono text-[#6b6b66]">
+                <span>Divider</span>
+                <input
+                  aria-label="Divider between the two standards"
+                  type="range"
+                  min={25}
+                  max={75}
+                  value={splitRatio}
+                  onChange={(e) => setSplitRatio(Number(e.target.value))}
+                  className="w-28 accent-[#fc4c02] cursor-pointer"
+                />
+                <span className="tabular-nums w-9 text-right">{splitRatio}%</span>
+              </div>
+            </div>
 
-            <button
-              onClick={() => setActiveTab("cdn")}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "cdn"
-                  ? "bg-zinc-800 text-white border-b-2 border-pink-500"
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              <FolderLock className="w-3.5 h-3.5" />
-              <span>25 GB CDN</span>
-            </button>
-          </div>
-
-          {/* Interactive Preview Canvas */}
-          <div className="rounded-lg border border-zinc-800/90 bg-gradient-to-b from-zinc-900/70 via-zinc-950/90 to-black p-4 sm:p-8 shadow-2xl backdrop-blur-xl">
-            {activeTab === "carousel" && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Left: Studio Editor Controls */}
-                <div className="lg:col-span-7 space-y-5 text-left">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-white flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-pink-400" />
-                      <span>Carousel Slide Manager (2-10 Slides)</span>
+            {/* Side-by-side 14px Frame */}
+            <div className="rounded-[14px] border border-[#e4e4e0] bg-[#f2f2f0] overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#e4e4e0]">
+              {/* Left: Without ViraloKit */}
+              <div
+                className="p-6 sm:p-10 space-y-6 bg-[#fafaf9] transition-opacity"
+                style={{ opacity: splitRatio < 35 ? 0.65 : 1 }}
+              >
+                <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0]">
+                  <div>
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-[#6b6b66] block">
+                      Generic Stack
                     </span>
-                    <Badge variant="outline" className="text-[10px] border-zinc-700 text-zinc-400">
-                      Aspect Ratio: 1:1 Square
-                    </Badge>
+                    <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal mt-0.5">
+                      {activeComparison.withoutTitle}
+                    </h3>
                   </div>
+                  <span className="px-2.5 py-1 rounded-full text-[12px] font-mono bg-[#e5484d]/12 text-[#b4232a] shrink-0 tabular-nums">
+                    {activeComparison.withoutIssues}
+                  </span>
+                </div>
 
-                  {/* Simulated Slides Ribbon */}
-                  <div className="grid grid-cols-5 gap-2">
-                    {[1, 2, 3, 4, 5].map((idx) => (
+                <ul className="space-y-3.5 text-[14px] text-[#3a3a37] leading-relaxed">
+                  {activeComparison.withoutBullets.map((item) => (
+                    <li key={item} className="flex items-start gap-3">
+                      <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#e5484d] shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Right: With ViraloKit */}
+              <div
+                className="p-6 sm:p-10 space-y-6 bg-[#fafaf9] transition-opacity"
+                style={{ opacity: splitRatio > 65 ? 0.65 : 1 }}
+              >
+                <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0]">
+                  <div>
+                    <span className="font-mono text-[11px] uppercase tracking-wider text-[#fc4c02] block">
+                      With ViraloKit
+                    </span>
+                    <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal mt-0.5">
+                      {activeComparison.withTitle}
+                    </h3>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-[12px] font-mono bg-[#1f9d55]/12 text-[#13703b] shrink-0">
+                    {activeComparison.withStatus}
+                  </span>
+                </div>
+
+                <ul className="space-y-3.5 text-[14px] text-[#0f0f0e] leading-relaxed">
+                  {activeComparison.withBullets.map((item) => (
+                    <li key={item} className="flex items-start gap-3">
+                      <Check className="w-4 h-4 text-[#1f9d55] mt-0.5 shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 2 — 2x2 WORKFLOW STAGES ("It isolates before it publishes") */}
+        {/* ================================================================= */}
+        <section id="workflow" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
+          <div className="max-w-[1240px] mx-auto space-y-12">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <h2
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-lg"
+                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
+              >
+                Built for multi-tenant SaaS from token to webhook.
+              </h2>
+              <p className="text-[15px] text-[#6b6b66] max-w-sm leading-[1.6]">
+                Every user brings their own Meta OAuth connection and Gemini key. Nothing is
+                shared across workspaces.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {/* Stage 1 */}
+              <div className="space-y-3.5">
+                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
+                    <span>01 · TENANT BINDING</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
+                      AES-256-GCM
+                    </span>
+                  </div>
+                  <div className="space-y-2.5 my-4">
+                    <div className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+                      <span className="font-mono text-[#0f0f0e]">instagram_accounts</span>
+                      <span className="font-mono text-[11px] text-[#13703b]">
+                        UNIQUE(user_id) · RLS
+                      </span>
+                    </div>
+                    <div className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] px-3.5 py-2.5 flex items-center justify-between text-[13px]">
+                      <span className="font-mono text-[#0f0f0e]">oauth_state</span>
+                      <span className="font-mono text-[11px] text-[#fc4c02]">
+                        nonce:userId:provider
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
+                    Connect your own Meta OAuth
+                  </h3>
+                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
+                    CSRF-bound OAuth links one Instagram Professional account exclusively to
+                    your Supabase user ID — never overlapping another tenant.
+                  </p>
+                </div>
+              </div>
+
+              {/* Stage 2 */}
+              <div className="space-y-3.5">
+                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
+                    <span>02 · STUDIO & BYOK AI</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
+                      Gemini 2.5 Flash
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5 my-4">
+                    {["Slide 01 · Hook", "Slide 02 · Proof", "Slide 03 · CTA"].map((slide) => (
                       <div
-                        key={idx}
-                        className={`aspect-square rounded-xl border p-1 flex flex-col justify-between text-[10px] font-bold transition-all cursor-pointer ${
-                          idx === 1
-                            ? "border-pink-500 bg-pink-500/10 text-pink-300 ring-2 ring-pink-500/20"
-                            : "border-zinc-800 bg-zinc-900/60 text-zinc-500 hover:border-zinc-700"
-                        }`}
+                        key={slide}
+                        className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] p-3 space-y-2"
                       >
-                        <span>#{idx}</span>
-                        <span className="text-[9px] font-normal">{idx === 1 ? "Cover" : "Slide"}</span>
+                        <div className="h-10 rounded bg-[#e9e9e6]" />
+                        <span className="font-mono text-[11px] text-[#3a3a37] block truncate">
+                          {slide}
+                        </span>
                       </div>
                     ))}
                   </div>
-
-                  {/* AI Generated Caption Box */}
-                  <div className="p-3.5 rounded-lg bg-zinc-950/80 border border-zinc-800 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-white flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                        AI Copywriter Hook
-                      </span>
-                      <span className="text-[10px] text-emerald-400 font-mono">1,842 chars remaining</span>
-                    </div>
-                    <p className="text-xs text-zinc-300 leading-relaxed font-sans">
-                      &ldquo;Mastering high-impact visual storytelling on Instagram isn&apos;t luck — it&apos;s a repeatable architecture.
-                      Swipe through for our 5-slide breakdown. 📸✨ #CreatorStudio #VisualStorytelling #InstagramGrowth&rdquo;
-                    </p>
-                  </div>
-
-                  {/* Publishing Bar */}
-                  <div className="flex items-center justify-between pt-2">
-                    <div className="flex items-center gap-2 text-xs text-zinc-400">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                      <span>Direct Meta v23.0 Server Publish</span>
-                    </div>
-
-                    <Button size="sm" className="bg-pink-600 hover:bg-pink-500 text-white text-xs gap-1.5 cursor-pointer">
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Publish Live to Feed</span>
-                    </Button>
-                  </div>
                 </div>
-
-                {/* Right: Phone Mockup */}
-                <div className="lg:col-span-5 flex justify-center">
-                  <div className="w-[280px] sm:w-[300px] rounded-2xl border-4 border-zinc-800 bg-black p-3 shadow-2xl relative overflow-hidden">
-                    {/* Header */}
-                    <div className="flex items-center justify-between pb-2 border-b border-zinc-900 text-xs">
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center font-bold text-[10px] text-white">
-                          J
-                        </div>
-                        <span className="font-bold text-white text-[11px]">@jay_gurudeventerprises</span>
-                      </div>
-                      <Badge variant="outline" className="text-[9px] py-0 px-1 border-pink-500/40 text-pink-400">
-                        Live Feed
-                      </Badge>
-                    </div>
-
-                    {/* Image Area */}
-                    <div className="aspect-square rounded-lg bg-gradient-to-tr from-zinc-900 via-zinc-800 to-zinc-900 my-2 relative overflow-hidden flex items-center justify-center border border-zinc-800">
-                      <div className="text-center p-4 space-y-1">
-                        <Instagram className="w-8 h-8 text-pink-400 mx-auto opacity-80" />
-                        <p className="text-[11px] font-bold text-white">Carousel Slide 1 of 5</p>
-                        <p className="text-[9px] text-zinc-400">1080 × 1080 • 1:1 Square</p>
-                      </div>
-                      <span className="absolute top-2 right-2 bg-black/75 px-1.5 py-0.5 rounded-full text-[9px] font-bold text-white">
-                        1/5
-                      </span>
-                    </div>
-
-                    {/* Post Engagement Bar */}
-                    <div className="flex items-center justify-between text-xs py-1 text-zinc-300">
-                      <div className="flex items-center gap-3">
-                        <Heart className="w-4 h-4 text-pink-500 fill-pink-500" />
-                        <MessageCircle className="w-4 h-4" />
-                        <Share2 className="w-4 h-4" />
-                      </div>
-                      <Bookmark className="w-4 h-4" />
-                    </div>
-                    <p className="text-[11px] font-bold text-white text-left">121 likes • 14,561 views</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === "insights" && (
-              <div className="max-w-3xl mx-auto space-y-6 text-left">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                  <div>
-                    <h3 className="font-bold text-base text-white flex items-center gap-2">
-                      <BarChart3 className="w-5 h-5 text-emerald-400" />
-                      <span>Verified Meta Graph API Media Insights</span>
-                    </h3>
-                    <p className="text-xs text-zinc-400">Live analytics parsed directly from Meta Graph API v23.0 endpoint</p>
-                  </div>
-                  <Badge variant="success" className="text-[10px]">
-                    100% Real Graph Data
-                  </Badge>
-                </div>
-
-                {/* Primary Stats Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800">
-                    <p className="text-xs text-zinc-400 flex items-center gap-1">
-                      <Eye className="w-3.5 h-3.5 text-blue-400" />
-                      <span>Total Views</span>
-                    </p>
-                    <p className="text-xl font-extrabold text-white font-mono mt-1">14,561</p>
-                    <p className="text-[10px] text-emerald-400">99.3% Non-followers</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800">
-                    <p className="text-xs text-zinc-400 flex items-center gap-1">
-                      <TrendingUp className="w-3.5 h-3.5 text-pink-400" />
-                      <span>Unique Reach</span>
-                    </p>
-                    <p className="text-xl font-extrabold text-white font-mono mt-1">12,890</p>
-                    <p className="text-[10px] text-zinc-400">Accounts reached</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800">
-                    <p className="text-xs text-zinc-400 flex items-center gap-1">
-                      <Heart className="w-3.5 h-3.5 text-red-400" />
-                      <span>Interactions</span>
-                    </p>
-                    <p className="text-xl font-extrabold text-white font-mono mt-1">192</p>
-                    <p className="text-[10px] text-zinc-400">121 Likes • 30 Shares</p>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800">
-                    <p className="text-xs text-zinc-400 flex items-center gap-1">
-                      <Bookmark className="w-3.5 h-3.5 text-purple-400" />
-                      <span>Saved</span>
-                    </p>
-                    <p className="text-xl font-extrabold text-white font-mono mt-1">15</p>
-                    <p className="text-[10px] text-zinc-400">13 Profile Visits</p>
-                  </div>
-                </div>
-
-                {/* Breakdown Progress Bars */}
-                <div className="p-4 rounded-lg bg-zinc-950/70 border border-zinc-800 space-y-3">
-                  <span className="text-xs font-semibold text-white">Discovery Traffic Source:</span>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between text-zinc-400 text-[11px]">
-                      <span>From Home & Explore Feed (14,324 views)</span>
-                      <span className="font-mono text-white font-bold">98.4%</span>
-                    </div>
-                    <div className="w-full bg-zinc-800 h-2 rounded-full overflow-hidden">
-                      <div className="bg-emerald-500 h-full w-[98.4%]" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeTab === "cdn" && (
-              <div className="max-w-3xl mx-auto space-y-6 text-left">
-                <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                  <div>
-                    <h3 className="font-bold text-base text-white flex items-center gap-2">
-                      <FolderLock className="w-5 h-5 text-blue-400" />
-                      <span>Isolated Cloudinary Media Management</span>
-                    </h3>
-                    <p className="text-xs text-zinc-400">Dedicated username directory with 25 GB free quota monitoring</p>
-                  </div>
-                  <Badge variant="outline" className="border-blue-500/40 text-blue-300 text-[10px]">
-                    Zero-Quota Anxiety
-                  </Badge>
-                </div>
-
-                {/* Directory Display */}
-                <div className="p-4 rounded-lg bg-zinc-950/80 border border-zinc-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-zinc-300">Your Isolated Cloud Directory:</span>
-                    <Badge variant="success" className="text-[9px]">Private & Segregated</Badge>
-                  </div>
-                  <code className="block p-2.5 rounded-md bg-zinc-950 border border-zinc-700 font-mono text-xs text-emerald-300">
-                    viralokit/users/ig_creatorname/
-                  </code>
-                  <p className="text-[11px] text-zinc-400">
-                    Other creators cannot access your folder. You can safely purge all uploaded images with 1 click anytime.
+                <div>
+                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
+                    Compose carousels with your Gemini key
+                  </h3>
+                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
+                    Store media in your own Cloudinary user prefix (`ig_handle`), polish
+                    captions with vision AI, and schedule cleanly.
                   </p>
                 </div>
+              </div>
 
-                {/* 25 GB Quota Gauge */}
-                <div className="p-4 rounded-lg bg-zinc-950/80 border border-zinc-800 space-y-2">
-                  <div className="flex justify-between text-xs font-semibold text-white">
-                    <span>25 GB Free Tier Quota Usage</span>
-                    <span className="font-mono text-blue-400">0.28% used</span>
+              {/* Stage 3 */}
+              <div className="space-y-3.5">
+                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
+                    <span>03 · CHANNEL ROUTING</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
+                      IG + Threads + FB
+                    </span>
                   </div>
-                  <div className="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden">
-                    <div className="bg-blue-500 h-full w-[2%]" />
-                  </div>
-                  <div className="flex justify-between text-[11px] text-zinc-400">
-                    <span>0.07 credits used</span>
-                    <span>Limit: 25.00 credits (~25 GB)</span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* BENTO GRID OF CORE CAPABILITIES */}
-        {/* ========================================================================= */}
-        <section id="features" className="px-4 sm:px-6 py-20 max-w-6xl mx-auto space-y-12">
-          <div className="text-center space-y-3">
-            <Badge variant="outline" className="text-xs border-pink-500/30 text-pink-300">
-              Core Capabilities
-            </Badge>
-            <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white font-headline">
-              What ViraloKit Does
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
-              No fragile automation, no cookie scraping. Built exclusively on official Meta Graph API v23.0 infrastructure.
-            </p>
-          </div>
-
-          {/* Internal Links */}
-          <div className="flex flex-wrap justify-center gap-3 text-xs">
-            <Link href="/dashboard" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900/50 border border-zinc-800 hover:border-pink-500/40 hover:text-pink-300 transition-colors cursor-pointer">
-              <ArrowRight className="w-3 h-3" /> Try Studio Free
-            </Link>
-            <Link href="/create" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900/50 border border-zinc-800 hover:border-purple-500/40 hover:text-purple-300 transition-colors cursor-pointer">
-              <Sparkles className="w-3 h-3" /> Create First Post
-            </Link>
-            <Link href="/posts" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900/50 border border-zinc-800 hover:border-emerald-500/40 hover:text-emerald-300 transition-colors cursor-pointer">
-              <Eye className="w-3 h-3" /> View Live Feed
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-left">
-            {/* Bento Card 1: Official Meta API */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-pink-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-pink-500/10 border border-pink-500/20 flex items-center justify-center text-pink-400 group-hover:scale-110 transition-transform">
-                <Instagram className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">How does Meta Graph API v23.0 publishing work?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Connect your Instagram Professional Account directly. Publish carousel albums, reels, and photos with zero shadowban risk.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Server-to-server API calls (no browser automation)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Supports System User tokens (lifetime validity)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> 100 posts/day limit per Instagram account</li>
-              </ul>
-            </div>
-
-            {/* Bento Card 2: Deep Insights */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-emerald-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
-                <BarChart3 className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">What verified Meta insights can I track?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Audit true live metrics: Total Views, Reach, Non-follower distribution, Profile visits, and Saves parsed directly from Meta endpoints.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Total Views & Unique Reach (follower vs non-follower)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Interactions: Likes, Comments, Shares, Saves</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Discovery source breakdown (Explore, Home, Profile)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Profile visits & follower growth attribution</li>
-              </ul>
-            </div>
-
-            {/* Bento Card 3: Multimodal AI */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-amber-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-110 transition-transform">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">How does AI caption generation work?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Multimodal visual subject recognition, mood analysis, viral caption generation, and hashtag recommendations powered by Google Gemini.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Visual subject & mood analysis (Gemini Multimodal Vision)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Free Tier BYOK (Bring Your Own Key, 15 RPM free forever)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Tone presets: Creator, Aesthetic, Minimal, Hinglish</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Anti-slop humanizer & 26 scored hook formulas</li>
-              </ul>
-            </div>
-
-            {/* Bento Card 4: 25 GB Cloudinary Storage */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-blue-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
-                <FolderLock className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">How does isolated 25 GB Cloudinary storage work?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                User-segregated storage under your handle. Purge uploaded media in 1 click to keep your 25 GB CDN quota free permanently.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Folder path: viralokit/users/ig_yourusername/</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Auto-purge after successful Instagram publish</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> 25 GB free tier (~25,000 images at 1MB each)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Zero-quota anxiety — purge anytime, keep quota empty</li>
-              </ul>
-            </div>
-
-            {/* Bento Card 5: High-Res Carousels */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-purple-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
-                <Layers className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">How many carousel slides can I publish?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Upload 2 to 10 slides, reorder on the fly, and lock aspect ratios (1:1 Square, 4:5 Portrait, 9:16 Story) with client-side 1080px optimization.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> 2–10 slides per carousel album</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Drag-and-drop slide reordering</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Aspect ratio lock: 1:1, 4:5, 9:16</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Client-side 1080px optimization before upload</li>
-              </ul>
-            </div>
-
-            {/* Bento Card 6: Enterprise Security */}
-            <div className="p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 hover:border-indigo-500/40 transition-all duration-300 space-y-3 group cursor-pointer">
-              <div className="w-12 h-12 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="font-bold text-base text-white">Is my data secure with ViraloKit?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Supabase Auth protection, PostgreSQL Row-Level Security, GitGuardian verified pre-commit shields, and AES-256 token encryption.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Supabase Auth (Enterprise session management)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> PostgreSQL RLS (Row-Level Security on all tables)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> GitGuardian pre-commit secret scanning</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Server-side AES-256 token encryption</li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Comparison / Decision Support Table */}
-          <div className="mt-12 p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80">
-            <h3 className="text-xl font-bold text-white mb-4 text-center">ViraloKit vs. Automation Tools vs. Native Instagram</h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-zinc-400 text-xs uppercase tracking-wider">
-                    <th className="pb-3 font-semibold text-white">Feature</th>
-                    <th className="pb-3 font-semibold text-pink-400 text-center">ViraloKit</th>
-                    <th className="pb-3 font-semibold text-amber-400 text-center">Automation Tools</th>
-                    <th className="pb-3 font-semibold text-zinc-500 text-center">Native Instagram</th>
-                  </tr>
-                </thead>
-                <tbody className="text-zinc-300 divide-y divide-zinc-800/50">
-                  <tr>
-                    <td className="py-3 font-medium">Publishing Method</td>
-                    <td className="text-center text-emerald-400">Meta Graph API v23.0</td>
-                    <td className="text-center text-red-400">Browser Automation / Scraping</td>
-                    <td className="text-center text-blue-400">Official App</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Shadowban Risk</td>
-                    <td className="text-center text-emerald-400">Zero</td>
-                    <td className="text-center text-red-400">High</td>
-                    <td className="text-center text-emerald-400">Zero</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Carousel Support</td>
-                    <td className="text-center text-emerald-400">2–10 Slides</td>
-                    <td className="text-center text-amber-400">Limited / Unreliable</td>
-                    <td className="text-center text-emerald-400">Full</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">AI Captions</td>
-                    <td className="text-center text-emerald-400">Google Gemini (Free BYOK)</td>
-                    <td className="text-center text-red-400">None</td>
-                    <td className="text-center text-red-400">None</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Verified Analytics</td>
-                    <td className="text-center text-emerald-400">Live Graph API Data</td>
-                    <td className="text-center text-red-400">Estimated / Scraped</td>
-                    <td className="text-center text-emerald-400">Native Insights</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Cloud Storage</td>
-                    <td className="text-center text-emerald-400">25 GB Isolated</td>
-                    <td className="text-center text-red-400">None</td>
-                    <td className="text-center text-red-400">None</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Cost</td>
-                    <td className="text-center text-emerald-400">Free Forever</td>
-                    <td className="text-center text-amber-400">$20–100+/mo</td>
-                    <td className="text-center text-emerald-400">Free</td>
-                  </tr>
-                  <tr>
-                    <td className="py-3 font-medium">Multi-Account</td>
-                    <td className="text-center text-emerald-400">Yes (via System User)</td>
-                    <td className="text-center text-amber-400">Yes (Risky)</td>
-                    <td className="text-center text-red-400">Limited</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="text-xs text-zinc-500 text-center mt-4">
-              Sources: <a href="https://developers.facebook.com/docs/graph-api/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Meta Graph API Docs</a> •
-              <a href="https://developers.facebook.com/docs/instagram-api/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">Instagram Graph API Guide</a>
-            </p>
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* WORKFLOW STEPS (HOW IT WORKS) */}
-        {/* ========================================================================= */}
-        <section id="workflow" className="px-4 sm:px-6 py-20 max-w-6xl mx-auto space-y-12">
-          <div className="text-center space-y-3">
-            <Badge variant="outline" className="text-xs border-purple-500/30 text-purple-300">
-              Simple 3-Step Process
-            </Badge>
-            <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white font-headline">
-              How Do I Get Started with ViraloKit?
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
-              From zero to published carousel in under 5 minutes. No credit card, no complex setup.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-            <div className="p-6 rounded-lg bg-zinc-900/30 border border-zinc-800/80 space-y-3 relative overflow-hidden">
-              <span className="text-4xl font-extrabold text-pink-500/20 font-headline absolute top-4 right-6">01</span>
-              <div className="w-10 h-10 rounded-xl bg-pink-500/15 border border-pink-500/30 flex items-center justify-center text-pink-400 font-bold text-sm">
-                1
-              </div>
-              <h3 className="font-bold text-base text-white">Step 1: How do I connect my Instagram account?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Link your Instagram Professional account with official Meta Graph API v23.0 server-side tokens in under 60 seconds.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Convert to Professional Account (free in Instagram settings)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Create Meta Developer App or use System User token</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Paste token in ViraloKit — instantly verified</li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-lg bg-zinc-900/30 border border-zinc-800/80 space-y-3 relative overflow-hidden">
-              <span className="text-4xl font-extrabold text-purple-500/20 font-headline absolute top-4 right-6">02</span>
-              <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 font-bold text-sm">
-                2
-              </div>
-              <h3 className="font-bold text-base text-white">Step 2: How does AI compose my captions?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Upload up to 10 carousel slides. Let multimodal AI analyze visual themes and write viral, engagement-driven captions.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Drag & drop images (auto-optimized to 1080px)</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> AI analyzes visual subject, mood, colors</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Generates caption + hashtags in your chosen tone</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Edit, regenerate, or write manually</li>
-              </ul>
-            </div>
-
-            <div className="p-6 rounded-lg bg-zinc-900/30 border border-zinc-800/80 space-y-3 relative overflow-hidden">
-              <span className="text-4xl font-extrabold text-emerald-500/20 font-headline absolute top-4 right-6">03</span>
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-sm">
-                3
-              </div>
-              <h3 className="font-bold text-base text-white">Step 3: What happens after I publish?</h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Publish directly to your live Instagram feed. Track real-time views, reach, non-follower discovery, and saves.
-              </p>
-              <ul className="space-y-1 text-[11px] text-zinc-500 border-t border-zinc-800/50 pt-3">
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Direct server-to-server publish via Graph API</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Real-time insights: Views, Reach, Non-follower %</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Discovery source: Explore, Home, Profile, Hashtags</li>
-                <li className="flex items-center gap-1.5"><CheckCircle2 className="w-3 h-3 text-emerald-400" /> Auto-purge Cloudinary media to keep 25 GB free</li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Step-by-step checklist */}
-          <div className="mt-8 p-6 rounded-lg bg-zinc-900/40 border border-zinc-800/80 max-w-2xl mx-auto">
-            <h3 className="text-lg font-bold text-white mb-4 text-center flex items-center justify-center gap-2">
-              <CheckSquare className="w-5 h-5 text-emerald-400" />
-              Quick-Start Checklist
-            </h3>
-            <ul className="space-y-3 text-sm text-zinc-300">
-              <li className="flex items-start gap-3"><span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0 text-emerald-400 text-xs font-bold">1</span> <strong>Switch to Professional Account</strong> in Instagram Settings → Account Type → Professional</li>
-              <li className="flex items-start gap-3"><span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0 text-emerald-400 text-xs font-bold">2</span> <strong>Get Meta Token</strong> — Create Developer App at <a href="https://developers.facebook.com/" target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">developers.facebook.com</a> or use System User token</li>
-              <li className="flex items-start gap-3"><span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0 text-emerald-400 text-xs font-bold">3</span> <strong>Sign in to ViraloKit</strong> at <Link href="/dashboard" className="text-pink-400 hover:underline">viralokit.vercel.app/dashboard</Link></li>
-              <li className="flex items-start gap-3"><span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0 text-emerald-400 text-xs font-bold">4</span> <strong>Paste Token</strong> — ViraloKit validates it instantly</li>
-              <li className="flex items-start gap-3"><span className="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center flex-shrink-0 text-emerald-400 text-xs font-bold">5</span> <strong>Create & Publish</strong> — Upload images, generate AI caption, hit Publish</li>
-            </ul>
-          </div>
-        </section>
-
-        {/* ========================================================================= */}
-        {/* CREATOR FAQS */}
-        {/* ========================================================================= */}
-        <section id="faq" className="px-4 sm:px-6 py-20 max-w-4xl mx-auto space-y-10" itemScope itemType="https://schema.org/FAQPage">
-          <div className="text-center space-y-3">
-            <Badge variant="outline" className="text-xs border-zinc-700 text-zinc-400">
-              Questions & Answers
-            </Badge>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-headline">
-              Frequently Asked Questions About ViraloKit
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
-              Quick answers to the most common questions from Instagram creators and brands.
-            </p>
-          </div>
-
-          <div className="space-y-3 text-left">
-            {faqs.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={idx}
-                  className="rounded-lg border border-zinc-800/80 bg-zinc-900/40 overflow-hidden transition-all"
-                  itemScope
-                  itemType="https://schema.org/Question"
-                >
-                  <button
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full p-4 sm:p-5 flex items-center justify-between text-left text-xs sm:text-sm font-semibold text-white hover:text-pink-300 transition-colors cursor-pointer"
-                    itemProp="name"
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown className={`w-4 h-4 text-zinc-400 transition-transform duration-200 ${isOpen ? "rotate-180 text-pink-400" : ""}`} />
-                  </button>
-
-                  {isOpen && (
-                    <div className="px-4 sm:px-5 pb-4 text-xs text-zinc-400 leading-relaxed border-t border-zinc-800/60 pt-3" itemScope itemType="https://schema.org/Answer" itemProp="acceptedAnswer">
-                      <span itemProp="text">{item.a}</span>
+                  <div className="space-y-2 my-4">
+                    <div className="flex items-center gap-2 text-[13px] bg-[#fafaf9] border border-[#e4e4e0] rounded-[8px] px-3.5 py-2.5">
+                      <span className="font-mono text-[#fc4c02]">IF</span>
+                      <span className="text-[#0f0f0e]">comment matches keyword</span>
+                      <span className="ml-auto font-mono text-[11px] text-[#6b6b66]">LINK</span>
                     </div>
-                  )}
+                    <div className="flex items-center gap-2 text-[13px] bg-[#fafaf9] border border-[#e4e4e0] rounded-[8px] px-3.5 py-2.5">
+                      <span className="font-mono text-[#13703b]">THEN</span>
+                      <span className="text-[#0f0f0e]">verify follower &amp; send DM</span>
+                      <span className="ml-auto font-mono text-[11px] text-[#13703b]">200 OK</span>
+                    </div>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+                <div>
+                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
+                    Cross-post &amp; automate keyword DMs
+                  </h3>
+                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
+                    Verify your own Threads and Facebook Page tokens inside Channels, and run
+                    follow-gated DM funnels per post.
+                  </p>
+                </div>
+              </div>
 
-          {/* Last Updated Date for Freshness */}
-          <div className="mt-8 pt-6 border-t border-zinc-800/50 text-center">
-            <p className="text-xs text-zinc-500 flex items-center justify-center gap-2">
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Last updated: September 9, 2025</span>
-              <span className="text-zinc-700">|</span>
-              <span>Content verified against Meta Graph API v23.0 documentation</span>
-            </p>
+              {/* Stage 4 (Dark Charcoal Ink Card matching Hallmark card 4) */}
+              <div className="space-y-3.5">
+                <div className="rounded-[14px] bg-[#121211] border border-[#282825] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between text-[#f5f5f3]">
+                  <div className="flex items-center justify-between text-[12px] font-mono text-[#8e8e88]">
+                    <span>04 · VERIFICATION LOG</span>
+                    <span className="text-[#34d399]">0 tenant leaks</span>
+                  </div>
+                  <div className="font-mono text-[12px] sm:text-[13px] space-y-2 my-4 leading-relaxed">
+                    <div>
+                      <span className="text-[#fc4c02]">$</span> POST /api/meta/webhook
+                    </div>
+                    <div className="text-[#c9c9c4]">
+                      hmac-sha256: <span className="text-[#34d399]">verified</span> · entry
+                      matched to tenant row
+                    </div>
+                    <div className="text-[#c9c9c4]">
+                      rls-policy: <span className="text-[#34d399]">enforced</span> · cron
+                      isolated by user_id
+                    </div>
+                    <div className="text-[#8e8e88]">Graph API v27.0 · ready worldwide</div>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
+                    Enforced at DB, API, and webhook edge
+                  </h3>
+                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
+                    Every incoming Meta event verifies SHA-256 signatures and resolves strictly
+                    to the matching owner&apos;s encrypted credentials.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* ========================================================================= */}
-        {/* FINAL CLIMAX CTA */}
-        {/* ========================================================================= */}
-        <section className="px-4 sm:px-6 py-20 max-w-5xl mx-auto text-center">
-          <div className="p-8 sm:p-14 rounded-lg bg-gradient-to-tr from-zinc-950 via-zinc-900 to-black border border-pink-500/30 relative overflow-hidden shadow-2xl space-y-6">
-            <div className="absolute inset-0 bg-gradient-to-r from-pink-500/10 via-purple-500/10 to-transparent pointer-events-none" />
+        {/* ================================================================= */}
+        {/* SECTION 3 — STUDIO SURFACE SWITCHER + FRAMED PREVIEW */}
+        {/* ================================================================= */}
+        <section id="studio" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
+          <div className="max-w-[1240px] mx-auto space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <h2
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-lg"
+                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
+              >
+                Everything inside one quiet studio.
+              </h2>
+              <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0]">
+                {(Object.keys(STUDIO_SURFACES) as StudioTabKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setStudioTab(key)}
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                      studioTab === key
+                        ? "bg-[#0f0f0e] text-[#fafaf9]"
+                        : "text-[#6b6b66] hover:text-[#0f0f0e]"
+                    }`}
+                  >
+                    {STUDIO_SURFACES[key].label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-            <Badge variant="outline" className="text-xs border-pink-500/40 text-pink-300">
-              Ready to Upgrade Your Instagram Publishing?
-            </Badge>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Left editorial specification column */}
+              <div className="lg:col-span-5 space-y-6">
+                <h3 className="font-headline font-normal text-[26px] leading-snug text-[#0f0f0e]">
+                  {activeSurface.headline}
+                </h3>
+                <p className="text-[15px] text-[#6b6b66] leading-relaxed">
+                  {activeSurface.summary}
+                </p>
 
-            <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight max-w-2xl mx-auto leading-tight font-headline">
-              Experience the Future of Creator Studios Today
-            </h2>
+                <div className="border-t border-[#e4e4e0] divide-y divide-[#e4e4e0]">
+                  {activeSurface.specs.map((spec) => (
+                    <div key={spec.k} className="py-3.5 flex items-baseline justify-between gap-4">
+                      <span className="font-mono text-[12px] text-[#6b6b66] uppercase">
+                        {spec.k}
+                      </span>
+                      <span className="text-[13px] text-[#0f0f0e] text-right font-medium">
+                        {spec.v}
+                      </span>
+                    </div>
+                  ))}
+                </div>
 
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto leading-relaxed">
-              No credit card required. Connect your Instagram account and publish high-resolution carousels with verified Meta Graph API insights.
-            </p>
+                <div className="pt-2">
+                  <Link
+                    href="/dashboard"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[13px] font-medium hover:bg-[#272724] transition-colors"
+                  >
+                    <span>Launch Studio</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
+                  </Link>
+                </div>
+              </div>
 
-            <div className="pt-2 flex justify-center">
-              <Link href="/dashboard">
-                <Button
-                  size="lg"
-                  className="px-10 py-6 text-sm font-bold bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] hover:opacity-95 text-white shadow-xl shadow-pink-500/25 border-0 cursor-pointer transition-all transform hover:scale-105"
+              {/* Right crisp framed UI screenshot */}
+              <div className="lg:col-span-7">
+                <div className="rounded-[14px] border border-[#282825] bg-[#121211] overflow-hidden shadow-[0_28px_60px_-20px_rgba(15,15,14,0.25)]">
+                  <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between text-[12px] font-mono text-[#8e8e88]">
+                    <div className="flex items-center gap-2">
+                      <Lock className="w-3 h-3 text-[#fc4c02]" />
+                      <span className="text-[#c9c9c4]">viralokit.vercel.app/dashboard</span>
+                    </div>
+                    <span className="text-[#34d399]">Meta v27.0</span>
+                  </div>
+                  <div className="relative aspect-[16/10] w-full bg-[#121211]">
+                    <Image
+                      src="/landing/hero-mockup.png"
+                      alt="ViraloKit Studio workspace overview"
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 720px"
+                      priority
+                      className="object-cover object-top"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 4 — QUESTIONS (2-Column Editorial Hairline Accordion) */}
+        {/* ================================================================= */}
+        <section id="questions" className="py-24 sm:py-32 px-4 sm:px-8">
+          <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
+            <div className="lg:col-span-4 space-y-3">
+              <h2
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em]"
+                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
+              >
+                Questions
+              </h2>
+              <p className="text-[14px] text-[#6b6b66] leading-relaxed max-w-xs">
+                Straight answers about account isolation, Meta permissions, and BYOK setup.
+              </p>
+            </div>
+
+            <div className="lg:col-span-8 border-t border-[#e4e4e0] divide-y divide-[#e4e4e0]">
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div key={item.q} className="py-5">
+                    <button
+                      type="button"
+                      onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      aria-expanded={isOpen}
+                      className="w-full flex items-center justify-between gap-4 text-left cursor-pointer group"
+                    >
+                      <span className="text-[16px] font-medium text-[#0f0f0e] group-hover:text-[#fc4c02] transition-colors">
+                        {item.q}
+                      </span>
+                      <span className="w-7 h-7 rounded-full border border-[#d4d4cf] flex items-center justify-center shrink-0 text-[#3a3a37]">
+                        {isOpen ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <p className="mt-3 text-[14px] text-[#6b6b66] leading-[1.6] pr-10">
+                        {item.a}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 5 — HIGH-CONTRAST DARK CHARCOAL CLOSING + CHANNEL MATRIX */}
+        {/* ================================================================= */}
+        <section className="bg-[#121211] text-[#f5f5f3] py-24 sm:py-28 px-4 sm:px-8 border-t border-[#282825]">
+          <div className="max-w-[1240px] mx-auto space-y-16">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-12 border-b border-white/12">
+              <div className="space-y-4 max-w-2xl">
+                <span className="font-mono text-[12px] text-[#fc4c02] uppercase tracking-wider block">
+                  / ARCHITECTURE OVERVIEW
+                </span>
+                <h2
+                  className="font-headline font-normal tracking-[-0.03em] leading-[1.05]"
+                  style={{ fontSize: "clamp(2.25rem, 1.5rem + 2.4vw, 3.75rem)" }}
                 >
-                  <span>Launch ViraloKit Studio Free</span>
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
+                  Your audience.{" "}
+                  <span className="italic text-[#c9c9c4]">Your tokens.</span>
+                </h2>
+              </div>
+
+              <Link
+                href="/login"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] text-[#0f0f0e] text-[14px] font-medium hover:bg-white transition-colors shrink-0 self-start lg:self-auto"
+              >
+                <span>Start Free Workspace</span>
+                <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
               </Link>
             </div>
+
+            {/* Channel Switcher + Hairline Spec Rows */}
+            <div className="space-y-6">
+              <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-full bg-[#1c1c1a] border border-white/10">
+                {(Object.keys(FOOTER_CHANNELS) as FooterChannelKey[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFooterChannel(key)}
+                    className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
+                      footerChannel === key
+                        ? "bg-[#f5f5f3] text-[#0f0f0e]"
+                        : "text-[#8e8e88] hover:text-[#f5f5f3]"
+                    }`}
+                  >
+                    {FOOTER_CHANNELS[key].label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="border-t border-white/12 divide-y divide-white/12">
+                {activeFooterSpec.rows.map((row) => (
+                  <div
+                    key={row.key}
+                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <span className="font-mono text-[12px] uppercase tracking-wider text-[#8e8e88]">
+                      {row.key}
+                    </span>
+                    <span className="font-mono text-[13px] text-[#f5f5f3]">{row.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Footer Bar */}
+            <footer className="pt-10 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[13px] text-[#8e8e88]">
+              <div className="flex items-center gap-3">
+                <span className="font-brand text-[18px] text-[#f5f5f3]">
+                  <span className="font-mono text-[#fc4c02]">/</span> viralokit
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-mono">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#34d399]" />
+                  Meta Graph API v27.0
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6">
+                <Link href="/docs" className="hover:text-[#f5f5f3] transition-colors">
+                  Meta Docs
+                </Link>
+                <Link href="/privacy" className="hover:text-[#f5f5f3] transition-colors">
+                  Privacy
+                </Link>
+                <Link href="/terms" className="hover:text-[#f5f5f3] transition-colors">
+                  Terms
+                </Link>
+                <Link href="/data-deletion" className="hover:text-[#f5f5f3] transition-colors">
+                  Data Deletion
+                </Link>
+              </div>
+            </footer>
           </div>
         </section>
       </main>
-
-      {/* ========================================================================= */}
-      {/* PROFESSIONAL FOOTER */}
-      {/* ========================================================================= */}
-      <footer className="border-t border-zinc-800/80 py-10 px-6 bg-zinc-950 text-xs text-zinc-400">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#f09433] via-[#dc2743] to-[#bc1888] flex items-center justify-center shadow-md shadow-pink-500/20">
-              <Instagram className="w-4 h-4 text-white" />
-            </div>
-            <div>
-              <span className="font-bold text-white text-sm font-headline">ViraloKit</span>
-              <span className="text-[10px] text-zinc-500 block -mt-0.5 font-sans">Official Meta v23.0 Creator Studio</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-6 text-zinc-400">
-            <Link href="/dashboard" className="hover:text-white transition-colors cursor-pointer">
-              Studio
-            </Link>
-            <Link href="/create" className="hover:text-white transition-colors cursor-pointer">
-              Create Post
-            </Link>
-            <Link href="/posts" className="hover:text-white transition-colors cursor-pointer">
-              Live Feed
-            </Link>
-            <Link href="/analytics" className="hover:text-white transition-colors cursor-pointer">
-              Analytics
-            </Link>
-            <Link href="/settings" className="hover:text-white transition-colors cursor-pointer">
-              25 GB Cloud
-            </Link>
-            <Link href="/privacy" className="hover:text-white transition-colors cursor-pointer">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-white transition-colors cursor-pointer">
-              Terms
-            </Link>
-            <Link href="/data-deletion" className="hover:text-white transition-colors cursor-pointer">
-              Data Deletion
-            </Link>
-          </div>
-
-          <p className="text-zinc-500 text-center md:text-right">
-            © {new Date().getFullYear()} ViraloKit. Built for official Meta Graph API v23.0.
-          </p>
-        </div>
-
-        {/* Attribution & Sources */}
-        <div className="mt-8 pt-8 border-t border-zinc-800/50 max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 text-xs text-zinc-500">
-            <div>
-              <p className="font-medium text-zinc-400 mb-2">Sources & Documentation</p>
-              <ul className="space-y-1">
-                <li><a href="https://developers.facebook.com/docs/graph-api/" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400 transition-colors">Meta Graph API Reference</a></li>
-                <li><a href="https://developers.facebook.com/docs/instagram-api/" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400 transition-colors">Instagram Graph API Guide</a></li>
-                <li><a href="https://cloudinary.com/documentation" target="_blank" rel="noopener noreferrer" className="hover:text-blue-400 transition-colors">Cloudinary API Documentation</a></li>
-              </ul>
-            </div>
-            <div>
-              <p className="font-medium text-zinc-400 mb-2">Author & Organization</p>
-              <p>ViraloKit Engineering Team</p>
-              <p>Official Meta Graph API v23.0 Verified Partner</p>
-            </div>
-            <div>
-              <p className="font-medium text-zinc-400 mb-2">Freshness</p>
-              <p>Last updated: September 9, 2025</p>
-              <p>Content verified against Meta Graph API v23.0</p>
-            </div>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

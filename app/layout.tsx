@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     "Instagram Creator Studio",
     "Instagram Scheduler",
     "Instagram Carousel Publisher",
-    "Meta Graph API v23.0",
+    "Meta Graph API v27.0",
     "Instagram Analytics",
     "Instagram Insights",
     "AI Caption Generator",
@@ -83,8 +83,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="dark">
-      <body className="bg-zinc-950 text-zinc-100 antialiased min-h-screen">
+    <html lang="en">
+      <body className="antialiased min-h-screen font-sans">
         <Providers>
           {children}
         </Providers>
