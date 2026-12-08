@@ -425,30 +425,26 @@ export default function LandingPage() {
                       key={card.id}
                       type="button"
                       onClick={() => setActiveCardIndex(idx)}
-                      className={`text-left rounded-[14px] border transition-all duration-300 p-5 flex flex-col justify-between cursor-pointer ${
+                      className={`text-left rounded-[14px] border overflow-hidden transition-all duration-300 p-5 flex flex-col justify-between cursor-pointer ${
                         isActive
                           ? "md:col-span-6 bg-[#121211] text-[#f5f5f3] border-[#121211] shadow-[0_24px_48px_-18px_rgba(15,15,14,0.28)]"
                           : "md:col-span-2 bg-[#fafaf9] text-[#0f0f0e] border-[#e4e4e0] hover:border-[#d4d4cf] hover:bg-[#f2f2f0]"
                       }`}
                     >
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="space-y-3 min-w-0">
+                        <div className="flex items-center justify-between gap-2 min-w-0">
                           <span
-                            className={`font-mono text-[11px] tracking-wider ${
+                            className={`font-mono text-[11px] tracking-wider truncate ${
                               isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
                             }`}
                           >
-                            {card.index} · {card.label}
+                            {isActive ? `${card.index} · ${card.label}` : card.index}
                           </span>
-                          <span
-                            className={`font-mono text-[11px] px-2 py-0.5 rounded-full tabular-nums ${
-                              isActive
-                                ? "bg-[#1c1c1a] text-[#c9c9c4] border border-white/10"
-                                : "bg-[#f2f2f0] text-[#3a3a37]"
-                            }`}
-                          >
-                            {card.metricValue}
-                          </span>
+                          {isActive && (
+                            <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full tabular-nums bg-[#1c1c1a] text-[#c9c9c4] border border-white/10 whitespace-nowrap shrink-0">
+                              {card.metricValue}
+                            </span>
+                          )}
                         </div>
 
                         <h2
@@ -689,13 +685,13 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2.5 my-4">
-                    {["Slide 01 · Hook", "Slide 02 · Proof", "Slide 03 · CTA"].map((slide) => (
+                    {["01 · Hook", "02 · Proof", "03 · CTA"].map((slide) => (
                       <div
                         key={slide}
-                        className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] p-3 space-y-2"
+                        className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] p-3 space-y-2 min-w-0"
                       >
                         <div className="h-10 rounded bg-[#e9e9e6]" />
-                        <span className="font-mono text-[11px] text-[#3a3a37] block truncate">
+                        <span className="font-mono text-[11px] text-[#3a3a37] block">
                           {slide}
                         </span>
                       </div>
@@ -707,8 +703,11 @@ export default function LandingPage() {
                     Compose carousels with your Gemini key
                   </h3>
                   <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
-                    Store media in your own Cloudinary user prefix (`ig_handle`), polish
-                    captions with vision AI, and schedule cleanly.
+                    Store media in your own Cloudinary user prefix (
+                    <code className="font-mono text-[12px] text-[#0f0f0e] bg-[#f2f2f0] px-1.5 py-0.5 rounded">
+                      ig_handle
+                    </code>
+                    ), polish captions with vision AI, and schedule cleanly.
                   </p>
                 </div>
               </div>
