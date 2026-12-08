@@ -157,7 +157,7 @@ export default function CreatePostPage() {
   const [aspectRatio, setAspectRatio] = useState<"1:1" | "4:5" | "9:16">("4:5");
   const [images, setImages] = useState<string[]>([]);
   const [caption, setCaption] = useState("");
-  const [hashtags, setHashtags] = useState<string[]>(["#digitalmarketing", "#contentcreator"]);
+  const [hashtags, setHashtags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string>("");
   const [customPrompt, setCustomPrompt] = useState("");
@@ -189,7 +189,7 @@ export default function CreatePostPage() {
   const [selectedTone, setSelectedTone] = useState("Creator");
   const [selectedModel, setSelectedModel] = useState("gemini-3.5-flash");
   const [userGeminiKey, setUserGeminiKey] = useState<string>("");
-  const [selectedHookFormulaId, setSelectedHookFormulaId] = useState<number | null>(3); // Default to #3 "Nobody Tells You"
+  const [selectedHookFormulaId, setSelectedHookFormulaId] = useState<number | null>(null);
   const [showFeedInspector, setShowFeedInspector] = useState(true);
   const [publishStatus, setPublishStatus] = useState<
     "idle" | "uploading" | "creating_container" | "processing" | "publishing" | "published" | "failed"
@@ -640,10 +640,10 @@ export default function CreatePostPage() {
 
     try {
       setPublishStatus("creating_container");
-      // Sanitize and append hashtags to caption if not already present
-      const cleanUserCaption = sanitizeCaption(caption);
+      // Sanitize and append hashtags to caption if not already present (not used for Stories)
+      const cleanUserCaption = postType === "STORIES" ? "" : sanitizeCaption(caption);
       let finalCaption = cleanUserCaption;
-      if (hashtags.length > 0 && !finalCaption.includes("#")) {
+      if (postType !== "STORIES" && hashtags.length > 0 && !finalCaption.includes("#")) {
         finalCaption = `${finalCaption}\n\n${hashtags.join(" ")}`;
       }
 
@@ -918,30 +918,32 @@ export default function CreatePostPage() {
                   </div>
                 </div>
 
-                {/* Aspect Ratio Selector Pills */}
-                <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-                  <span className="text-zinc-400 text-xs font-medium flex items-center gap-1.5">
-                    <Sliders className="w-3.5 h-3.5 text-zinc-500" />
-                    Preview Aspect Ratio:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {(["1:1", "4:5", "9:16"] as const).map((ratio) => (
-                      <button
-                        key={ratio}
-                        onClick={() => setAspectRatio(ratio)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-all ${
-                          aspectRatio === ratio
-                            ? "bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/50 shadow-sm font-semibold"
-                            : "bg-[#141414] border border-[#e4e4e0] dark:border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/20"
-                        }`}
-                      >
-                        {ratio === "1:1" && "1:1 Square"}
-                        {ratio === "4:5" && "4:5 Portrait"}
-                        {ratio === "9:16" && "9:16 Story"}
-                      </button>
-                    ))}
+                {/* Aspect Ratio Selector Pills (hidden for Stories — always 9:16) */}
+                {postType !== "STORIES" && (
+                  <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                    <span className="text-zinc-400 text-xs font-medium flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5 text-zinc-500" />
+                      Preview Aspect Ratio:
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {(["1:1", "4:5", "9:16"] as const).map((ratio) => (
+                        <button
+                          key={ratio}
+                          onClick={() => setAspectRatio(ratio)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-all ${
+                            aspectRatio === ratio
+                              ? "bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/50 shadow-sm font-semibold"
+                              : "bg-[#141414] border border-[#e4e4e0] dark:border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/20"
+                          }`}
+                        >
+                          {ratio === "1:1" && "1:1 Square"}
+                          {ratio === "4:5" && "4:5 Portrait"}
+                          {ratio === "9:16" && "9:16 Story"}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Dotted Upload Dropzone */}
                 <div
@@ -1162,8 +1164,8 @@ export default function CreatePostPage() {
                   </div>
                 )}
 
-                {/* AI Vision Analysis Trigger Button */}
-                {images.length > 0 && (
+                {/* AI Vision Analysis Trigger Button (Feed/Carousel/Reels only) */}
+                {images.length > 0 && postType !== "STORIES" && (
                   <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
                     <div className="text-xs text-zinc-400 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
@@ -1188,7 +1190,7 @@ export default function CreatePostPage() {
               </div>
 
               {/* AI Image Analysis Breakdown Results */}
-              {analysisResult && (
+              {analysisResult && postType !== "STORIES" && (
                 <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
                     <div className="flex items-center gap-2">
@@ -1249,7 +1251,21 @@ export default function CreatePostPage() {
                 </div>
               )}
 
-              {/* AI Caption & Details Studio */}
+              {/* Story Mode Info Banner */}
+              {postType === "STORIES" && (
+                <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 flex items-start gap-3">
+                  <Info className="w-4 h-4 text-[#fc4c02] shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 text-xs">
+                    <p className="font-semibold text-[#0f0f0e] dark:text-white">Story Mode (9:16 Vertical)</p>
+                    <p className="text-zinc-500 dark:text-zinc-400">
+                      Instagram Stories publish directly without captions or hashtags. Upload 1 photo or video, check the preview, and publish or schedule.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* AI Caption & Details Studio (Hidden for Stories) */}
+              {postType !== "STORIES" && (
               <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e4e4e0] dark:border-white/[0.08]">
                   <div className="flex items-center gap-2">
@@ -1603,6 +1619,7 @@ export default function CreatePostPage() {
                   </div>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Right Column: Live Instagram Preview & Publishing (5 Cols) */}
@@ -1743,6 +1760,8 @@ export default function CreatePostPage() {
                   <span>
                     {isUploading
                       ? "Syncing Slides to Cloudinary CDN..."
+                      : postType === "STORIES"
+                      ? scheduledFor ? "Schedule Story" : "Publish Story"
                       : postType === "CAROUSEL"
                       ? scheduledFor ? `Schedule Carousel (${images.length} slides)` : `Publish Carousel (${images.length} slides)`
                       : scheduledFor ? "Schedule to Instagram" : "Publish to Instagram"}
