@@ -36,11 +36,13 @@ export default function ChannelsPage() {
   const [replyText, setReplyText] = useState("");
   const [isReplying, setIsReplying] = useState(false);
 
-  // Threads Token Exchanger State
+  // Threads Token Exchanger & Connection State
   const [shortLivedToken, setShortLivedToken] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [isExchanging, setIsExchanging] = useState(false);
   const [exchangedToken, setExchangedToken] = useState<string | null>(null);
+  const [threadsTokenInput, setThreadsTokenInput] = useState("");
+  const [isConnectingThreads, setIsConnectingThreads] = useState(false);
 
   // Facebook State
   const [fbPostText, setFbPostText] = useState("");
@@ -49,6 +51,9 @@ export default function ChannelsPage() {
   const [fbPhotoCaption, setFbPhotoCaption] = useState("");
   const [isPostingFb, setIsPostingFb] = useState(false);
   const [fbMode, setFbMode] = useState<"post" | "photo">("post");
+  const [fbPageIdInput, setFbPageIdInput] = useState("");
+  const [fbPageTokenInput, setFbPageTokenInput] = useState("");
+  const [isConnectingFb, setIsConnectingFb] = useState(false);
 
   // Fetch capabilities & user
   const { data: authData } = useQuery({
@@ -59,13 +64,116 @@ export default function ChannelsPage() {
     },
   });
 
-  const { data: capabilities } = useQuery({
+  const { data: capabilities, refetch: refetchCapabilities } = useQuery({
     queryKey: ["meta-account"],
     queryFn: async () => {
       const res = await fetch("/api/meta/account");
       return res.json();
     },
   });
+
+  const handleConnectThreads = async (tokenOverride?: string) => {
+    const token = (tokenOverride ?? threadsTokenInput).trim();
+    if (!token) {
+      toast.error("Please enter your Threads access token.");
+      return;
+    }
+    setIsConnectingThreads(true);
+    try {
+      const res = await fetch("/api/meta/channels/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "connect_threads", threadsAccessToken: token }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(`Threads connected${data.threadsUsername ? ` (@${data.threadsUsername})` : ""}!`);
+        setThreadsTokenInput("");
+        refetchCapabilities();
+        refetchThreads();
+      } else {
+        toast.error(data.error || "Failed to connect Threads.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Network error connecting Threads.");
+    } finally {
+      setIsConnectingThreads(false);
+    }
+  };
+
+  const handleDisconnectThreads = async () => {
+    try {
+      const res = await fetch("/api/meta/channels/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "disconnect_threads" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Threads disconnected from your account.");
+        refetchCapabilities();
+        refetchThreads();
+      } else {
+        toast.error(data.error || "Failed to disconnect Threads.");
+      }
+    } catch {
+      toast.error("Network error disconnecting Threads.");
+    }
+  };
+
+  const handleConnectFacebook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fbPageTokenInput.trim()) {
+      toast.error("Please enter your Facebook Page Access Token (or User Token with pages permissions).");
+      return;
+    }
+    setIsConnectingFb(true);
+    try {
+      const res = await fetch("/api/meta/channels/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "connect_facebook",
+          pageAccessToken: fbPageTokenInput.trim(),
+          pageId: fbPageIdInput.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(`Facebook Page connected${data.pageName ? ` (${data.pageName})` : ""}!`);
+        setFbPageTokenInput("");
+        setFbPageIdInput("");
+        refetchCapabilities();
+        refetchFb();
+      } else {
+        toast.error(data.error || "Failed to connect Facebook Page.");
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Network error connecting Facebook Page.");
+    } finally {
+      setIsConnectingFb(false);
+    }
+  };
+
+  const handleDisconnectFacebook = async () => {
+    try {
+      const res = await fetch("/api/meta/channels/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "disconnect_facebook" }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Facebook Page disconnected from your account.");
+        refetchCapabilities();
+        refetchFb();
+      } else {
+        toast.error(data.error || "Failed to disconnect Facebook Page.");
+      }
+    } catch {
+      toast.error("Network error disconnecting Facebook Page.");
+    }
+  };
 
   // Fetch Threads Profile & Posts
   const {
@@ -305,6 +413,60 @@ export default function ChannelsPage() {
           {/* TAB 1: THREADS STUDIO */}
           {activeTab === "threads" && (
             <div className="space-y-6">
+              {/* Connect / Status Card */}
+              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Key className="w-4 h-4 text-pink-400" />
+                      <span>Your Threads Connection</span>
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {capabilities?.threadsConnected
+                        ? `Connected privately to your account${capabilities.threadsUsername ? ` (@${capabilities.threadsUsername})` : ""}.`
+                        : "Connect your own Threads access token (encrypted in your account) to publish & reply from your profile."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={capabilities?.threadsConnected ? "success" : "warning"} className="text-[10px]">
+                      {capabilities?.threadsConnected ? "Connected" : "Not Connected"}
+                    </Badge>
+                    {capabilities?.threadsConnected && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDisconnectThreads}
+                        className="text-xs h-8 border-red-500/20 text-red-400 hover:bg-red-500/10"
+                      >
+                        Disconnect
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {!capabilities?.threadsConnected && (
+                  <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                    <input
+                      type="password"
+                      value={threadsTokenInput}
+                      onChange={(e) => setThreadsTokenInput(e.target.value)}
+                      placeholder="Paste your 60-day Threads Access Token (TH...)..."
+                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-pink-500"
+                    />
+                    <Button
+                      type="button"
+                      onClick={() => handleConnectThreads()}
+                      disabled={isConnectingThreads || !threadsTokenInput.trim()}
+                      className="bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold px-4 h-9"
+                    >
+                      {isConnectingThreads ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : null}
+                      Verify & Save Token
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               {/* Profile Bar */}
               {threadsData?.profile && (
                 <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 flex items-center justify-between">
@@ -504,10 +666,21 @@ export default function ChannelsPage() {
                 </form>
 
                 {exchangedToken && (
-                  <div className="p-3 bg-zinc-950 rounded-xl border border-emerald-500/30 text-xs space-y-1">
-                    <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> 60-Day Token Ready:
-                    </span>
+                  <div className="p-3 bg-zinc-950 rounded-xl border border-emerald-500/30 text-xs space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> 60-Day Token Ready:
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isConnectingThreads}
+                        onClick={() => handleConnectThreads(exchangedToken)}
+                        className="h-7 px-3 text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
+                      >
+                        {isConnectingThreads ? "Connecting..." : "Save & Connect to My Account"}
+                      </Button>
+                    </div>
                     <p className="font-mono text-[10px] text-zinc-300 break-all bg-black/60 p-2 rounded border border-white/[0.06]">
                       {exchangedToken}
                     </p>
@@ -520,6 +693,81 @@ export default function ChannelsPage() {
           {/* TAB 2: FACEBOOK PAGE STUDIO */}
           {activeTab === "facebook" && (
             <div className="space-y-6">
+              {/* Connect / Status Card */}
+              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Key className="w-4 h-4 text-blue-400" />
+                      <span>Your Facebook Page Connection</span>
+                    </h3>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {capabilities?.facebookConnected
+                        ? `Connected privately to${capabilities.facebookPageName ? ` "${capabilities.facebookPageName}"` : " your Facebook Page"}.`
+                        : "Connect via Facebook Login OAuth or paste your own Facebook Page Access Token (encrypted in your account)."}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={capabilities?.facebookConnected ? "success" : "warning"} className="text-[10px]">
+                      {capabilities?.facebookConnected ? "Connected" : "Not Connected"}
+                    </Badge>
+                    {capabilities?.facebookConnected && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDisconnectFacebook}
+                        className="text-xs h-8 border-red-500/20 text-red-400 hover:bg-red-500/10"
+                      >
+                        Disconnect
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {!capabilities?.facebookConnected && (
+                  <form onSubmit={handleConnectFacebook} className="space-y-2.5 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={fbPageIdInput}
+                        onChange={(e) => setFbPageIdInput(e.target.value)}
+                        placeholder="Optional Page ID (auto-detected if omitted)"
+                        className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="password"
+                        value={fbPageTokenInput}
+                        onChange={(e) => setFbPageTokenInput(e.target.value)}
+                        placeholder="Facebook Page / User Access Token..."
+                        className="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
+                    <div className="flex flex-wrap justify-between items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          window.location.href = "/api/meta/oauth/start?provider=facebook";
+                        }}
+                        className="text-xs h-9 border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+                      >
+                        Or Connect via Facebook OAuth
+                      </Button>
+                      <Button
+                        type="submit"
+                        disabled={isConnectingFb || !fbPageTokenInput.trim()}
+                        className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 h-9"
+                      >
+                        {isConnectingFb ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : null}
+                        Verify & Save Page
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
               {/* Facebook Profile Bar */}
               {fbData?.profile && (
                 <div className="bg-zinc-900 border border-blue-500/20 rounded-lg p-5 flex items-center justify-between">

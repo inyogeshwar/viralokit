@@ -3,12 +3,14 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { config, getMetaGraphUrl, getMetaGraphVersion } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 import { encryptToken } from "@/lib/security/encryption";
-import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export async function GET(request: NextRequest) {
+  const origin = process.env.NODE_ENV === "production" ? config.app.url : request.nextUrl.origin;
+
   const user = await getCurrentUser();
   if (!user) {
-    return NextResponse.redirect(`${config.app.url}/settings?error=Authentication+required`);
+    return NextResponse.redirect(`${origin}/settings?error=Authentication+required`);
   }
 
   const searchParams = request.nextUrl.searchParams;
@@ -17,48 +19,52 @@ export async function GET(request: NextRequest) {
   const error = searchParams.get("error");
   const errorMessage = searchParams.get("error_message");
 
-  if (error) {
-    console.error("Meta OAuth Error:", error, errorMessage);
-    return NextResponse.redirect(`${config.app.url}/settings?error=${encodeURIComponent(errorMessage || error)}`);
-  }
-
-  if (!code) {
-    return NextResponse.redirect(`${config.app.url}/settings?error=Missing+authorization+code`);
-  }
-
-  const cookieState = request.cookies.get("oauth_state")?.value;
-  const [nonce, stateUserId] = (state || "").split(":");
-  if (!nonce || stateUserId !== user.id || state !== cookieState) {
-    return NextResponse.redirect(`${config.app.url}/settings?error=Invalid+state+parameter`);
-  }
-
-  // State is single-use: clear it immediately after validation.
+  // State is single-use: clear it immediately on any exit path.
   const redirectWithClearedState = (target: string) => {
     const res = NextResponse.redirect(target);
     res.cookies.set("oauth_state", "", { httpOnly: true, path: "/", maxAge: 0 });
     return res;
   };
 
+  if (error) {
+    console.error("Meta OAuth Error:", error, errorMessage);
+    return redirectWithClearedState(`${origin}/settings?error=${encodeURIComponent(errorMessage || error)}`);
+  }
+
+  if (!code) {
+    return redirectWithClearedState(`${origin}/settings?error=Missing+authorization+code`);
+  }
+
+  const cookieState = request.cookies.get("oauth_state")?.value;
+  const [nonce, stateUserId, stateProvider] = (state || "").split(":");
+  if (!nonce || stateUserId !== user.id || state !== cookieState) {
+    return redirectWithClearedState(`${origin}/settings?error=Invalid+state+parameter`);
+  }
+
   try {
     const instagramAppId = config.instagram?.appId || config.meta.appId;
     const instagramAppSecret = config.instagram?.appSecret || config.meta.appSecret;
-    const redirectUri = `${config.app.url}/api/meta/oauth/callback`;
+    const redirectUri = `${origin}/api/meta/oauth/callback`;
+    const preferFacebookLogin = stateProvider === "facebook";
 
     let longLivedToken = "";
     let expiresIn = 5184000;
     let igAccount: {
       id: string;
+      scopedId?: string | null;
+      professionalId?: string | null;
       username?: string;
       profile_picture_url?: string | null;
       pageId?: string | null;
+      pageName?: string | null;
       pageAccessToken?: string | null;
     } | null = null;
 
     let igTokenData: any = null;
     let igTokenOk = false;
 
-    // 1. Try Instagram Business Login token exchange when IG app credentials exist
-    if (instagramAppId && instagramAppSecret) {
+    // 1. Try Instagram Business Login token exchange unless Facebook Login was explicitly initiated
+    if (!preferFacebookLogin && instagramAppId && instagramAppSecret) {
       const igForm = new URLSearchParams({
         client_id: instagramAppId,
         client_secret: instagramAppSecret,
@@ -79,7 +85,7 @@ export async function GET(request: NextRequest) {
 
     if (igTokenOk && igTokenData?.access_token) {
       const shortToken = igTokenData.access_token;
-      const userId = String(igTokenData.user_id || "");
+      const tokenUserId = String(igTokenData.user_id || "");
 
       // 2. Exchange for long-lived access token
       const exchangeUrl = `https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_secret=${encodeURIComponent(
@@ -88,31 +94,49 @@ export async function GET(request: NextRequest) {
       const exchangeRes = await fetch(exchangeUrl);
       const exchangeData = await exchangeRes.json();
 
+      if (!exchangeRes.ok && !shortToken) {
+        throw new Error(exchangeData?.error?.message || "Failed to exchange Instagram token.");
+      }
+
       longLivedToken = exchangeData.access_token || shortToken;
       expiresIn = exchangeData.expires_in || 5184000;
 
-      // 3. Fetch profile
-      try {
-        const meRes = await fetch(
-          `https://graph.instagram.com/${getMetaGraphVersion()}/me?fields=id,username,name,profile_picture_url&access_token=${encodeURIComponent(
-            longLivedToken
-          )}`
-        );
-        const meData = await meRes.json();
-        igAccount = {
-          id: String(meData.id || meData.user_id || userId),
-          username: meData.username || "your_instagram_handle",
-          profile_picture_url: meData.profile_picture_url || null,
-        };
-      } catch {
-        igAccount = {
-          id: userId || "YOUR_INSTAGRAM_USER_ID",
-          username: "your_instagram_handle",
-        };
+      // 3. Fetch profile & verify real Meta ID (never save placeholder strings)
+      const meRes = await fetch(
+        `https://graph.instagram.com/${getMetaGraphVersion()}/me?fields=id,user_id,username,name,profile_picture_url&access_token=${encodeURIComponent(
+          longLivedToken
+        )}`
+      );
+      const meData = await meRes.json();
+      if (!meRes.ok || meData?.error) {
+        throw new Error(meData?.error?.message || "Failed to verify connected Instagram profile.");
       }
+
+      const professionalId = meData.user_id ? String(meData.user_id) : tokenUserId || null;
+      const scopedId = meData.id ? String(meData.id) : null;
+      const resolvedId = String(meData.id || meData.user_id || tokenUserId || "");
+      if (!isValidMetaId(resolvedId)) {
+        throw new Error("Instagram API returned an invalid account ID.");
+      }
+
+      igAccount = {
+        id: resolvedId,
+        scopedId,
+        professionalId,
+        username: meData.username || undefined,
+        profile_picture_url: meData.profile_picture_url || null,
+      };
     } else {
-      // Fallback to Facebook Graph API exchange
+      // Facebook Graph API exchange (Facebook Login for Business / Page linking)
       const { appId, appSecret } = config.meta;
+      if (!appId || !appSecret) {
+        throw new Error(
+          igTokenData?.error_message ||
+            igTokenData?.error?.message ||
+            "Meta App credentials are not configured."
+        );
+      }
+
       const tokenUrl = `${getMetaGraphUrl("oauth/access_token")}?client_id=${appId}&redirect_uri=${encodeURIComponent(
         redirectUri
       )}&client_secret=${appSecret}&code=${encodeURIComponent(code)}`;
@@ -142,7 +166,7 @@ export async function GET(request: NextRequest) {
       longLivedToken = exchangeData.access_token;
       expiresIn = exchangeData.expires_in || 5184000;
 
-      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=id,access_token,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
+      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=id,name,access_token,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
         longLivedToken
       )}`;
       const accountsRes = await fetch(accountsUrl);
@@ -152,8 +176,12 @@ export async function GET(request: NextRequest) {
         for (const page of accountsData.data) {
           if (page.instagram_business_account?.id) {
             igAccount = {
-              ...page.instagram_business_account,
-              pageId: page.id || null,
+              id: String(page.instagram_business_account.id),
+              professionalId: String(page.instagram_business_account.id),
+              username: page.instagram_business_account.username,
+              profile_picture_url: page.instagram_business_account.profile_picture_url || null,
+              pageId: page.id ? String(page.id) : null,
+              pageName: page.name || null,
               pageAccessToken: page.access_token || null,
             };
             break;
@@ -162,75 +190,88 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (!igAccount) {
-      return redirectWithClearedState(`${config.app.url}/settings?error=No+connected+Instagram+Professional+account+found`);
+    if (!igAccount || !isValidMetaId(igAccount.id)) {
+      return redirectWithClearedState(`${origin}/settings?error=No+connected+Instagram+Professional+account+found`);
     }
 
-    // 4. Save to Database
+    // 4. Save to Database (strictly scoped to authenticated user)
     const supabase = await createClient();
 
     const encryptedToken = encryptToken(longLivedToken);
     const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
     const capabilitiesJson: Record<string, any> = {};
+    if (igAccount.scopedId) capabilitiesJson.ig_scoped_id = igAccount.scopedId;
+    if (igAccount.professionalId) capabilitiesJson.ig_professional_id = igAccount.professionalId;
     if (igAccount.pageId) capabilitiesJson.page_id = igAccount.pageId;
+    if (igAccount.pageName) capabilitiesJson.page_name = igAccount.pageName;
     if (igAccount.pageAccessToken) {
       capabilitiesJson.page_access_token = encryptToken(igAccount.pageAccessToken);
     }
 
     const { data: existingAccount } = await supabase
       .from("instagram_accounts")
-      .select("id, capabilities_json")
+      .select("id, instagram_user_id, capabilities_json")
       .eq("user_id", user.id)
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    const mergedCapabilities = {
-      ...((existingAccount?.capabilities_json as Record<string, any>) || {}),
-      ...capabilitiesJson,
-    };
+    const prevCaps = (existingAccount?.capabilities_json as Record<string, any>) || {};
+    const sameIgAccount = existingAccount?.instagram_user_id === igAccount.id;
+    // Never carry over Page/Threads tokens when switching to a different IG account;
+    // only preserve user-owned AI BYOK config across reconnects.
+    const mergedCapabilities: Record<string, any> = sameIgAccount
+      ? { ...prevCaps, ...capabilitiesJson }
+      : {
+          ...(prevCaps.gemini_api_key_encrypted ? { gemini_api_key_encrypted: prevCaps.gemini_api_key_encrypted } : {}),
+          ...capabilitiesJson,
+        };
 
-    if (existingAccount) {
-      const { error: updateError } = await supabase
-        .from("instagram_accounts")
-        .update({
-          instagram_user_id: igAccount.id,
-          username: igAccount.username || null,
-          profile_picture_url: igAccount.profile_picture_url || null,
-          access_token_encrypted: encryptedToken,
-          token_expires_at: expiresAt,
-          ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existingAccount.id)
-        .eq("user_id", user.id);
-      
-      if (updateError) throw new Error(updateError.message);
-    } else {
-      const { error: insertError } = await supabase
-        .from("instagram_accounts")
-        .insert({
-          user_id: user.id,
-          instagram_user_id: igAccount.id,
-          username: igAccount.username || null,
-          profile_picture_url: igAccount.profile_picture_url || null,
-          access_token_encrypted: encryptedToken,
-          token_expires_at: expiresAt,
-          ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
-        });
-        
-      if (insertError) throw new Error(insertError.message);
+    const persistError = existingAccount
+      ? (
+          await supabase
+            .from("instagram_accounts")
+            .update({
+              instagram_user_id: igAccount.id,
+              username: igAccount.username || null,
+              profile_picture_url: igAccount.profile_picture_url || null,
+              access_token_encrypted: encryptedToken,
+              token_expires_at: expiresAt,
+              ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", existingAccount.id)
+            .eq("user_id", user.id)
+        ).error
+      : (
+          await supabase.from("instagram_accounts").insert({
+            user_id: user.id,
+            instagram_user_id: igAccount.id,
+            username: igAccount.username || null,
+            profile_picture_url: igAccount.profile_picture_url || null,
+            access_token_encrypted: encryptedToken,
+            token_expires_at: expiresAt,
+            ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
+          })
+        ).error;
+
+    if (persistError) {
+      if (persistError.code === "23505") {
+        return redirectWithClearedState(
+          `${origin}/settings?error=${encodeURIComponent(
+            "This Instagram account is already connected to another ViraloKit user. Disconnect it from the other account first."
+          )}`
+        );
+      }
+      throw new Error(persistError.message);
     }
 
     // Success: clear cookie and redirect
-    const response = NextResponse.redirect(`${config.app.url}/settings?success=Account+connected`);
-    response.cookies.delete("oauth_state");
-    return response;
-
+    return redirectWithClearedState(`${origin}/settings?success=Account+connected`);
   } catch (err: any) {
     console.error("Meta OAuth Callback Error:", err);
     return redirectWithClearedState(
-      `${config.app.url}/settings?error=${encodeURIComponent(sanitizeErrorMessage(err, "Failed to connect account"))}`
+      `${origin}/settings?error=${encodeURIComponent(sanitizeErrorMessage(err, "Failed to connect account"))}`
     );
   }
 }

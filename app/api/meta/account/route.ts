@@ -24,7 +24,14 @@ export async function GET() {
     }
 
     const capabilities = await detectAccountCapabilities(credentials.instagramUserId, credentials.accessToken);
-    return NextResponse.json(capabilities);
+    return NextResponse.json({
+      ...capabilities,
+      threadsConnected: Boolean(credentials.threadsUserId && credentials.threadsAccessToken),
+      threadsUsername: credentials.threadsUsername || null,
+      facebookConnected: Boolean(credentials.pageId && credentials.pageAccessToken),
+      facebookPageName: credentials.pageName || null,
+      geminiKeyStoredOnServer: Boolean(credentials.geminiApiKey),
+    });
   } catch (err: any) {
     return NextResponse.json(
       {

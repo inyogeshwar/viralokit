@@ -31,8 +31,6 @@ export async function POST(request: Request) {
       ? validated.data
       : { modelId: "gemini-1.5-flash", apiKey: undefined, language: "English" as const, customBioOverride: undefined };
 
-    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey;
-
     const credentials = await getUserInstagramCredentials(user.id);
     if (!credentials) {
       return NextResponse.json(
@@ -40,6 +38,8 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey || credentials.geminiApiKey || undefined;
 
     // 1. Fetch real Meta analytics
     const analytics = await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken);

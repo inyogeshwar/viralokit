@@ -45,7 +45,7 @@ export async function GET(request: Request) {
     // 1. Fetch active instagram accounts
     const { data: accounts, error: accountErr } = await supabase
       .from("instagram_accounts")
-      .select("instagram_user_id, access_token_encrypted, username");
+      .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json");
 
     if (accountErr || !accounts) {
       throw new Error("Failed to fetch instagram accounts");
@@ -62,11 +62,21 @@ export async function GET(request: Request) {
       try {
         if (!account.access_token_encrypted) continue;
         const accessToken = decryptToken(account.access_token_encrypted);
+        const caps = (account.capabilities_json as Record<string, any>) || {};
+        let userGeminiKey: string | undefined;
+        if (caps.gemini_api_key_encrypted) {
+          try {
+            userGeminiKey = decryptToken(caps.gemini_api_key_encrypted);
+          } catch {
+            userGeminiKey = undefined;
+          }
+        }
 
-        // Fetch latest 3 published posts for this account
+        // Fetch latest 3 published posts strictly owned by this tenant & IG account
         const { data: recentPosts } = await supabase
           .from("posts")
           .select("instagram_media_id, caption")
+          .eq("user_id", account.user_id)
           .eq("instagram_account_id", account.instagram_user_id)
           .not("instagram_media_id", "is", null)
           .order("created_at", { ascending: false })
@@ -119,7 +129,8 @@ Context of the post caption: "${safeCaption}"`;
                   await generateWithGemini(fullPrompt, undefined, {
                     maxOutputTokens: 150,
                     temperature: 0.6,
-                    model: "gemini-3.5-flash",
+                    model: "gemini-2.5-flash",
+                    apiKey: userGeminiKey,
                   })
                 ).trim();
               } catch (aiErr: any) {

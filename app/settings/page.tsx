@@ -33,8 +33,8 @@ export default function SettingsPage() {
   const [showKey, setShowKey] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [keyTestedStatus, setKeyTestedStatus] = useState<"idle" | "valid" | "invalid">("idle");
-  const [selectedModel, setSelectedModel] = useState("gemini-3.5-flash");
-  const [creatorTheme, setCreatorTheme] = useState("Aesthetic DPs, Matching PFPs, Vector Art & Wallpapers");
+  const [selectedModel, setSelectedModel] = useState("gemini-2.5-flash");
+  const [creatorTheme, setCreatorTheme] = useState("Creator Content, Product Storytelling & Reels");
   const [isRefreshingToken, setIsRefreshingToken] = useState(false);
 
   useEffect(() => {
@@ -46,11 +46,20 @@ export default function SettingsPage() {
       if (savedTheme) setCreatorTheme(savedTheme);
 
       const savedModel = localStorage.getItem("viralokit_gemini_model");
-      if (savedModel && savedModel !== "gemini-1.5-flash" && savedModel !== "openrouter/free") {
+      if (savedModel && !["gemini-1.5-flash", "gemini-3.5-flash", "openrouter/free"].includes(savedModel)) {
         setSelectedModel(savedModel);
       } else {
-        setSelectedModel("gemini-3.5-flash");
-        localStorage.setItem("viralokit_gemini_model", "gemini-3.5-flash");
+        setSelectedModel("gemini-2.5-flash");
+        localStorage.setItem("viralokit_gemini_model", "gemini-2.5-flash");
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const oauthErr = params.get("error");
+      const oauthSuccess = params.get("success");
+      if (oauthErr) {
+        toast.error(oauthErr);
+      } else if (oauthSuccess) {
+        toast.success(oauthSuccess);
       }
     }
   }, []);
@@ -118,15 +127,39 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSaveGeminiKey = () => {
+  const syncGeminiKeyToAccount = async (key: string) => {
+    if (!capabilities?.connected) return false;
+    try {
+      const res = await fetch("/api/meta/channels/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "save_gemini_key", apiKey: key }),
+      });
+      if (res.ok) {
+        refetchCap();
+        return true;
+      }
+    } catch {
+      // Browser storage still preserves the key for interactive AI calls
+    }
+    return false;
+  };
+
+  const handleSaveGeminiKey = async () => {
     if (typeof window !== "undefined") {
       const trimmed = geminiApiKey.trim();
       if (trimmed) {
         localStorage.setItem("viralokit_gemini_api_key", trimmed);
-        toast.success("Google Gemini API key saved! Used for all your captions & image audits.");
+        const synced = await syncGeminiKeyToAccount(trimmed);
+        toast.success(
+          synced
+            ? "Gemini API key saved to browser + encrypted on your account for 24/7 Auto-Reply!"
+            : "Google Gemini API key saved! Used for all your captions & image audits."
+        );
       } else {
         localStorage.removeItem("viralokit_gemini_api_key");
-        toast.info("Gemini API key cleared from browser storage.");
+        await syncGeminiKeyToAccount("");
+        toast.info("Gemini API key cleared.");
       }
     }
   };
@@ -346,7 +379,7 @@ export default function SettingsPage() {
                   <span>Instagram Professional Account</span>
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  Connected directly to Meta Graph API v23.0 for publishing and insights.
+                  Connected directly to Meta Graph API v27.0 for publishing and insights.
                 </p>
               </div>
               <Badge variant={capabilities?.connected ? "success" : "warning"} className="text-[10px] py-1 px-3">
@@ -388,18 +421,31 @@ export default function SettingsPage() {
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-950 rounded-lg border border-zinc-800">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-950 rounded-lg border border-zinc-800">
                 <div className="text-xs">
                   <p className="text-zinc-200 font-bold font-headline">Connect Instagram Professional Account</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">Securely authenticate with Meta to enable publishing and analytics.</p>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Authenticate securely with Meta OAuth to connect your own Instagram Business or Creator account.
+                  </p>
                 </div>
-                <Button
-                  onClick={handleConnect}
-                  className="h-9 px-4 rounded-md text-xs gap-2 bg-pink-600 hover:from-pink-600 hover:to-purple-700 text-white cursor-pointer font-bold"
-                >
-                  <Instagram className="w-4 h-4" />
-                  Connect Account
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    onClick={handleConnect}
+                    className="h-9 px-4 rounded-md text-xs gap-2 bg-pink-600 hover:bg-pink-700 text-white cursor-pointer font-bold"
+                  >
+                    <Instagram className="w-4 h-4" />
+                    Connect Instagram
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      window.location.href = "/api/meta/oauth/start?provider=facebook";
+                    }}
+                    className="h-9 px-4 rounded-md text-xs gap-2 border-zinc-800 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 cursor-pointer"
+                  >
+                    Connect via Facebook + Page
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -448,9 +494,9 @@ export default function SettingsPage() {
                     </option>
                   )) || (
                     <>
-                      <option value="gemini-1.5-flash">Gemini 1.5 Flash (Fast & Free — Recommended)</option>
-                      <option value="gemini-2.0-flash">Gemini 2.0 Flash (Next-Gen Speed)</option>
-                      <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep Reasoning)</option>
+                      <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast & Free — Recommended)</option>
+                      <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Ultra-Fast, High Quota)</option>
+                      <option value="gemini-flash-latest">Gemini Flash Latest (Active Release)</option>
                     </>
                   )}
                 </select>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeImageWithAi } from "@/lib/ai/image-analysis";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import { createClient } from "@/lib/supabase/server";
 import { isSafePublicUrl, sanitizeErrorMessage } from "@/lib/security/sanitize";
 
@@ -30,7 +31,8 @@ export async function POST(request: Request) {
     }
 
     const { imageUrl, modelId, apiKey: bodyApiKey } = validated.data;
-    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey;
+    const credentials = !bodyApiKey?.trim() && !headerApiKey ? await getUserInstagramCredentials(user.id) : null;
+    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey || credentials?.geminiApiKey || undefined;
 
     // Security: SSRF validation for external image URLs
     if (!(await isSafePublicUrl(imageUrl))) {

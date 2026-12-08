@@ -65,7 +65,7 @@ export default function AutomationsPage() {
   const [wishlinkMode, setWishlinkMode] = useState<"specific" | "all">("specific");
   const [selectedPost, setSelectedPost] = useState<any | null>(null);
   const [wishlinkKeyword, setWishlinkKeyword] = useState("LINK");
-  const [wishlinkProductUrl, setWishlinkProductUrl] = useState("https://wishlink.com/in.yogeshwar/");
+  const [wishlinkProductUrl, setWishlinkProductUrl] = useState("");
   const [selectedTemplateId, setSelectedTemplateId] = useState("product_drop");
   const [wishlinkMessageTemplate, setWishlinkMessageTemplate] = useState(WISHLINK_TEMPLATES[0].text);
   const [wishlinkRequireFollow, setWishlinkRequireFollow] = useState(true);
@@ -551,7 +551,7 @@ export default function AutomationsPage() {
                       type="url"
                       value={wishlinkProductUrl}
                       onChange={(e) => setWishlinkProductUrl(e.target.value)}
-                      placeholder="https://wishlink.com/in.yogeshwar/... or store link"
+                      placeholder="https://yourstore.com/product or https://wishlink.com/yourhandle/"
                       className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500 font-mono"
                       required
                     />

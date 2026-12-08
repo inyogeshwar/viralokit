@@ -27,6 +27,7 @@ describe("Unauthenticated Rejection", () => {
     { method: "GET", path: "/api/meta/dm" },
     { method: "GET", path: "/api/meta/conversations" },
     { method: "GET", path: "/api/meta/posts" },
+    { method: "POST", path: "/api/meta/channels/connect" },
     { method: "GET", path: "/api/cloudinary/storage" },
     { method: "GET", path: "/api/ai/analyze-image" },
   ];
@@ -132,6 +133,25 @@ describe("Redirect & Meta ID Validation", () => {
     assert.strictEqual(isValidMetaId("123/../../me"), false);
     assert.strictEqual(isValidMetaUsername("@viralokit.app"), true);
     assert.strictEqual(isValidMetaUsername("user?fields=secret"), false);
+  });
+});
+
+describe("Multi-Tenant Credential Isolation", () => {
+  test("getUserInstagramCredentials never leaks env credentials implicitly", async () => {
+    const prevId = process.env.IG_USER_ID;
+    const prevTok = process.env.IG_ACCESS_TOKEN;
+    process.env.IG_USER_ID = "17841400000000001";
+    process.env.IG_ACCESS_TOKEN = "IG_FAKE_OWNER_TOKEN";
+    try {
+      const { getUserInstagramCredentials } = await import("../lib/meta/user-account");
+      const creds = await getUserInstagramCredentials(undefined);
+      assert.strictEqual(creds, null);
+    } finally {
+      if (prevId === undefined) delete process.env.IG_USER_ID;
+      else process.env.IG_USER_ID = prevId;
+      if (prevTok === undefined) delete process.env.IG_ACCESS_TOKEN;
+      else process.env.IG_ACCESS_TOKEN = prevTok;
+    }
   });
 });
 

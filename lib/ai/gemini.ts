@@ -9,11 +9,17 @@ export function getGeminiClient(customApiKey?: string): GoogleGenerativeAI | nul
 
 // Recommended active models in Google AI Studio v1beta
 const DEFAULT_CANDIDATE_MODELS = [
-  "gemini-3.5-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3-flash-preview",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
   "gemini-flash-latest",
 ];
+
+const MODEL_ALIASES: Record<string, string> = {
+  "gemini-3.5-flash": "gemini-2.5-flash",
+  "gemini-3.5-flash-lite": "gemini-2.5-flash-lite",
+  "gemini-1.5-flash": "gemini-2.5-flash",
+  "gemini-1.5-pro": "gemini-2.5-pro",
+};
 
 export async function generateWithGemini(
   prompt: string,
@@ -33,9 +39,10 @@ export async function generateWithGemini(
   }
 
   // Clean and prepare candidate models list
-  const requestedModel = options?.model
+  const cleanedModel = options?.model
     ? options.model.replace(/^(google\/|openrouter\/)/i, "").split(":")[0]
     : undefined;
+  const requestedModel = cleanedModel ? MODEL_ALIASES[cleanedModel] || cleanedModel : undefined;
 
   const candidateModels: string[] = [];
   if (requestedModel) candidateModels.push(requestedModel);

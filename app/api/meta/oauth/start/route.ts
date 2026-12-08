@@ -12,31 +12,53 @@ export async function GET(request: Request) {
     );
   }
 
-  const instagramAppId = config.instagram?.appId || config.meta.appId;
-  if (!instagramAppId) {
+  const reqUrl = new URL(request.url);
+  const requestedProvider = reqUrl.searchParams.get("provider");
+  const useFacebookLogin = requestedProvider === "facebook" || !config.instagram?.appId;
+  const appId = useFacebookLogin ? config.meta.appId : config.instagram.appId;
+
+  if (!appId) {
     return NextResponse.json(
       { error: "Meta App ID is not configured.", code: "MISSING_CONFIG" },
       { status: 500 }
     );
   }
 
-  // Bind the CSRF state to the authenticated user so a state from another
-  // browser session cannot be replayed to attach an account to a different user.
+  const origin = process.env.NODE_ENV === "production" ? config.app.url : reqUrl.origin;
+  const providerTag = useFacebookLogin ? "facebook" : "instagram";
+
+  // Bind the CSRF state to the authenticated user & OAuth provider so a state
+  // cannot be replayed across users or providers.
   const nonce = crypto.randomBytes(16).toString("hex");
-  const state = `${nonce}:${user.id}`;
+  const state = `${nonce}:${user.id}:${providerTag}`;
 
-  const redirectUri = `${config.app.url}/api/meta/oauth/callback`;
-  const scopes = [
-    "instagram_business_basic",
-    "instagram_business_manage_messages",
-    "instagram_business_manage_comments",
-    "instagram_business_content_publish",
-    "instagram_business_manage_insights",
-  ].join(",");
-
-  const authUrl = `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_reauth=true&client_id=${instagramAppId}&redirect_uri=${encodeURIComponent(
-    redirectUri
-  )}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${state}`;
+  const redirectUri = `${origin}/api/meta/oauth/callback`;
+  const authUrl = useFacebookLogin
+    ? `https://www.facebook.com/v27.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&response_type=code&scope=${encodeURIComponent(
+        [
+          "pages_show_list",
+          "pages_read_engagement",
+          "pages_manage_posts",
+          "instagram_basic",
+          "instagram_manage_messages",
+          "instagram_manage_comments",
+          "instagram_content_publish",
+          "instagram_manage_insights",
+        ].join(",")
+      )}&state=${state}`
+    : `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(
+        redirectUri
+      )}&response_type=code&scope=${encodeURIComponent(
+        [
+          "instagram_business_basic",
+          "instagram_business_manage_messages",
+          "instagram_business_manage_comments",
+          "instagram_business_content_publish",
+          "instagram_business_manage_insights",
+        ].join(",")
+      )}&state=${state}`;
 
   const response = NextResponse.redirect(authUrl);
   

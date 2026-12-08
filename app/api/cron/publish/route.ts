@@ -72,6 +72,9 @@ export async function GET(request: Request) {
         if (!credentials) {
           throw new Error("No Instagram credentials found for user.");
         }
+        if (post.instagram_account_id && credentials.instagramUserId !== post.instagram_account_id) {
+          throw new Error("Scheduled post account does not match currently connected Instagram account.");
+        }
 
         const media = ((post.post_media as any[]) || []).sort((a, b) => a.position - b.position);
         const imageUrls = media.map((m) => m.secure_url).filter(Boolean);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { generateCaptionWithAi, CaptionTone, CaptionAction } from "@/lib/ai/caption-generator";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import { createClient } from "@/lib/supabase/server";
 import { sanitizePromptInput, sanitizeErrorMessage, isSafePublicUrl } from "@/lib/security/sanitize";
 
@@ -49,7 +50,8 @@ export async function POST(request: Request) {
       customPrompt,
     } = validated.data;
 
-    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey;
+    const credentials = !bodyApiKey?.trim() && !headerApiKey ? await getUserInstagramCredentials(user.id) : null;
+    const effectiveApiKey = bodyApiKey?.trim() || headerApiKey || credentials?.geminiApiKey || undefined;
 
     if (imageUrl && !(await isSafePublicUrl(imageUrl))) {
       return NextResponse.json(

@@ -50,8 +50,8 @@ export default function MessagesPage() {
     refetchInterval: 12000, // Poll every 12s
   });
 
-  const myId = convData?.myId || "17841460845031449";
-  const myUsername = convData?.myUsername || "in.yogeshwar";
+  const myId = convData?.myId || "";
+  const myUsername = convData?.myUsername || "";
 
   // Helper to extract the REAL other participant (not our own creator account)
   const getOtherParticipant = (conv: any) => {

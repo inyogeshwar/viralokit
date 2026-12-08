@@ -3,29 +3,46 @@ import { decryptToken } from "@/lib/security/encryption";
 import { config } from "@/lib/config";
 
 export interface UserMetaCredentials {
+  userId?: string;
   instagramUserId: string;
   accessToken: string;
   username: string | null;
   pageId?: string | null;
+  pageName?: string | null;
   pageAccessToken?: string | null;
   threadsUserId?: string | null;
+  threadsUsername?: string | null;
   threadsAccessToken?: string | null;
+  geminiApiKey?: string | null;
 }
 
 export type UserInstagramCredentials = UserMetaCredentials;
+
+function safeDecrypt(encrypted?: string | null): string | null {
+  if (!encrypted) return null;
+  try {
+    return decryptToken(encrypted);
+  } catch {
+    return null;
+  }
+}
 
 function mapDbAccountToCredentials(account: any): UserMetaCredentials {
   const accessToken = decryptToken(account.access_token_encrypted);
   const caps = (account.capabilities_json as any) || {};
 
   return {
+    userId: account.user_id || undefined,
     instagramUserId: account.instagram_user_id,
     accessToken,
     username: account.username,
     pageId: caps.page_id || null,
-    pageAccessToken: caps.page_access_token ? decryptToken(caps.page_access_token) : null,
+    pageName: caps.page_name || null,
+    pageAccessToken: safeDecrypt(caps.page_access_token),
     threadsUserId: caps.threads_user_id || null,
-    threadsAccessToken: caps.threads_access_token ? decryptToken(caps.threads_access_token) : null,
+    threadsUsername: caps.threads_username || null,
+    threadsAccessToken: safeDecrypt(caps.threads_access_token),
+    geminiApiKey: safeDecrypt(caps.gemini_api_key_encrypted),
   };
 }
 
@@ -99,28 +116,25 @@ export async function getTenantCredentialsByMetaId(metaEntryId: string): Promise
 
   try {
     const supabase = createServiceRoleClient();
-    const { data: igMatch } = await supabase
-      .from("instagram_accounts")
-      .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
-      .eq("instagram_user_id", metaEntryId)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const lookupFields = [
+      "instagram_user_id",
+      "capabilities_json->>page_id",
+      "capabilities_json->>ig_professional_id",
+      "capabilities_json->>ig_scoped_id",
+    ];
 
-    if (igMatch?.access_token_encrypted) {
-      return mapDbAccountToCredentials(igMatch);
-    }
+    for (const column of lookupFields) {
+      const { data: match } = await supabase
+        .from("instagram_accounts")
+        .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json")
+        .eq(column, metaEntryId)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
-    const { data: pageMatch } = await supabase
-      .from("instagram_accounts")
-      .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
-      .eq("capabilities_json->>page_id", metaEntryId)
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (pageMatch?.access_token_encrypted) {
-      return mapDbAccountToCredentials(pageMatch);
+      if (match?.access_token_encrypted) {
+        return mapDbAccountToCredentials(match);
+      }
     }
   } catch (err) {
     console.warn("Webhook tenant DB lookup failed:", err);
