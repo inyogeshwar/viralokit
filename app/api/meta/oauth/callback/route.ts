@@ -94,12 +94,12 @@ export async function GET(request: NextRequest) {
       const exchangeRes = await fetch(exchangeUrl);
       const exchangeData = await exchangeRes.json();
 
-      if (!exchangeRes.ok && !shortToken) {
-        throw new Error(exchangeData?.error?.message || "Failed to exchange Instagram token.");
+      if (!exchangeRes.ok || !exchangeData?.access_token) {
+        console.warn("[OAuth Callback] Instagram long-lived token exchange failed; falling back to short-lived token (1h).");
       }
 
-      longLivedToken = exchangeData.access_token || shortToken;
-      expiresIn = exchangeData.expires_in || 5184000;
+      longLivedToken = exchangeData?.access_token || shortToken;
+      expiresIn = exchangeData?.access_token ? (exchangeData.expires_in || 5184000) : 3600;
 
       // 3. Fetch profile & verify real Meta ID (never save placeholder strings)
       const meRes = await fetch(

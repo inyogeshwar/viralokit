@@ -62,7 +62,7 @@ export async function getUserInstagramCredentials(
       const supabase = options?.useServiceRole ? createServiceRoleClient() : await createClient();
       const { data: account, error } = await supabase
         .from("instagram_accounts")
-        .select("instagram_user_id, access_token_encrypted, username, capabilities_json")
+        .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json")
         .eq("user_id", userId)
         .order("updated_at", { ascending: false })
         .limit(1)

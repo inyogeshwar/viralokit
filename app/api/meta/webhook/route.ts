@@ -151,6 +151,20 @@ export async function POST(request: Request) {
             }
 
             if (commentText.toLowerCase().includes(funnel.keyword.toLowerCase())) {
+              // Skip if Meta retried a webhook we already logged for this funnel + comment
+              if (supabase && funnel.id && !String(funnel.id).startsWith("default-")) {
+                const { data: alreadyLogged } = await supabase
+                  .from("funnel_logs")
+                  .select("id")
+                  .eq("funnel_id", funnel.id)
+                  .eq("comment_id", String(commentId))
+                  .limit(1)
+                  .maybeSingle();
+                if (alreadyLogged) {
+                  break;
+                }
+              }
+
               const funnelResult = await processWebhookComment({
                 commentId,
                 commentText,
@@ -176,8 +190,12 @@ export async function POST(request: Request) {
                 accessToken: tokenForDm,
               });
 
+              if (!funnelResult.matched) {
+                continue;
+              }
+
               if (supabase && funnel.id && !String(funnel.id).startsWith("default-")) {
-                await supabase.from("funnel_logs").insert({
+                const { error: logErr } = await supabase.from("funnel_logs").insert({
                   funnel_id: funnel.id,
                   comment_id: String(commentId),
                   commenter_username: commenterUsername,
@@ -185,9 +203,12 @@ export async function POST(request: Request) {
                   status: funnelResult.status,
                   is_follower: Boolean(funnelResult.isFollower),
                 });
+                if (logErr) {
+                  console.warn("[Meta Webhook] Failed to write funnel_log:", logErr.message);
+                }
               }
 
-              break; // Only trigger one funnel per comment
+              break; // Only trigger one matching funnel per comment
             }
           }
         }

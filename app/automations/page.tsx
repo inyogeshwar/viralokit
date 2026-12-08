@@ -311,12 +311,17 @@ function AutomationsWorkspace() {
   };
 
   const handleSaveIceBreakers = async () => {
+    const valid = iceBreakers.filter((ib) => ib.question.trim());
+    if (valid.length === 0) {
+      toast.error("Add at least one Ice Breaker question before saving.");
+      return;
+    }
     setIsSavingBasics(true);
     try {
       const res = await fetch("/api/meta/basics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "set_ice_breakers", iceBreakers }),
+        body: JSON.stringify({ action: "set_ice_breakers", iceBreakers: valid }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -325,15 +330,21 @@ function AutomationsWorkspace() {
       } else {
         toast.error(data.error || "Failed to save Ice Breakers.");
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Network error saving Ice Breakers.");
     } finally {
       setIsSavingBasics(false);
     }
   };
 
   const handleSaveMenu = async () => {
+    const valid = menuItems.filter((m) => m.title.trim() && m.url.trim());
+    if (valid.length === 0) {
+      toast.error("Add at least one DM menu button with a title and HTTPS URL.");
+      return;
+    }
     setIsSavingBasics(true);
     try {
-      const valid = menuItems.filter((m) => m.title.trim() && m.url.trim());
       const res = await fetch("/api/meta/basics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -349,12 +360,18 @@ function AutomationsWorkspace() {
       } else {
         toast.error(data.error || "Failed to save DM menu.");
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Network error saving DM menu.");
     } finally {
       setIsSavingBasics(false);
     }
   };
 
   const handleRunRewind = async () => {
+    if (!keyword.trim() || !dmText.trim()) {
+      toast.error("Enter a trigger keyword and DM message in New Auto-DM first.");
+      return;
+    }
     setIsRunningRewind(true);
     setRewindLogs(null);
     try {
@@ -364,7 +381,7 @@ function AutomationsWorkspace() {
         body: JSON.stringify({
           action: "run_manual",
           mediaId: rewindMediaId.trim() || "latest",
-          keyword: keyword.trim() || "LINK",
+          keyword: keyword.trim(),
           excludedKeywords: excludedWords.trim() || undefined,
           publicReplyTemplate: enablePublicReply ? publicReplies[0] : undefined,
           publicReplyVariations: enablePublicReply ? publicReplies.filter(Boolean) : [],
@@ -384,6 +401,8 @@ function AutomationsWorkspace() {
       } else {
         toast.error(data.error || "Could not scan comments.");
       }
+    } catch (err: any) {
+      toast.error(err?.message || "Network error scanning comments.");
     } finally {
       setIsRunningRewind(false);
     }

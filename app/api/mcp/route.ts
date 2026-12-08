@@ -31,7 +31,15 @@ import {
 import { publishThreadsPost, getThreadsPosts } from "@/lib/meta/threads";
 import { publishFacebookPost, publishFacebookPhoto } from "@/lib/meta/facebook";
 import { createServiceRoleClient } from "@/lib/supabase/server";
-import { isSafePublicUrl, isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
+import {
+  isSafePublicUrl,
+  isValidMetaId,
+  isValidMetaUsername,
+  sanitizeErrorMessage,
+} from "@/lib/security/sanitize";
+import { getClientIp, RATE_LIMIT_TIERS, rateLimiter } from "@/lib/security/rate-limit";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const dynamic = "force-dynamic";
 
@@ -401,6 +409,11 @@ async function executeMcpTool(
     }
     case "create_growth_funnel": {
       if (!credentials.userId) throw new Error("Missing user context");
+      const keyword = String(args.keyword || "").trim().toUpperCase();
+      const dmText = String(args.dmText || "").trim();
+      if (!keyword || !dmText) {
+        throw new Error("keyword and dmText are required.");
+      }
       if (args.buttonUrl) await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
       if (args.targetMediaId && args.targetMediaId !== "NEXT_POST" && !isValidMetaId(String(args.targetMediaId))) {
         throw new Error("Invalid targetMediaId");
@@ -411,11 +424,11 @@ async function executeMcpTool(
         .insert({
           user_id: credentials.userId,
           instagram_account_id: credentials.instagramUserId,
-          keyword: String(args.keyword || "").trim().toUpperCase(),
+          keyword,
           excluded_keywords: args.excludedKeywords ? String(args.excludedKeywords).trim() : null,
           public_reply_template: args.publicReply ? String(args.publicReply) : null,
           require_follow: args.requireFollow !== false,
-          unlocked_content_text: String(args.dmText || ""),
+          unlocked_content_text: dmText,
           button_label: args.buttonLabel ? String(args.buttonLabel).slice(0, 20) : null,
           button_url: args.buttonUrl ? String(args.buttonUrl) : null,
           target_media_id: args.targetMediaId ? String(args.targetMediaId) : null,
@@ -429,24 +442,38 @@ async function executeMcpTool(
     }
     case "delete_growth_funnel": {
       if (!credentials.userId) throw new Error("Missing user context");
-      const ruleId = String(args.ruleId || "");
+      const ruleId = String(args.ruleId || "").trim();
+      if (!UUID_REGEX.test(ruleId)) throw new Error("Invalid ruleId format");
       const supabase = createServiceRoleClient();
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("growth_funnels")
         .delete()
         .eq("id", ruleId)
-        .eq("user_id", credentials.userId);
+        .eq("user_id", credentials.userId)
+        .select("id");
       if (error) throw new Error(error.message);
+      if (!data || data.length === 0) {
+        throw new Error("Automation rule not found or not owned by this user.");
+      }
       return { success: true, deletedId: ruleId };
     }
     case "run_growth_funnel": {
+      const keyword = String(args.keyword || "").trim();
+      const dmText = String(args.dmText || "").trim();
+      if (!keyword || !dmText) {
+        throw new Error("keyword and dmText are required.");
+      }
+      const mediaId = args.mediaId ? String(args.mediaId).trim() : "latest";
+      if (mediaId.toLowerCase() !== "latest" && !isValidMetaId(mediaId)) {
+        throw new Error("Invalid mediaId");
+      }
       if (args.buttonUrl) await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
       return await runCommentGrowthFunnel({
-        mediaId: args.mediaId ? String(args.mediaId) : "latest",
-        keyword: String(args.keyword || ""),
+        mediaId,
+        keyword,
         publicReplyTemplate: args.publicReply ? String(args.publicReply) : undefined,
         requireFollow: args.requireFollow !== false,
-        unlockedContentText: String(args.dmText || ""),
+        unlockedContentText: dmText,
         buttonLabel: args.buttonLabel ? String(args.buttonLabel) : undefined,
         buttonUrl: args.buttonUrl ? String(args.buttonUrl) : undefined,
         pageId: dmPageId,
@@ -482,34 +509,73 @@ async function executeMcpTool(
     }
     case "reply_to_comment": {
       const commentId = String(args.commentId || "");
+      const message = String(args.message || "").trim();
       if (!isValidMetaId(commentId)) throw new Error("Invalid commentId");
-      return await replyToComment(commentId, String(args.message || ""), dmToken);
+      if (!message) throw new Error("message is required");
+      return await replyToComment(commentId, message, dmToken);
     }
     case "moderate_comment": {
       const commentId = String(args.commentId || "");
+      const action = String(args.action || "");
       if (!isValidMetaId(commentId)) throw new Error("Invalid commentId");
-      return await moderateComment(credentials, commentId, args.action);
+      if (action !== "hide" && action !== "unhide" && action !== "delete") {
+        throw new Error("Invalid action: must be hide, unhide, or delete.");
+      }
+      return await moderateComment(credentials, commentId, action);
     }
-    case "manage_ice_breakers":
+    case "manage_ice_breakers": {
+      const action = String(args.action || "");
+      if (action !== "get" && action !== "set" && action !== "delete") {
+        throw new Error("Invalid action: must be get, set, or delete.");
+      }
+      if (action === "set" && (!Array.isArray(args.iceBreakers) || args.iceBreakers.length === 0)) {
+        throw new Error("iceBreakers array is required for action 'set'.");
+      }
       return await manageIceBreakers({
-        action: args.action,
+        action,
         iceBreakers: args.iceBreakers,
         pageId: dmPageId,
         accessToken: dmToken,
       });
-    case "manage_persistent_menu":
+    }
+    case "manage_persistent_menu": {
+      const action = String(args.action || "");
+      if (action !== "get" && action !== "set" && action !== "delete") {
+        throw new Error("Invalid action: must be get, set, or delete.");
+      }
+      if (action === "set") {
+        if (!Array.isArray(args.menuItems) || args.menuItems.length === 0) {
+          throw new Error("menuItems array is required for action 'set'.");
+        }
+        for (const item of args.menuItems) {
+          if (item?.type === "web_url" || item?.url) {
+            await assertPublicUrl(String(item?.url || ""), "menuItems[].url");
+          }
+        }
+      }
       return await managePersistentMenu({
-        action: args.action,
+        action,
         menuItems: args.menuItems,
         pageId: dmPageId,
         accessToken: dmToken,
       });
-    case "discover_business_profile":
-      return await discoverBusinessProfile(credentials, String(args.username || ""));
+    }
+    case "discover_business_profile": {
+      const username = String(args.username || "").trim();
+      if (!isValidMetaUsername(username)) {
+        throw new Error("Invalid Instagram username.");
+      }
+      return await discoverBusinessProfile(credentials, username);
+    }
     case "search_instagram_hashtag": {
-      const tags = await searchHashtag(credentials, String(args.query || ""));
+      const cleanQuery = String(args.query || "").replace(/^#/, "").trim();
+      if (!cleanQuery || /[/?&#\s]/.test(cleanQuery)) {
+        throw new Error("Invalid hashtag query.");
+      }
+      const limit = Math.min(Math.max(Number(args.limit) || 10, 1), 50);
+      const tags = await searchHashtag(credentials, cleanQuery);
       if (!tags || tags.length === 0) return { tags: [], topMedia: [] };
-      const topMedia = await getHashtagTopMedia(credentials, tags[0].id, Number(args.limit) || 10);
+      const topMedia = await getHashtagTopMedia(credentials, tags[0].id, limit);
       return { tag: tags[0], topMedia };
     }
     case "get_content_publishing_limit":
@@ -518,10 +584,12 @@ async function executeMcpTool(
       if (!credentials.threadsUserId || !credentials.threadsAccessToken) {
         throw new Error("No Threads account connected for this user. Connect Threads in ViraloKit Channels.");
       }
+      const text = String(args.text || "").trim();
+      if (!text) throw new Error("text is required.");
       if (args.imageUrl) await assertPublicUrl(String(args.imageUrl), "imageUrl");
       return await publishThreadsPost({
         userId: credentials.threadsUserId,
-        text: String(args.text || ""),
+        text,
         mediaType: args.imageUrl ? "IMAGE" : "TEXT",
         imageUrl: args.imageUrl ? String(args.imageUrl) : undefined,
         accessToken: credentials.threadsAccessToken,
@@ -533,7 +601,7 @@ async function executeMcpTool(
       }
       return await getThreadsPosts({
         userId: credentials.threadsUserId,
-        limit: Math.min(Number(args.limit) || 10, 25),
+        limit: Math.min(Math.max(Number(args.limit) || 10, 1), 25),
         accessToken: credentials.threadsAccessToken,
       });
     }
@@ -541,19 +609,21 @@ async function executeMcpTool(
       if (!credentials.pageId || !credentials.pageAccessToken) {
         throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
       }
+      const message = String(args.message || "").trim();
       if (args.photoUrl) {
         await assertPublicUrl(String(args.photoUrl), "photoUrl");
         return await publishFacebookPhoto({
           pageId: credentials.pageId,
           photoUrl: String(args.photoUrl),
-          caption: String(args.message || ""),
+          caption: message,
           accessToken: credentials.pageAccessToken,
         });
       }
+      if (!message) throw new Error("message is required.");
       if (args.link) await assertPublicUrl(String(args.link), "link");
       return await publishFacebookPost({
         pageId: credentials.pageId,
-        message: String(args.message || ""),
+        message,
         link: args.link ? String(args.link) : undefined,
         accessToken: credentials.pageAccessToken,
       });
@@ -575,7 +645,107 @@ export async function GET() {
   });
 }
 
+async function handleSingleRpc(rpc: any, credentials: UserMetaCredentials): Promise<any | null> {
+  const id = rpc?.id ?? null;
+  const method = rpc?.method;
+
+  if (typeof method !== "string") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      error: { code: -32600, message: "Invalid JSON-RPC request: missing method." },
+    };
+  }
+
+  // Notifications carry no response in JSON-RPC / MCP
+  if (method.startsWith("notifications/") || (rpc?.id === undefined && method !== "initialize")) {
+    return null;
+  }
+
+  if (method === "initialize") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: {
+        protocolVersion: "2025-03-26",
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: {
+          name: "viralokit-mcp",
+          version: "1.0.0",
+        },
+        instructions: `Connected to ViraloKit workspace for @${credentials.username || credentials.instagramUserId}. All calls execute strictly against this creator's connected channels.`,
+      },
+    };
+  }
+
+  if (method === "ping") {
+    return { jsonrpc: "2.0", id, result: {} };
+  }
+
+  if (method === "tools/list") {
+    return {
+      jsonrpc: "2.0",
+      id,
+      result: { tools: MCP_TOOLS },
+    };
+  }
+
+  if (method === "tools/call") {
+    const toolName = String(rpc?.params?.name || "");
+    const args = (rpc?.params?.arguments || {}) as Record<string, any>;
+    try {
+      const result = await executeMcpTool(toolName, args, credentials);
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        },
+      };
+    } catch (toolErr: any) {
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          isError: true,
+          content: [{ type: "text", text: sanitizeErrorMessage(toolErr, "Tool execution failed.") }],
+        },
+      };
+    }
+  }
+
+  return {
+    jsonrpc: "2.0",
+    id,
+    error: { code: -32601, message: `Method not found: ${method}` },
+  };
+}
+
+export async function DELETE() {
+  return new NextResponse(null, { status: 204 });
+}
+
 export async function POST(request: Request) {
+  const ip = getClientIp(request.headers);
+  const rateCheck = rateLimiter.check(
+    `mcp:${ip}`,
+    RATE_LIMIT_TIERS.GENERAL_API.limit,
+    RATE_LIMIT_TIERS.GENERAL_API.windowMs
+  );
+  if (!rateCheck.success) {
+    return NextResponse.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32002, message: "Rate limit exceeded. Slow down and retry later." },
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateCheck.resetInSeconds) },
+      }
+    );
+  }
+
   const apiKey = extractBearerKey(request);
   const credentials = await getCredentialsByMcpApiKey(apiKey);
 
@@ -595,73 +765,30 @@ export async function POST(request: Request) {
 
   try {
     const rpc = await request.json();
-    const id = rpc?.id ?? null;
-    const method = rpc?.method;
 
-    if (method === "notifications/initialized") {
+    if (Array.isArray(rpc)) {
+      if (rpc.length === 0) {
+        return NextResponse.json(
+          { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Empty JSON-RPC batch." } },
+          { status: 400 }
+        );
+      }
+      const responses = [];
+      for (const msg of rpc) {
+        const resp = await handleSingleRpc(msg, credentials);
+        if (resp !== null) responses.push(resp);
+      }
+      if (responses.length === 0) {
+        return new NextResponse(null, { status: 202 });
+      }
+      return NextResponse.json(responses);
+    }
+
+    const single = await handleSingleRpc(rpc, credentials);
+    if (single === null) {
       return new NextResponse(null, { status: 202 });
     }
-
-    if (method === "initialize") {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: {
-          protocolVersion: "2025-03-26",
-          capabilities: { tools: { listChanged: false } },
-          serverInfo: {
-            name: "viralokit-mcp",
-            version: "1.0.0",
-          },
-          instructions: `Connected to ViraloKit workspace for @${credentials.username || credentials.instagramUserId}. All calls execute strictly against this creator's connected channels.`,
-        },
-      });
-    }
-
-    if (method === "ping") {
-      return NextResponse.json({ jsonrpc: "2.0", id, result: {} });
-    }
-
-    if (method === "tools/list") {
-      return NextResponse.json({
-        jsonrpc: "2.0",
-        id,
-        result: { tools: MCP_TOOLS },
-      });
-    }
-
-    if (method === "tools/call") {
-      const toolName = String(rpc?.params?.name || "");
-      const args = (rpc?.params?.arguments || {}) as Record<string, any>;
-      try {
-        const result = await executeMcpTool(toolName, args, credentials);
-        return NextResponse.json({
-          jsonrpc: "2.0",
-          id,
-          result: {
-            content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
-          },
-        });
-      } catch (toolErr: any) {
-        return NextResponse.json({
-          jsonrpc: "2.0",
-          id,
-          result: {
-            isError: true,
-            content: [{ type: "text", text: sanitizeErrorMessage(toolErr, "Tool execution failed.") }],
-          },
-        });
-      }
-    }
-
-    return NextResponse.json(
-      {
-        jsonrpc: "2.0",
-        id,
-        error: { code: -32601, message: `Method not found: ${method}` },
-      },
-      { status: 400 }
-    );
+    return NextResponse.json(single);
   } catch (err: any) {
     return NextResponse.json(
       {

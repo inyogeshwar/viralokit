@@ -126,7 +126,7 @@ export async function POST(request: Request) {
         if (item?.type === "web_url" || item?.url) {
           const url = String(item.url || "").trim();
           if (!(await isSafePublicUrl(url))) {
-            return NextResponse.json({ error: `Invalid menu URL: ${url}` }, { status: 400 });
+            return NextResponse.json({ error: "Invalid menu URL. Only public HTTPS URLs are allowed." }, { status: 400 });
           }
           items.push({ title, type: "web_url", url });
         } else {
@@ -165,6 +165,9 @@ export async function POST(request: Request) {
       const { mediaId, commentId, message } = body;
       if (!mediaId || !isValidMetaId(String(mediaId)) || !message?.trim()) {
         return NextResponse.json({ error: "mediaId and reply message are required." }, { status: 400 });
+      }
+      if (commentId !== undefined && commentId !== null && !isValidMetaId(String(commentId))) {
+        return NextResponse.json({ error: "Invalid commentId format." }, { status: 400 });
       }
       const res = await replyToMention({
         instagramId: credentials.instagramUserId,
