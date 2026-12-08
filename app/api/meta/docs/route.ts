@@ -4,6 +4,23 @@ import path from "path";
 
 const DOCS_DIR = path.join(process.cwd(), "docs", "meta-api-reference");
 
+function cleanMetaMarkdown(raw: string): string {
+  const match = raw.match(/<pre[^>]*>([\s\S]*?)<\/pre>/i);
+  const inner = match ? match[1] : raw;
+  return inner
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&#123;/g, "{")
+    .replace(/&#125;/g, "}")
+    .replace(/&#064;/g, "@")
+    .replace(/&#64;/g, "@")
+    .replace(/&amp;/g, "&")
+    .trim();
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -13,13 +30,16 @@ export async function GET(req: NextRequest) {
     if (docPath) {
       // Prevent directory traversal
       const safeRelPath = docPath.replace(/\.\./g, "").replace(/^\/+/, "");
-      const fullPath = path.join(DOCS_DIR, safeRelPath);
+      const fullPath = path.resolve(DOCS_DIR, safeRelPath);
+      if (!fullPath.startsWith(DOCS_DIR + path.sep) && fullPath !== DOCS_DIR) {
+        return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      }
 
       if (!fs.existsSync(fullPath)) {
         return NextResponse.json({ error: "Document not found" }, { status: 404 });
       }
 
-      const content = fs.readFileSync(fullPath, "utf8");
+      const content = cleanMetaMarkdown(fs.readFileSync(fullPath, "utf8"));
       return NextResponse.json({ path: safeRelPath, content });
     }
 
@@ -35,7 +55,7 @@ export async function GET(req: NextRequest) {
       let title = path.basename(item.file, ".md");
       try {
         if (fs.existsSync(fullPath)) {
-          const sample = fs.readFileSync(fullPath, "utf8").slice(0, 500);
+          const sample = cleanMetaMarkdown(fs.readFileSync(fullPath, "utf8").slice(0, 700));
           const match = sample.match(/^#\s+(.+)$/m);
           if (match) title = match[1].trim();
         }

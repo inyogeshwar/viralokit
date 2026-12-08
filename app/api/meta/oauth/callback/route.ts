@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { config, getMetaGraphUrl } from "@/lib/config";
+import { config, getMetaGraphUrl, getMetaGraphVersion } from "@/lib/config";
 import { createClient } from "@/lib/supabase/server";
 import { encryptToken } from "@/lib/security/encryption";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
@@ -94,7 +94,7 @@ export async function GET(request: NextRequest) {
       // 3. Fetch profile
       try {
         const meRes = await fetch(
-          `https://graph.instagram.com/v23.0/me?fields=id,username,name,profile_picture_url&access_token=${encodeURIComponent(
+          `https://graph.instagram.com/${getMetaGraphVersion()}/me?fields=id,username,name,profile_picture_url&access_token=${encodeURIComponent(
             longLivedToken
           )}`
         );

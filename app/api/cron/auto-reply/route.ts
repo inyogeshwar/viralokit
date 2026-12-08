@@ -8,6 +8,28 @@ import { generateWithGemini } from "@/lib/ai/gemini";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // max 5 min for Vercel Cron
 
+const MAX_REPLIES_PER_RUN = 5;
+const GEMINI_PACE_DELAY_MS = 1500;
+
+function isTokenInvalidError(message: string): boolean {
+  return (
+    message.includes('"code":190') ||
+    message.includes("Error validating access token") ||
+    message.includes("session has been invalidated")
+  );
+}
+
+function isGeminiQuotaOrKeyError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("rate limit exceeded") ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("quota") ||
+    lower.includes("api key is missing") ||
+    lower.includes("invalid gemini api key")
+  );
+}
+
 export async function GET(request: Request) {
   try {
     const authHeader = request.headers.get("authorization");
@@ -29,94 +51,131 @@ export async function GET(request: Request) {
       throw new Error("Failed to fetch instagram accounts");
     }
 
-    const results = [];
+    const results: Array<{ commentId: string; status: string; reply?: string }> = [];
+    let rateLimited = false;
+    let skippedInvalidTokenAccounts = 0;
 
-    // 2. Process each account
-    for (const account of accounts) {
+    // 2. Process each account within safe rate & timeout bounds
+    accountLoop: for (const account of accounts) {
+      if (results.length >= MAX_REPLIES_PER_RUN || rateLimited) break;
+
       try {
+        if (!account.access_token_encrypted) continue;
         const accessToken = decryptToken(account.access_token_encrypted);
 
-        // Fetch recent posts for this account that have an instagram_media_id
+        // Fetch latest 3 published posts for this account
         const { data: recentPosts } = await supabase
           .from("posts")
           .select("instagram_media_id, caption")
           .eq("instagram_account_id", account.instagram_user_id)
           .not("instagram_media_id", "is", null)
           .order("created_at", { ascending: false })
-          .limit(3); // Only check latest 3 posts to save API limits
+          .limit(3);
 
-        if (!recentPosts) continue;
+        if (!recentPosts || recentPosts.length === 0) continue;
 
         for (const post of recentPosts) {
+          if (results.length >= MAX_REPLIES_PER_RUN || rateLimited) break accountLoop;
+
           try {
-            // Fetch comments for the post
             const comments = await getMediaComments(post.instagram_media_id, accessToken);
-            
-            for (const comment of comments) {
-              // Ignore comments from the account owner
-              if (comment.from?.id === account.instagram_user_id) continue;
-              if (comment.username && account.username && comment.username === account.username) continue;
+            const candidateComments = (comments || []).filter((c: any) => {
+              if (!c?.id) return false;
+              if (c.from?.id === account.instagram_user_id) return false;
+              if (c.username && account.username && c.username === account.username) return false;
+              return true;
+            });
 
-              // Check if we already replied to this comment
-              const { data: existingReply } = await supabase
-                .from("auto_replies")
-                .select("id")
-                .eq("comment_id", comment.id)
-                .maybeSingle();
+            if (candidateComments.length === 0) continue;
 
-              if (existingReply) continue; // Already replied
+            // Batch lookup already-replied comments for this post to eliminate N+1 DB calls
+            const candidateIds = candidateComments.map((c: any) => String(c.id));
+            const { data: existingReplies } = await supabase
+              .from("auto_replies")
+              .select("comment_id")
+              .in("comment_id", candidateIds);
 
-              // We found a new comment! Generate an AI reply.
+            const repliedSet = new Set((existingReplies || []).map((r: any) => String(r.comment_id)));
+
+            for (const comment of candidateComments) {
+              if (results.length >= MAX_REPLIES_PER_RUN || rateLimited) break accountLoop;
+              if (repliedSet.has(String(comment.id))) continue;
+
               const safeCaption = sanitizePromptInput(post.caption || "", 500);
               const safeComment = sanitizePromptInput(comment.text || "", 500);
-              const safeCommenter = sanitizePromptInput(comment.from?.username || "user", 60);
+              const safeCommenter = sanitizePromptInput(comment.from?.username || comment.username || "user", 60);
 
-              const systemPrompt = `You are an AI assistant managing the Instagram account @${account.username || "Creator"}. 
-A user commented on a post. Write a short, engaging, and friendly reply (max 1-2 sentences). 
+              const systemPrompt = `You are an AI assistant managing the Instagram account @${account.username || "Creator"}.
+A user commented on a post. Write a short, engaging, and friendly reply (max 1-2 sentences).
 Do NOT use hashtags. Feel free to use 1 relevant emoji.
 Context of the post caption: "${safeCaption}"`;
 
               const userPrompt = `Comment from ${safeCommenter}: "${safeComment}"`;
-
               const fullPrompt = `${systemPrompt}\n\n${userPrompt}\n\nReply in 1-2 friendly sentences:`;
-              const replyText = (await generateWithGemini(fullPrompt, undefined, {
-                maxOutputTokens: 150,
-                temperature: 0.6,
-                model: "gemini-3.5-flash",
-              })).trim();
 
-              if (!replyText) throw new Error("Empty AI response");
+              let replyText = "";
+              try {
+                replyText = (
+                  await generateWithGemini(fullPrompt, undefined, {
+                    maxOutputTokens: 150,
+                    temperature: 0.6,
+                    model: "gemini-3.5-flash",
+                  })
+                ).trim();
+              } catch (aiErr: any) {
+                const aiMsg = aiErr?.message || "";
+                if (isGeminiQuotaOrKeyError(aiMsg)) {
+                  console.warn(`[Auto-Reply] Pausing run cleanly due to Gemini quota/key limit: ${aiMsg}`);
+                  rateLimited = true;
+                  break accountLoop;
+                }
+                throw aiErr;
+              }
 
-              // Record first or after reply cleanly
+              if (!replyText) continue;
+
               await replyToComment(comment.id, replyText, accessToken);
 
               const { error: insertErr } = await supabase.from("auto_replies").insert({
-                comment_id: comment.id,
+                comment_id: String(comment.id),
                 instagram_account_id: account.instagram_user_id,
-                reply_text: replyText
+                reply_text: replyText,
               });
               if (insertErr) {
                 console.warn(`Failed recording auto_reply for ${comment.id}:`, insertErr.message);
               }
 
+              repliedSet.add(String(comment.id));
               results.push({
-                commentId: comment.id,
+                commentId: String(comment.id),
                 status: "replied",
-                reply: replyText
+                reply: replyText,
               });
+
+              if (results.length < MAX_REPLIES_PER_RUN) {
+                await new Promise((r) => setTimeout(r, GEMINI_PACE_DELAY_MS));
+              }
             }
           } catch (postErr: any) {
-            console.error(`Failed checking comments for post ${post.instagram_media_id}:`, postErr.message);
+            const msg = postErr?.message || "";
+            if (isTokenInvalidError(msg)) {
+              skippedInvalidTokenAccounts++;
+              console.warn(`[Auto-Reply] Skipping account @${account.username || account.instagram_user_id} due to invalidated/expired Meta token (reconnect in Settings).`);
+              break; // Abort remaining posts for this invalid-token account immediately
+            }
+            console.error(`Failed checking comments for post ${post.instagram_media_id}:`, msg);
           }
         }
       } catch (accErr: any) {
-        console.error(`Failed processing account ${account.instagram_user_id}:`, accErr.message);
+        console.error(`Failed processing account ${account.instagram_user_id}:`, accErr?.message || accErr);
       }
     }
 
     return NextResponse.json({
       success: true,
       processed: results.length,
+      rateLimited,
+      skippedInvalidTokenAccounts,
       results,
     });
   } catch (err: any) {

@@ -13,8 +13,8 @@ export const config = {
     url: clean(process.env.NEXT_PUBLIC_APP_URL) || "https://viralokit.vercel.app",
   },
   meta: {
-    apiVersion: clean(process.env.META_GRAPH_API_VERSION) || "v23.0",
-    getBaseUrl: () => `https://graph.facebook.com/${clean(process.env.META_GRAPH_API_VERSION) || "v23.0"}`,
+    apiVersion: clean(process.env.META_GRAPH_API_VERSION) || "v27.0",
+    getBaseUrl: () => `https://graph.facebook.com/${clean(process.env.META_GRAPH_API_VERSION) || "v27.0"}`,
     appId: clean(process.env.META_APP_ID),
     appSecret: clean(process.env.META_APP_SECRET),
     defaultUserId: clean(process.env.IG_USER_ID) || clean(process.env.INSTAGRAM_ID),
@@ -71,7 +71,8 @@ export function isAuthorizedUser(user: { id: string; email?: string } | null): b
 }
 
 export function getMetaGraphVersion(): string {
-  return process.env.META_GRAPH_API_VERSION || "v23.0";
+  const raw = clean(process.env.META_GRAPH_API_VERSION) || "v27.0";
+  return raw.startsWith("v") ? raw : `v${raw}`;
 }
 
 export function getMetaGraphUrl(endpoint: string, accessToken?: string): string {

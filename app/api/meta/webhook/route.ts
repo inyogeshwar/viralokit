@@ -33,13 +33,24 @@ export async function GET(request: Request) {
 }
 
 function verifyMetaSignature(rawBody: string, signature: string | null): boolean {
-  const secret = config.meta.appSecret;
-  if (!secret || !signature || !signature.startsWith("sha256=")) return false;
-
-  const expected = createHmac("sha256", secret).update(rawBody).digest();
+  if (!signature || !signature.startsWith("sha256=")) return false;
   const received = signature.slice(7);
   if (!/^[0-9a-f]{64}$/i.test(received)) return false;
-  return timingSafeEqual(expected, Buffer.from(received, "hex"));
+  const receivedBuf = Buffer.from(received, "hex");
+
+  const secrets = Array.from(
+    new Set(
+      [config.meta.appSecret, config.instagram.appSecret, config.threads.appSecret].filter(
+        (s): s is string => Boolean(s)
+      )
+    )
+  );
+  if (secrets.length === 0) return false;
+
+  return secrets.some((secret) => {
+    const expected = createHmac("sha256", secret).update(rawBody).digest();
+    return timingSafeEqual(expected, receivedBuf);
+  });
 }
 
 /**
@@ -79,11 +90,11 @@ export async function POST(request: Request) {
       for (const change of changes) {
         if (change.field === "comments") {
           const value = change.value;
-          const commentId = value?.id;
+          const commentId = value?.id || value?.comment_id;
           const commentText = value?.text || "";
           const commenterUsername = value?.from?.username || "creator";
           const commenterId = value?.from?.id;
-          const mediaId = value?.media?.id || value?.id;
+          const mediaId = value?.media?.id || commentId;
 
           if (!commentId) continue;
 

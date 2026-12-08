@@ -1,6 +1,4 @@
-import { config } from "@/lib/config";
-
-const GRAPH_API_BASE = `https://graph.facebook.com/${config.meta.apiVersion || "v23.0"}`;
+import { getMetaGraphUrl } from "@/lib/config";
 
 interface GraphRequestOptions {
   endpoint: string;
@@ -17,7 +15,7 @@ export async function graphRequest({
   isJson = false,
   accessToken,
 }: GraphRequestOptions): Promise<any> {
-  const urlObj = new URL(`${GRAPH_API_BASE}${endpoint}`);
+  const urlObj = new URL(getMetaGraphUrl(endpoint, accessToken));
   urlObj.searchParams.set("access_token", accessToken);
 
   const headers: Record<string, string> = {};

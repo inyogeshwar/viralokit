@@ -27,6 +27,15 @@ const GEMINI_MODELS: AIModelInfo[] = [
     supportsText: true,
   },
   {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash Lite (Ultra-Fast, High Quota)",
+    description: "Lightweight, high-throughput Gemini Flash Lite model ideal for comment replies and batch captions.",
+    contextLength: 1048576,
+    isFree: true,
+    supportsVision: true,
+    supportsText: true,
+  },
+  {
     id: "gemini-3-flash-preview",
     name: "Gemini 3 Flash Preview (Ultra-Low Latency)",
     description: "Google's latest low-latency flash preview model for rapid caption ideation.",

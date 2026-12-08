@@ -10,9 +10,9 @@ export function getGeminiClient(customApiKey?: string): GoogleGenerativeAI | nul
 // Recommended active models in Google AI Studio v1beta
 const DEFAULT_CANDIDATE_MODELS = [
   "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
   "gemini-3-flash-preview",
   "gemini-flash-latest",
-  "gemini-2.5-flash",
 ];
 
 export async function generateWithGemini(
@@ -89,8 +89,10 @@ export async function generateWithGemini(
       if (msg.includes("API_KEY_INVALID") || msg.includes("API key not valid")) {
         throw new Error("Invalid Gemini API key. Please check your API key in Settings.");
       }
-      if (msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota")) {
-        throw new Error("Gemini API rate limit exceeded (15 RPM free tier limit). Please wait a few seconds and try again.");
+      if (msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota") || msg.includes("429")) {
+        console.warn(`Model ${currentModel} hit Gemini quota/rate limit. Trying next candidate model...`);
+        lastError = new Error("Gemini API rate limit exceeded (15 RPM free tier limit). Please wait a few seconds and try again.");
+        continue;
       }
 
       // For 503 high demand spikes, try next candidate model

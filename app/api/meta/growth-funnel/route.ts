@@ -75,10 +75,12 @@ export async function POST(request: Request) {
       );
     }
     const credentials = await getUserInstagramCredentials(user.id);
+    const token = credentials?.pageAccessToken || credentials?.accessToken;
+    const targetPageOrIgId = credentials?.pageId || credentials?.instagramUserId;
 
-    if (!credentials || !credentials.pageAccessToken || !credentials.pageId) {
+    if (!credentials || !token || !targetPageOrIgId) {
       return NextResponse.json(
-        { error: "Meta credentials or Page ID not configured." },
+        { error: "Meta credentials not configured. Please connect your Instagram account in Settings." },
         { status: 400 }
       );
     }
@@ -105,7 +107,7 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (mediaId && !isValidMetaId(mediaId)) {
+      if (mediaId && String(mediaId).toLowerCase() !== "latest" && !isValidMetaId(mediaId)) {
         return NextResponse.json({ error: "Invalid mediaId format." }, { status: 400 });
       }
       if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
@@ -122,9 +124,9 @@ export async function POST(request: Request) {
         unlockedContentText,
         attachmentType,
         attachmentUrl,
-        pageId: credentials.pageId,
+        pageId: targetPageOrIgId,
         instagramId: credentials.instagramUserId,
-        accessToken: credentials.pageAccessToken,
+        accessToken: token,
       });
 
       return NextResponse.json({ success: true, ...results });

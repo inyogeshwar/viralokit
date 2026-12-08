@@ -1,6 +1,5 @@
 import { UserMetaCredentials } from "./user-account";
-
-const GRAPH_BASE = "https://graph.facebook.com/v26.0";
+import { getMetaGraphUrl } from "@/lib/config";
 
 export interface BusinessProfileResult {
   id: string;
@@ -109,7 +108,7 @@ export async function discoverBusinessProfile(
   const cleanUsername = username.replace(/^@/, "").trim();
   const fields = `business_discovery.username(${cleanUsername}){username,website,name,ig_id,id,profile_picture_url,biography,follows_count,followers_count,media_count,media{id,caption,like_count,comments_count,timestamp,permalink,media_type,media_url}}`;
 
-  const url = `${GRAPH_BASE}/${credentials.instagramUserId}?fields=${encodeURIComponent(fields)}&access_token=${credentials.accessToken}`;
+  const url = `${getMetaGraphUrl(credentials.instagramUserId, credentials.accessToken)}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(credentials.accessToken)}`;
   const res = await fetch(url);
   const data = await res.json();
 
@@ -129,7 +128,7 @@ export async function searchHashtag(
   query: string
 ): Promise<HashtagSearchResult[]> {
   const cleanQuery = query.replace(/^#/, "").trim();
-  const url = `${GRAPH_BASE}/ig_hashtag_search?user_id=${credentials.instagramUserId}&q=${encodeURIComponent(cleanQuery)}&access_token=${credentials.accessToken}`;
+  const url = `${getMetaGraphUrl("ig_hashtag_search", credentials.accessToken)}?user_id=${credentials.instagramUserId}&q=${encodeURIComponent(cleanQuery)}&access_token=${encodeURIComponent(credentials.accessToken)}`;
   const res = await fetch(url);
   const data = await res.json();
 
@@ -152,7 +151,7 @@ export async function getHashtagTopMedia(
   limit: number = 10
 ): Promise<HashtagMediaItem[]> {
   const fields = "id,caption,comments_count,like_count,media_type,media_url,permalink,timestamp";
-  const url = `${GRAPH_BASE}/${hashtagId}/top_media?user_id=${credentials.instagramUserId}&fields=${fields}&limit=${limit}&access_token=${credentials.accessToken}`;
+  const url = `${getMetaGraphUrl(`${hashtagId}/top_media`, credentials.accessToken)}?user_id=${credentials.instagramUserId}&fields=${fields}&limit=${limit}&access_token=${encodeURIComponent(credentials.accessToken)}`;
   const res = await fetch(url);
   const data = await res.json();
 
@@ -172,7 +171,7 @@ export async function getHashtagRecentMedia(
   limit: number = 10
 ): Promise<HashtagMediaItem[]> {
   const fields = "id,caption,comments_count,like_count,media_type,media_url,permalink,timestamp";
-  const url = `${GRAPH_BASE}/${hashtagId}/recent_media?user_id=${credentials.instagramUserId}&fields=${fields}&limit=${limit}&access_token=${credentials.accessToken}`;
+  const url = `${getMetaGraphUrl(`${hashtagId}/recent_media`, credentials.accessToken)}?user_id=${credentials.instagramUserId}&fields=${fields}&limit=${limit}&access_token=${encodeURIComponent(credentials.accessToken)}`;
   const res = await fetch(url);
   const data = await res.json();
 
@@ -190,7 +189,7 @@ export async function getContentPublishingLimit(
   credentials: UserMetaCredentials,
   since?: number
 ): Promise<PublishingLimitResult> {
-  let url = `${GRAPH_BASE}/${credentials.instagramUserId}/content_publishing_limit?fields=quota_usage,config&access_token=${credentials.accessToken}`;
+  let url = `${getMetaGraphUrl(`${credentials.instagramUserId}/content_publishing_limit`, credentials.accessToken)}?fields=quota_usage,config&access_token=${encodeURIComponent(credentials.accessToken)}`;
   if (since) url += `&since=${since}`;
 
   const res = await fetch(url);
@@ -224,7 +223,7 @@ export async function moderateComment(
   const token = credentials.pageAccessToken || credentials.accessToken;
 
   if (action === "hide" || action === "unhide") {
-    const url = `${GRAPH_BASE}/${commentId}`;
+    const url = getMetaGraphUrl(commentId, token);
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -237,7 +236,7 @@ export async function moderateComment(
     if (data.error) throw new Error(data.error.message);
     return { success: true, action };
   } else if (action === "delete") {
-    const url = `${GRAPH_BASE}/${commentId}?access_token=${token}`;
+    const url = `${getMetaGraphUrl(commentId, token)}?access_token=${encodeURIComponent(token)}`;
     const res = await fetch(url, { method: "DELETE" });
     const data = await res.json();
     if (data.error) throw new Error(data.error.message);
