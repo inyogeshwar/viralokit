@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createClient, createServiceRoleClient } from "@/lib/supabase/server";
 import { decryptToken } from "@/lib/security/encryption";
 import { config } from "@/lib/config";
@@ -151,4 +152,34 @@ export async function getTenantCredentialsByMetaId(metaEntryId: string): Promise
   }
 
   return null;
+}
+
+/**
+ * Resolves a single tenant's credentials from a Bearer ViraloKit MCP API key (`vk_mcp_...`).
+ * Compares SHA-256 hash stored in `capabilities_json.mcp_api_key_hash` and fails closed.
+ */
+export async function getCredentialsByMcpApiKey(apiKey?: string | null): Promise<UserMetaCredentials | null> {
+  if (!apiKey || typeof apiKey !== "string") return null;
+  const trimmed = apiKey.trim();
+  if (!trimmed.startsWith("vk_mcp_") || trimmed.length < 24) return null;
+
+  try {
+    const keyHash = createHash("sha256").update(trimmed).digest("hex");
+    const supabase = createServiceRoleClient();
+    const { data: match, error } = await supabase
+      .from("instagram_accounts")
+      .select("user_id, instagram_user_id, access_token_encrypted, username, capabilities_json")
+      .eq("capabilities_json->>mcp_api_key_hash", keyHash)
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !match?.access_token_encrypted) {
+      return null;
+    }
+
+    return mapDbAccountToCredentials(match);
+  } catch (err) {
+    console.warn("MCP API key credential lookup failed:", err);
+    return null;
+  }
 }

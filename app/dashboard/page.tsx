@@ -12,13 +12,12 @@ import {
   HeartHandshake,
   Image as ImageIcon,
   ArrowRight,
-  ShieldCheck,
   Zap,
-  Activity,
   MessageSquare,
-  Search,
   Share2,
-  BookOpen,
+  Plug,
+  Send,
+  ShieldCheck,
 } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -26,59 +25,39 @@ import { Header } from "@/components/layout/header";
 import { CapabilityBadges } from "@/components/instagram/capability-badges";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { formatNumber, formatDate } from "@/lib/utils";
 import { InstagramMediaItem } from "@/lib/meta/types";
 import { PostInsightsModal } from "@/components/posts/post-insights-modal";
 
-const featureCards = [
+const AUTO_DM_TEMPLATES = [
   {
-    title: "Follow-to-Unlock Funnel",
-    href: "/automations",
-    icon: Zap,
-    color: "text-[#fc4c02]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Auto-reply to comments. DM links or guides only when the user follows your account via verified Meta Webhooks.",
+    id: "product_link",
+    tag: "MOST POPULAR",
+    title: "Send link when someone comments",
+    desc: "Comment \"LINK\" → Auto-DM button straight to your store, Wishlink, or Topmate.",
+    cta: "Use template",
   },
   {
-    title: "Business Discovery",
-    href: "/discovery",
-    icon: Search,
-    color: "text-[#34d399]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Competitor @username lookup, hashtag intelligence, 24-hour rolling quota monitor, and error code resolver.",
+    id: "free_guide",
+    tag: "FOLLOWER GROWTH",
+    title: "Require follow before unlocking",
+    desc: "Check follower status first, nudge non-followers, then unlock your PDF or link.",
+    cta: "Use template",
   },
   {
-    title: "Direct Messaging Suite",
-    href: "/messages",
-    icon: MessageSquare,
-    color: "text-[#f5f5f3]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Send voice notes (.m4a/.wav), PDF attachments, heart reactions, and quoted replies from any device.",
+    id: "book_call",
+    tag: "LEADS",
+    title: "Book calls from Reel comments",
+    desc: "Reply automatically with your calendar booking button when fans ask for pricing.",
+    cta: "Use template",
   },
   {
-    title: "Threads & Facebook",
-    href: "/channels",
-    icon: Share2,
-    color: "text-[#c9c9c4]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Cross-post text & photos to Facebook Pages, compose Threads, reply to threads, and exchange 60-day tokens.",
-  },
-  {
-    title: "Meta Developer Docs",
-    href: "/docs",
-    icon: BookOpen,
-    color: "text-[#8e8e88]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Offline reader for official Meta Graph API guides — webhooks, error codes, and publishing rules.",
-  },
-  {
-    title: "AI & Caption Studio",
-    href: "/ai-analysis",
-    icon: Sparkles,
-    color: "text-[#fc4c02]",
-    border: "border-[#262623] hover:border-[#3e3e38]",
-    desc: "Run visual account audits, score carousel caption hooks, and pair your Google Gemini BYOK key.",
+    id: "basics",
+    tag: "ACCOUNT SETUP",
+    title: "DM Ice Breakers & Menu",
+    desc: "Set suggested questions & drawer links that appear whenever someone opens your DM.",
+    href: "/automations?tab=basics",
+    cta: "Open Basics",
   },
 ];
 
@@ -87,10 +66,7 @@ export default function DashboardPage() {
 
   const { data: authData } = useQuery({
     queryKey: ["auth-me"],
-    queryFn: async () => {
-      const res = await fetch("/api/auth/me");
-      return res.json();
-    },
+    queryFn: async () => (await fetch("/api/auth/me")).json(),
   });
 
   const {
@@ -99,10 +75,7 @@ export default function DashboardPage() {
     refetch: refetchCap,
   } = useQuery({
     queryKey: ["meta-account"],
-    queryFn: async () => {
-      const res = await fetch("/api/meta/account");
-      return res.json();
-    },
+    queryFn: async () => (await fetch("/api/meta/account")).json(),
   });
 
   const { data: analytics, isLoading: isAnalyticsLoading } = useQuery({
@@ -115,93 +88,85 @@ export default function DashboardPage() {
     enabled: Boolean(capabilities?.connected),
   });
 
+  const { data: funnelsData } = useQuery({
+    queryKey: ["growth-funnels"],
+    queryFn: async () => (await fetch("/api/meta/growth-funnel")).json(),
+  });
+
   const username = capabilities?.username || "Creator";
+  const dmsSent = funnelsData?.stats?.dmsSent ?? 0;
+  const followersGained = funnelsData?.stats?.followersGained ?? 0;
 
   const statCards = [
     {
-      title: "Total Followers",
+      title: "Followers",
       value: formatNumber(capabilities?.followersCount ?? analytics?.account?.followersCount),
       icon: Users,
-      color: "text-[#fc4c02]",
-      sub: "Meta Graph v27.0",
-    },
-    {
-      title: "Total Media",
-      value: formatNumber(capabilities?.mediaCount ?? analytics?.account?.mediaCount),
-      icon: ImageIcon,
       color: "text-[#f5f5f3]",
-      sub: "Images & Carousels",
+      sub: "Live Instagram profile",
     },
     {
-      title: "Audience Reach",
+      title: "Auto-DMs Sent",
+      value: formatNumber(dmsSent),
+      icon: Send,
+      color: "text-[#fc4c02]",
+      sub: `${followersGained} follow-verified`,
+    },
+    {
+      title: "28-Day Reach",
       value: formatNumber(analytics?.insights?.reach),
       icon: Eye,
       color: "text-[#c9c9c4]",
-      sub: "28-Day Window",
+      sub: "Unique accounts reached",
     },
     {
-      title: "Total Interactions",
+      title: "Interactions",
       value: formatNumber(analytics?.insights?.totalInteractions),
       icon: HeartHandshake,
       color: "text-[#34d399]",
-      sub: "Likes + Comments + Saves",
+      sub: "Likes, comments & saves",
     },
   ];
+
+  const recentMedia = analytics?.recentMedia || [];
 
   return (
     <div className="flex min-h-screen bg-[#111110] text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
         <Header
           user={authData?.user}
           accountUsername={capabilities?.username}
           isConnected={capabilities?.connected}
         />
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-6">
-
-          {/* Welcome header */}
-          <div className="rounded-[14px] bg-[#181816] border border-[#262623] p-5 sm:p-8">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#2e2e2a] bg-[#111110] text-[#c9c9c4] text-[11px] font-mono">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
-                  <span>META GRAPH v27.0 · THREADS v1.0</span>
-                </div>
-
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-7">
+          {/* Creator Outcome Hero (Zero tech-stack jargon!) */}
+          <div className="rounded-[14px] bg-[#181816] border border-[#262623] p-5 sm:p-7">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="space-y-2">
                 <h1 className="text-3xl sm:text-4xl font-normal tracking-[-0.025em] text-[#f5f5f3] font-headline leading-tight">
                   {capabilities?.connected ? (
                     <>
-                      Studio workspace for{" "}
-                      <span className="italic text-[#c9c9c4]">@{username}</span>
+                      Welcome back, <span className="italic text-[#c9c9c4]">@{username}</span>
                     </>
                   ) : (
                     <>
-                      Welcome to{" "}
-                      <span className="italic text-[#c9c9c4]">ViraloKit Studio</span>
+                      Welcome to <span className="italic text-[#c9c9c4]">ViraloKit</span>
                     </>
                   )}
                 </h1>
-
                 <p className="text-sm text-[#8e8e88] max-w-xl leading-relaxed">
-                  Multi-tenant Meta Graph API publishing engine — follow-to-unlock funnels,
-                  direct messages, cross-platform publishing to Facebook and Threads.
+                  Turn post &amp; reel comments into automatic DMs, grow your followers before sending links, and manage Instagram, Threads &amp; Facebook in one place.
                 </p>
               </div>
 
-              {/* Quick actions */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
                 <Link href="/automations">
-                  <Button variant="accent" className="h-10 px-4 font-medium text-xs gap-2 whitespace-nowrap">
+                  <Button variant="accent" className="h-10 px-5 font-medium text-xs gap-2 whitespace-nowrap">
                     <Zap className="w-3.5 h-3.5" />
-                    <span>Growth Funnels</span>
-                  </Button>
-                </Link>
-                <Link href="/messages">
-                  <Button variant="secondary" className="h-10 px-4 text-xs gap-2 whitespace-nowrap">
-                    <MessageSquare className="w-3.5 h-3.5 text-[#c9c9c4]" />
-                    <span>Direct Inbox</span>
+                    <span>+ New Auto-DM</span>
                   </Button>
                 </Link>
                 <Link href="/create">
@@ -210,157 +175,219 @@ export default function DashboardPage() {
                     <span>Create Post</span>
                   </Button>
                 </Link>
+                <Link href="/agent-connect">
+                  <Button variant="secondary" className="h-10 px-4 text-xs gap-2 whitespace-nowrap">
+                    <Plug className="w-3.5 h-3.5 text-[#c9c9c4]" />
+                    <span>MCP Connect</span>
+                  </Button>
+                </Link>
               </div>
             </div>
           </div>
 
-          {/* Feature cards grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {featureCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <Link key={card.href} href={card.href} className="group">
-                  <div
-                    className={`bg-[#181816] border ${card.border} transition-colors rounded-[14px] p-5 space-y-3 h-full`}
-                  >
-                    <div
-                      className={`w-9 h-9 rounded-[10px] bg-[#111110] flex items-center justify-center border border-[#262623] ${card.color}`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="font-medium text-[#f5f5f3] text-sm flex items-center justify-between">
-                        <span>{card.title}</span>
-                        <ArrowRight className={`w-4 h-4 ${card.color} group-hover:translate-x-0.5 transition-transform`} />
-                      </h3>
-                      <p className="text-xs text-[#8e8e88] mt-1.5 leading-relaxed">
-                        {card.desc}
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* Capability badges */}
-          <CapabilityBadges
-            capabilities={capabilities}
-            isLoading={isCapLoading}
-            onRefresh={() => refetchCap()}
-          />
-
-          {/* Stat cards */}
+          {/* Creator Outcome Stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {statCards.map((stat, i) => {
               const Icon = stat.icon;
               return (
-                <Card key={i} className="bg-zinc-900 border-zinc-800">
+                <Card key={i}>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <span className="text-xs font-medium text-zinc-400">{stat.title}</span>
-                    <div className="w-8 h-8 rounded-md bg-zinc-800 flex items-center justify-center border border-zinc-700">
-                      <Icon className={`w-4 h-4 ${stat.color}`} />
-                    </div>
+                    <span className="text-xs font-medium text-[#8e8e88]">{stat.title}</span>
+                    <Icon className={`w-4 h-4 ${stat.color}`} />
                   </CardHeader>
                   <CardContent className="space-y-1">
                     <div className="text-2xl font-mono font-medium text-[#f5f5f3] tracking-tight tabular-nums">
-                      {stat.value || "—"}
+                      {stat.value || "0"}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-[#8e8e88]">
-                      <Activity className={`w-3 h-3 ${stat.color}`} />
-                      <span>{stat.sub}</span>
-                    </div>
+                    <p className="text-[11px] text-[#6b6b66]">{stat.sub}</p>
                   </CardContent>
                 </Card>
               );
             })}
           </div>
 
-          {/* Recent posts */}
-          <div className="space-y-4">
+          {/* Set up Auto-DM on your latest Reels & Posts (CreatorFlow/SuperProfile pattern) */}
+          <section className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-white font-headline">Recent Published Posts</h2>
-                <p className="text-xs text-zinc-500 mt-0.5">Fetched directly from Meta Graph API</p>
+                <h2 className="text-xl font-normal text-[#f5f5f3] font-headline">
+                  Set up Auto-DM on your latest posts
+                </h2>
+                <p className="text-xs text-[#8e8e88] mt-0.5">
+                  Pick any post below to attach a keyword trigger like LINK or GUIDE in seconds.
+                </p>
               </div>
-              <Link href="/posts">
-                <Button variant="ghost" className="text-sm gap-2 text-pink-400 hover:text-pink-300 hover:bg-pink-500/8 rounded-md h-9">
-                  <span>View All</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
+              <Link href="/posts" className="text-xs text-[#fc4c02] hover:underline font-medium inline-flex items-center gap-1">
+                <span>All posts</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
 
             {isAnalyticsLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="aspect-square bg-zinc-900 rounded-lg animate-pulse border border-zinc-800" />
+                  <div key={i} className="h-64 bg-[#181816] rounded-[14px] animate-pulse border border-[#262623]" />
                 ))}
               </div>
-            ) : analytics?.recentMedia && analytics.recentMedia.length > 0 ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {analytics.recentMedia.slice(0, 4).map((post: any) => (
-                  <button
+            ) : recentMedia.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {recentMedia.slice(0, 4).map((post: any) => (
+                  <div
                     key={post.id}
-                    onClick={() => setSelectedPostForInsights(post)}
-                    className="group relative rounded-lg overflow-hidden bg-zinc-900 border border-zinc-800 aspect-square cursor-pointer hover:border-pink-500/50 transition-colors text-left w-full"
-                    aria-label={`View insights for: ${post.caption || "Post"}`}
+                    className="rounded-[14px] bg-[#181816] border border-[#262623] overflow-hidden flex flex-col justify-between"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={post.media_url || post.thumbnail_url}
-                      alt={post.caption || "Post"}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity p-4 flex flex-col justify-end">
-                      <p className="text-white line-clamp-2 text-xs font-medium leading-snug">
-                        {post.caption || "No caption"}
-                      </p>
-                      <div className="flex items-center justify-between text-[11px] text-zinc-300 mt-2">
-                        <span>{formatDate(post.timestamp)}</span>
-                        <span className="text-pink-400 font-semibold flex items-center gap-1">
-                          <BarChart3 className="w-3 h-3" />
-                          Insights
-                        </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPostForInsights(post)}
+                      className="relative aspect-square w-full bg-[#111110] overflow-hidden group cursor-pointer text-left"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={post.thumbnail_url || post.media_url}
+                        alt={post.caption || "Instagram post"}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        loading="lazy"
+                      />
+                      <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-mono text-white flex items-center gap-1">
+                        <BarChart3 className="w-3 h-3 text-[#fc4c02]" /> Insights
+                      </span>
+                    </button>
+
+                    <div className="p-3.5 space-y-3">
+                      <div>
+                        <p className="text-xs text-[#c9c9c4] line-clamp-2 leading-snug min-h-[2rem]">
+                          {post.caption || "No caption"}
+                        </p>
+                        <p className="text-[11px] font-mono text-[#6b6b66] mt-1">
+                          {formatDate(post.timestamp)} · {post.comments_count ?? 0} comments
+                        </p>
                       </div>
+
+                      <Link href={`/automations?mediaId=${post.id}`} className="block">
+                        <Button variant="secondary" className="w-full h-9 text-xs font-medium justify-between">
+                          <span>Set up Auto-DM</span>
+                          <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
+                        </Button>
+                      </Link>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             ) : (
-              <div className="p-12 text-center bg-zinc-900 rounded-lg border border-zinc-800">
-                <div className="w-12 h-12 rounded-lg bg-zinc-800 text-pink-400 flex items-center justify-center mx-auto mb-4 border border-zinc-700">
-                  <ImageIcon className="w-6 h-6" />
-                </div>
-                <h3 className="font-semibold text-base text-white mb-2">No published posts yet</h3>
-                <p className="text-sm text-zinc-400 max-w-xs mx-auto mb-5">
-                  Create and publish your first image or carousel post directly to Instagram.
+              <div className="p-10 text-center rounded-[14px] bg-[#181816] border border-[#262623] space-y-3">
+                <ImageIcon className="w-7 h-7 text-[#fc4c02] mx-auto" />
+                <h3 className="font-headline text-xl text-white">Connect Instagram to load your posts</h3>
+                <p className="text-xs text-[#8e8e88] max-w-sm mx-auto">
+                  Once your Instagram account is connected, your Reels and Posts appear right here for 1-click Auto-DM setup.
                 </p>
-                <Link href="/create">
-                  <Button className="bg-pink-600 hover:bg-pink-700 text-white font-semibold px-6 h-10 rounded-md">
-                    Create Post
+                <Link href="/settings">
+                  <Button variant="accent" className="text-xs h-9 px-5">
+                    Connect Instagram
                   </Button>
                 </Link>
               </div>
             )}
+          </section>
+
+          {/* 4 Quick-Start Auto-DM Templates */}
+          <section className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-normal text-[#f5f5f3] font-headline">
+                Popular Auto-DM templates
+              </h2>
+              <Link href="/automations" className="text-xs text-[#8e8e88] hover:text-white">
+                Open Flow Builder →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {AUTO_DM_TEMPLATES.map((t) => (
+                <Link
+                  key={t.id}
+                  href={t.href || `/automations?template=${t.id}`}
+                  className="group p-5 rounded-[14px] bg-[#181816] border border-[#262623] hover:border-[#3e3e38] flex flex-col justify-between space-y-4 transition-colors"
+                >
+                  <div className="space-y-2">
+                    <span className="font-mono text-[10px] text-[#fc4c02] tracking-wider">
+                      {t.tag}
+                    </span>
+                    <h3 className="text-sm font-medium text-white group-hover:text-[#fc4c02] transition-colors">
+                      {t.title}
+                    </h3>
+                    <p className="text-xs text-[#8e8e88] leading-relaxed">{t.desc}</p>
+                  </div>
+                  <div className="pt-2 border-t border-[#262623] flex items-center justify-between text-xs font-medium text-[#f5f5f3]">
+                    <span>{t.cta}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02] group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          {/* Connected Channels & Quick Shortcuts */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <Link
+              href="/messages"
+              className="p-4 rounded-[14px] bg-[#181816] border border-[#262623] hover:border-[#3e3e38] flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <MessageSquare className="w-4 h-4 text-[#fc4c02]" />
+                <div>
+                  <span className="text-sm font-medium text-white block">Direct Inbox</span>
+                  <span className="text-xs text-[#8e8e88]">Reply with DMs, voice notes &amp; PDFs</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#8e8e88]" />
+            </Link>
+
+            <Link
+              href="/channels"
+              className="p-4 rounded-[14px] bg-[#181816] border border-[#262623] hover:border-[#3e3e38] flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <Share2 className="w-4 h-4 text-[#34d399]" />
+                <div>
+                  <span className="text-sm font-medium text-white block">Threads &amp; Facebook</span>
+                  <span className="text-xs text-[#8e8e88]">Connect &amp; cross-post your updates</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#8e8e88]" />
+            </Link>
+
+            <Link
+              href="/agent-connect"
+              className="p-4 rounded-[14px] bg-[#181816] border border-[#262623] hover:border-[#3e3e38] flex items-center justify-between"
+            >
+              <div className="flex items-center gap-3">
+                <Plug className="w-4 h-4 text-[#f5f5f3]" />
+                <div>
+                  <span className="text-sm font-medium text-white block">Connect AI Agent (MCP)</span>
+                  <span className="text-xs text-[#8e8e88]">Link Claude, Cursor, Dify or Antigravity</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#8e8e88]" />
+            </Link>
           </div>
 
-          {/* Connect prompt */}
+          <CapabilityBadges
+            capabilities={capabilities}
+            isLoading={isCapLoading}
+            onRefresh={() => refetchCap()}
+          />
+
           {!capabilities?.connected && !isCapLoading && (
             <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] flex flex-col sm:flex-row items-start sm:items-center gap-4 justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[10px] bg-[#111110] flex items-center justify-center border border-[#262623] shrink-0">
-                  <ShieldCheck className="w-5 h-5 text-[#34d399]" />
-                </div>
+                <ShieldCheck className="w-5 h-5 text-[#34d399] shrink-0" />
                 <div>
                   <p className="text-sm font-medium text-[#f5f5f3]">Connect your Instagram account</p>
-                  <p className="text-xs text-[#8e8e88]">Official Meta Graph API v27.0 — zero scraping, zero shared tokens</p>
+                  <p className="text-xs text-[#8e8e88]">1-tap Meta OAuth setup — takes under 30 seconds</p>
                 </div>
               </div>
               <Link href="/settings">
                 <Button variant="accent" className="text-xs font-medium px-5 h-10 shrink-0">
-                  Connect Now
+                  Connect Instagram
                 </Button>
               </Link>
             </div>

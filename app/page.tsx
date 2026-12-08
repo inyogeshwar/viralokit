@@ -10,79 +10,70 @@ import {
   Plus,
   Minus,
   Shuffle,
+  ExternalLink,
+  MessageCircle,
   Lock,
-  ShieldCheck,
 } from "lucide-react";
 
-type DeckCardId = "carousel" | "funnel" | "channels" | "insights";
-type CompareKey = "dm" | "carousel" | "channels";
-type StudioTabKey = "composer" | "funnels" | "channels" | "insights";
-type FooterChannelKey = "instagram" | "threads" | "facebook" | "gemini";
+type DeckCardId = "autodm" | "composer" | "basics" | "mcp";
+type CompareKey = "dm" | "follow" | "channels";
+type StudioTabKey = "autodm" | "composer" | "channels" | "mcp";
+type FooterAgentKey = "claude" | "cursor" | "dify" | "fields";
 
 const DECK_CARDS: Array<{
   id: DeckCardId;
   index: string;
   label: string;
   title: string;
-  meta: string;
-  metricLabel: string;
   metricValue: string;
   rows: Array<{ left: string; right: string; highlight?: boolean }>;
 }> = [
   {
-    id: "carousel",
+    id: "autodm",
     index: "01",
-    label: "PUBLISHING",
-    title: "Multi-slide carousel composer",
-    meta: "Graph API v27.0 · 2–10 slides",
-    metricLabel: "Publish Limit",
-    metricValue: "100 / 24h",
+    label: "COMMENT AUTO-DM",
+    title: "Send links the second someone comments",
+    metricValue: "2.4x Clicks",
     rows: [
-      { left: "Media Pipeline", right: "Cloudinary Isolated CDN", highlight: true },
-      { left: "Slide Ordering", right: "Drag 1 → 10 Carousel" },
-      { left: "Caption Linter", right: "Hook + Cutoff Score" },
+      { left: "Fan comments", right: '"LINK"', highlight: true },
+      { left: "Public reply", right: "3 natural variations" },
+      { left: "Instant DM", right: "Message + Link Button" },
     ],
   },
   {
-    id: "funnel",
+    id: "composer",
     index: "02",
-    label: "AUTOMATION",
-    title: "Follow-to-Unlock DM funnel",
-    meta: "HMAC Webhook · Real-time",
-    metricLabel: "Reply Mode",
-    metricValue: "Follow-Gate",
+    label: "FOLLOW GATE",
+    title: "Ask for a follow before unlocking links",
+    metricValue: "Auto Growth",
     rows: [
-      { left: "Trigger Keyword", right: 'COMMENT "LINK"', highlight: true },
-      { left: "Ownership Check", right: "is_user_follow_business" },
-      { left: "Payload Delivery", right: "Public Reply + Direct DM" },
+      { left: "Follow check", right: "Verified before unlock", highlight: true },
+      { left: "Non-followers", right: "Friendly follow prompt" },
+      { left: "Followers", right: "Unlocked product or PDF" },
     ],
   },
   {
-    id: "channels",
+    id: "basics",
     index: "03",
-    label: "CROSS-POST",
-    title: "Threads & Facebook Page sync",
-    meta: "Per-tenant encrypted tokens",
-    metricLabel: "Tenant Scope",
-    metricValue: "RLS Locked",
+    label: "THREADS & PAGE",
+    title: "Post Carousels, Reels, Threads & Facebook",
+    metricValue: "3 Channels",
     rows: [
-      { left: "Threads API", right: "graph.threads.net/v1.0", highlight: true },
-      { left: "Facebook Page", right: "Status + Link + Photo" },
-      { left: "AI Auto-Reply", right: "Per-user BYOK Gemini" },
+      { left: "Instagram", right: "Reels, Stories & 10-Slide Albums", highlight: true },
+      { left: "Threads + Page", right: "Publish & reply in one studio" },
+      { left: "DM Starters", right: "Ice Breakers & Persistent Menu" },
     ],
   },
   {
-    id: "insights",
+    id: "mcp",
     index: "04",
-    label: "ANALYTICS",
-    title: "Verified post & audience reach",
-    meta: "Live Meta Insights · No estimates",
-    metricLabel: "Data Source",
-    metricValue: "Official API",
+    label: "MCP CONNECT",
+    title: "Connect Claude, Cursor & Dify to your account",
+    metricValue: "24 MCP Tools",
     rows: [
-      { left: "Breakdown", right: "Reach, Saves, Shares", highlight: true },
-      { left: "Competitor Lookup", right: "Business Discovery" },
-      { left: "Media Storage", right: "25 GB Per Creator" },
+      { left: "Endpoint", right: "viralokit.vercel.app/api/mcp", highlight: true },
+      { left: "Analytics", right: "Windsor-style IG metrics & reach" },
+      { left: "Automation", right: "Create funnels & reply via AI agent" },
     ],
   },
 ];
@@ -100,56 +91,56 @@ const COMPARATOR_DATA: Record<
   }
 > = {
   dm: {
-    tabLabel: "Keyword DM Funnel",
-    withoutTitle: "Browser scripts & shared bots",
-    withoutIssues: "4 failure modes",
+    tabLabel: "Replying by hand",
+    withoutTitle: "Manual DMs & bio links",
+    withoutIssues: "Lost clicks",
     withoutBullets: [
-      "Headless browser logins trigger Meta checkpoint locks and reach throttling.",
-      "Unscoped webhook handlers leak triggers across accounts or fail signature verification.",
-      "No real follow-gate verification before sending affiliate or product links.",
-      "PC must stay powered on for comment polling loops.",
+      "Sending fans to \"Link in Bio\" drops conversions every extra tap.",
+      "Copying and pasting the same product URL to 100+ comments burns hours.",
+      "Comments made while you sleep go unanswered until momentum fades.",
+      "Reply fatigue makes your comment section go quiet.",
     ],
-  withTitle: "ViraloKit Webhook Funnel",
-    withStatus: "0 policy flags",
+    withTitle: "ViraloKit Auto-DM",
+    withStatus: "24/7 Autopilot",
     withBullets: [
-      "HMAC SHA-256 verified Meta Webhooks run 24/7 in serverless cloud.",
-      "Every rule is strictly isolated by user_id and instagram_account_id under Supabase RLS.",
-      "Checks live follower relationship before unlocking the direct message link.",
-      "Supports custom product URLs, attachment links, and public comment replies.",
+      "Sends your clickable product, Topmate, or Wishlink button inside Instagram DMs immediately.",
+      "Rotates 3 public comment replies randomly so your feed never looks robotic.",
+      "Includes Rewind so missed comments on older posts still get their DM.",
+      "Runs on official Meta approvals — zero password sharing.",
     ],
   },
-  carousel: {
-    tabLabel: "Carousel Scheduler",
-    withoutTitle: "Manual mobile drafts & Drive folders",
-    withoutIssues: "3 bottlenecks",
+  follow: {
+    tabLabel: "Follow-Before-DM",
+    withoutTitle: "Freebies with no growth loop",
+    withoutIssues: "0 new followers",
     withoutBullets: [
-      "Uploading 10 slides sequentially across AirDrop or Google Drive wastes 25 minutes per post.",
-      "Re-using shared CDN buckets exposes filenames and breaks asset cleanup.",
-      "Generic AI wrappers rewrite captions with robotic filler phrases.",
+      "Viewers grab your free resource and scroll away without following.",
+      "Manual checking who followed before replying is impossible at scale.",
+      "Broken bots spam people who already follow your page.",
     ],
-    withTitle: "ViraloKit Studio & Cloudinary",
-    withStatus: "Ready to queue",
+    withTitle: "Smart Follow Gate",
+    withStatus: "Follow verified",
     withBullets: [
-      "Uploads directly to your user-isolated folder (ig_{username}) with instant cleanup.",
-      "Visual Gemini analysis reads the actual slide before suggesting hooks and hashtags.",
-      "Schedules directly to Vercel Cron with account-ID ownership guards.",
+      "Existing followers receive your link button on the first message automatically.",
+      "Non-followers get a polite follow nudge with a Visit Profile quick button.",
+      "Unlocks your PDF, voice note, or link as soon as they follow.",
     ],
   },
   channels: {
-    tabLabel: "Multi-Channel Sync",
-    withoutTitle: "Disconnected tabs & expired tokens",
-    withoutIssues: "3 gaps",
+    tabLabel: "Multi-Channel + MCP",
+    withoutTitle: "Disconnected dashboards",
+    withoutIssues: "Context switching",
+    withTitle: "One Creator Hub + Agent MCP",
+    withStatus: "AI-Ready",
     withoutBullets: [
-      "Switching between Meta Business Suite, Threads mobile, and Notion calendars breaks flow.",
-      "Hardcoded environment tokens break multi-user onboarding and cross-post isolation.",
-      "Platform-wide AI quotas hit 429 rate limits as soon as multiple creators post together.",
+      "Juggling separate apps for Instagram scheduling, Threads posts, Facebook Pages, and analytics.",
+      "Coding agents like Claude Code or Cursor cannot see your post reach or schedule drafts.",
+      "Shared AI tools throttle your captions when other users hit limits.",
     ],
-    withTitle: "Per-Creator Encrypted Vault",
-    withStatus: "Isolated SaaS",
     withBullets: [
-      "Every creator connects their own Instagram OAuth, Threads token, and Facebook Page.",
-      "Tokens are AES-256 encrypted at rest and never fall back across users.",
-      "Save your own Google Gemini API key so captions and 24/7 auto-replies never stall.",
+      "Connect your own Instagram, Threads, Facebook Page, and personal Gemini key.",
+      "Generate a private MCP Bearer key and plug ViraloKit straight into Claude, Cursor, or Dify.",
+      "Query reach, saves, and publish carousels straight from your coding agent.",
     ],
   },
 };
@@ -163,116 +154,116 @@ const STUDIO_SURFACES: Record<
     specs: Array<{ k: string; v: string }>;
   }
 > = {
-  composer: {
-    label: "Studio Composer",
-    headline: "Visual composer for Reels, Stories, Images, and 10-slide Carousels.",
+  autodm: {
+    label: "Visual Flow Builder",
+    headline: "Pick a post, type your keyword, preview the exact iPhone DM live.",
     summary:
-      "Arrange slides, lint caption line breaks before the Instagram fold, and publish immediately or queue on cron.",
+      "No flowcharts or coding. Build a keyword comment trigger, rotating public replies, Follow Gate, and URL button card in 60 seconds.",
     specs: [
-      { k: "Containers", v: "Official Graph API v27.0 media containers" },
-      { k: "Storage", v: "Isolated Cloudinary prefix per authenticated creator" },
-      { k: "AI Copy", v: "Gemini 2.5 Flash vision analysis + tone presets" },
+      { k: "Post Scope", v: "Specific Reel/Post, Next Post, or All Posts" },
+      { k: "Rich DMs", v: "Link CTA buttons, Voice notes (.m4a), PDFs & Ice Breakers" },
+      { k: "Safety", v: "3 rotating comment replies + excluded spam words" },
     ],
   },
-  funnels: {
-    label: "Growth Funnels",
-    headline: "Turn post comments into verified DM conversations automatically.",
+  composer: {
+    label: "Carousels & Reels",
+    headline: "Schedule carousels, reels & stories with AI-polished hooks.",
     summary:
-      "Attach keyword triggers to a specific Reel or every post. Verify follow status and reply both publicly and privately.",
+      "Drag up to 10 carousel slides, preview feed aspect ratios, score your opening hook with Gemini, and publish automatically.",
     specs: [
-      { k: "Verification", v: "Multi-app X-Hub-Signature-256 HMAC validation" },
-      { k: "Scoping", v: "Strict Postgres NOT NULL + owner RLS on every rule" },
-      { k: "Triggers", v: "Specific media ID targeting or account-wide keywords" },
+      { k: "Formats", v: "Single Image, 2–10 Slide Carousels, Reels & Stories" },
+      { k: "AI Copy", v: "Bring your own free Google Gemini key — zero shared throttling" },
+      { k: "Scheduling", v: "Queue dates cleanly and inspect published permalinks" },
     ],
   },
   channels: {
-    label: "Channels",
-    headline: "Publish to Threads and Facebook Pages from the same workspace.",
+    label: "Threads & Facebook",
+    headline: "Bring your own Threads & Facebook Page into the same workflow.",
     summary:
-      "Verify your own Threads token in one click, exchange short-lived tokens for 60-day credentials, and post to your Page.",
+      "Link your Threads profile (with built-in 60-day token exchanger) and Facebook Page in one click, completely isolated per creator.",
     specs: [
-      { k: "Threads", v: "graph.threads.net/v1.0 live profile check + reply composer" },
-      { k: "Facebook", v: "Link, text, and photo publishing via Page token" },
-      { k: "Separation", v: "Switching IG accounts never carries over stale channel tokens" },
+      { k: "Threads", v: "Compose threads, attach photos & reply directly" },
+      { k: "Facebook Page", v: "Publish text, links & photo updates to your Page" },
+      { k: "Direct Inbox", v: "Send DMs, double-tap heart reactions & starter menus" },
     ],
   },
-  insights: {
-    label: "Live Insights",
-    headline: "Real reach, saves, shares, and competitor benchmarks.",
+  mcp: {
+    label: "Agent MCP Connect",
+    headline: "Control your creator studio from Claude Code, Cursor, Antigravity or Dify.",
     summary:
-      "Pull verified metrics directly from Meta Insights and inspect public creator profiles via Business Discovery.",
+      "Generate your private MCP key in seconds to inspect Windsor-style Instagram metrics, create Auto-DM rules, or publish directly from any AI agent.",
     specs: [
-      { k: "Metrics", v: "Reach, interactions, likes, comments, saves, 24h quota" },
-      { k: "Discovery", v: "Look up public @username profiles & hashtag trends" },
-      { k: "Meta Docs", v: "Built-in offline index of 70+ Graph API reference guides" },
+      { k: "Tools Included", v: "24 MCP tools across Publishing, DMs, Insights & Funnels" },
+      { k: "Data Fields", v: "Normalized reach, views, saves, shares, follower breakdown" },
+      { k: "Compatibility", v: "Streamable HTTP MCP for Claude, Cursor, Codex, Dify & ChatGPT" },
     ],
   },
 };
 
 const FAQ_ITEMS = [
   {
-    q: "Can anyone sign up and use ViraloKit with their own social accounts?",
-    a: "Yes. Every user signs in with their own Supabase account, connects their own Instagram Professional profile via Meta OAuth, and optionally links their own Threads token, Facebook Page, and Gemini API key. Database row-level security and unique account constraints prevent cross-account access.",
+    q: "How fast does Auto-DM reply when someone comments?",
+    a: "Right away. Pick any post or reel (or set a global keyword like LINK), write your DM card with a clickable link button, and followers receive it seconds after commenting.",
   },
   {
-    q: "Why does ViraloKit use Bring-Your-Own-Key (BYOK) for Google Gemini?",
-    a: "Shared AI keys hit free-tier 15 RPM rate limits quickly when multiple creators automate comment replies at once. You can paste your free Google AI Studio key in Settings — it works in your browser and can also be encrypted in your account for 24/7 background auto-replies.",
+    q: "Can every creator sign up with their own Instagram, Threads, and Facebook Page?",
+    a: "Yes. Every creator has a separate account. Sign in with Google or email, connect your own Instagram via official Meta login, and optionally link your own Threads and Facebook Page inside Channels.",
   },
   {
-    q: "Is automation compliant with Meta policies?",
-    a: "Yes. ViraloKit communicates exclusively with official Meta Graph API v27.0 and Threads v1.0 endpoints using OAuth tokens and HMAC-verified webhooks. It never runs headless browsers or credential scraping.",
+    q: "Can I connect ViraloKit to coding agents like Claude Code, Cursor, or Antigravity?",
+    a: "Yes. Open MCP Connect inside ViraloKit to generate your private API key and copy the ready-to-use JSON config for Claude Code, Cursor, Antigravity, Codex, or Dify.",
   },
   {
-    q: "How do Threads and Facebook Page connections stay separate per user?",
-    a: "Channel credentials are verified live against Meta and stored encrypted inside each user's own database row. Connecting or disconnecting Threads or a Facebook Page only affects your workspace.",
+    q: "What are DM Ice Breakers and Persistent Menu?",
+    a: "Ice Breakers are suggested tap-to-send questions fans see before messaging you. The Persistent Menu puts your top links (website, store, booking page) inside every Instagram DM drawer.",
   },
   {
-    q: "Is ViraloKit really free to start?",
-    a: "Yes — creating a workspace, connecting your Meta OAuth channels, publishing via Graph API, and bringing your free Google AI Studio Gemini key costs $0.",
+    q: "How much does ViraloKit cost?",
+    a: "Creating a workspace, connecting your Meta channels, building Auto-DM flows, and bringing your own free Google Gemini key is free to start.",
   },
 ];
 
-const FOOTER_CHANNELS: Record<
-  FooterChannelKey,
+const FOOTER_AGENT_CONFIGS: Record<
+  FooterAgentKey,
   {
     label: string;
     rows: Array<{ key: string; value: string }>;
   }
 > = {
-  instagram: {
-    label: "Instagram",
+  claude: {
+    label: "Claude Code",
     rows: [
-      { key: "Endpoint", value: "graph.instagram.com / graph.facebook.com v27.0" },
-      { key: "Auth Flow", value: "Instagram Business Login + Facebook OAuth CSRF state" },
-      { key: "Isolation", value: "UNIQUE(user_id), UNIQUE(instagram_user_id), Supabase RLS" },
-      { key: "Start Path", value: "Settings → Connect Instagram" },
+      { key: "Transport", value: "Streamable HTTP MCP (https://viralokit.vercel.app/api/mcp)" },
+      { key: "Auth Header", value: "Authorization: Bearer vk_mcp_..." },
+      { key: "Top Prompts", value: '"Show my top reels by saves & set up LINK Auto-DM"' },
+      { key: "Setup Page", value: "Dashboard → Agent MCP → Generate MCP Key" },
     ],
   },
-  threads: {
-    label: "Threads",
+  cursor: {
+    label: "Cursor / Antigravity",
     rows: [
-      { key: "Endpoint", value: "graph.threads.net/v1.0" },
-      { key: "Token Tool", value: "Built-in 60-day short-to-long token exchanger" },
-      { key: "Verification", value: "Live /me profile probe before encrypted save" },
-      { key: "Start Path", value: "Channels → Threads Studio → Verify & Save" },
+      { key: "Config File", value: ".cursor/mcp.json or MCP Settings" },
+      { key: "Tools Exposed", value: "24 Instagram, Threads, Facebook & Funnel tools" },
+      { key: "Analytics", value: "Windsor-style metrics: reach, views, saves, engagement" },
+      { key: "Setup Page", value: "1-Click Copy JSON in Agent MCP" },
     ],
   },
-  facebook: {
-    label: "Facebook Page",
+  dify: {
+    label: "Dify / Workflows",
     rows: [
-      { key: "Endpoint", value: "graph.facebook.com/v27.0/{page_id}/feed & /photos" },
-      { key: "Connect Mode", value: "Facebook Login OAuth or Page Access Token" },
-      { key: "Auto-Discovery", value: "Resolves page_id & page_name from /me/accounts" },
-      { key: "Start Path", value: "Channels → Facebook Page" },
+      { key: "Endpoint", value: "POST https://viralokit.vercel.app/api/mcp" },
+      { key: "Automations", value: "create_growth_funnel, run_growth_funnel, send_instagram_dm" },
+      { key: "Cross-Post", value: "publish_threads_post, publish_facebook_post" },
+      { key: "Tenant Safety", value: "1 Bearer key = strictly 1 creator's accounts" },
     ],
   },
-  gemini: {
-    label: "BYOK AI & Cloud",
+  fields: {
+    label: "IG Data Fields",
     rows: [
-      { key: "AI Engine", value: "Google Gemini 2.5 Flash / Flash Lite (BYOK)" },
-      { key: "Cron Usage", value: "Optional encrypted server key for 24/7 comment replies" },
-      { key: "Media CDN", value: "Cloudinary folder isolation: viralokit/users/ig_{handle}" },
-      { key: "Start Path", value: "Settings → Google Gemini API Key" },
+      { key: "Account Insights", value: "reach, views, views_followers, views_non_followers, total_interactions" },
+      { key: "Media Insights", value: "media_reach, media_views, media_saved, media_shares, media_like_count" },
+      { key: "Dimensions", value: "media_id, media_type, media_caption, media_permalink, timestamp" },
+      { key: "Discovery", value: "discover_business_profile, search_instagram_hashtag" },
     ],
   },
 };
@@ -280,10 +271,14 @@ const FOOTER_CHANNELS: Record<
 export default function LandingPage() {
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [compareTab, setCompareTab] = useState<CompareKey>("dm");
-  const [splitRatio, setSplitRatio] = useState(50);
-  const [studioTab, setStudioTab] = useState<StudioTabKey>("composer");
+  const [studioTab, setStudioTab] = useState<StudioTabKey>("autodm");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [footerChannel, setFooterChannel] = useState<FooterChannelKey>("instagram");
+  const [footerTab, setFooterTab] = useState<FooterAgentKey>("claude");
+
+  const activeCard = DECK_CARDS[activeCardIndex];
+  const activeComparison = COMPARATOR_DATA[compareTab];
+  const activeSurface = STUDIO_SURFACES[studioTab];
+  const activeFooter = FOOTER_AGENT_CONFIGS[footerTab];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -295,25 +290,17 @@ export default function LandingPage() {
         url: "https://viralokit.vercel.app",
         logo: "https://viralokit.vercel.app/icon.png",
         description:
-          "Multi-tenant Instagram, Threads, and Facebook Page creator studio built on Meta Graph API v27.0",
+          "Instagram Auto-DM, Follow-to-Unlock Funnels, Carousel Studio, Threads & Facebook Cross-Posting, and MCP Agent Integration.",
       },
       {
         "@type": "SoftwareApplication",
         "@id": "https://viralokit.vercel.app/#software",
-        name: "ViraloKit — Creator Studio",
+        name: "ViraloKit — Instagram Auto-DM & Creator Studio",
         operatingSystem: "Web",
         applicationCategory: "BusinessApplication",
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       },
     ],
-  };
-
-  const activeComparison = COMPARATOR_DATA[compareTab];
-  const activeSurface = STUDIO_SURFACES[studioTab];
-  const activeFooterSpec = FOOTER_CHANNELS[footerChannel];
-
-  const handleDealAgain = () => {
-    setActiveCardIndex((prev) => (prev + 1) % DECK_CARDS.length);
   };
 
   return (
@@ -323,9 +310,7 @@ export default function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* =================================================================== */}
-      {/* FIXED EDITORIAL NAVBAR (72px) */}
-      {/* =================================================================== */}
+      {/* FIXED NAVBAR */}
       <header className="sticky top-0 z-40 h-[72px] w-full border-b border-[#e4e4e0] bg-[#fafaf9]/85 backdrop-blur-md">
         <div className="max-w-[1240px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-1.5 group">
@@ -339,13 +324,16 @@ export default function LandingPage() {
 
           <nav className="hidden md:flex items-center gap-8 text-[14px] text-[#6b6b66]">
             <a href="#comparator" className="hover:text-[#0f0f0e] transition-colors">
-              Comparison
+              Auto-DM
             </a>
             <a href="#workflow" className="hover:text-[#0f0f0e] transition-colors">
-              Workflow
+              How it works
             </a>
             <a href="#studio" className="hover:text-[#0f0f0e] transition-colors">
               Studio
+            </a>
+            <a href="#mcp" className="hover:text-[#0f0f0e] transition-colors">
+              Agent MCP
             </a>
             <a href="#questions" className="hover:text-[#0f0f0e] transition-colors">
               Questions
@@ -372,160 +360,260 @@ export default function LandingPage() {
 
       <main className="flex-1">
         {/* ================================================================= */}
-        {/* HERO — WARM PAPER + ARCHITECTURAL GRID + FANNED PRODUCT DECK */}
+        {/* HERO: CREATOR OUTCOME HEADLINE + LIVE AUTO-DM IPHONE PREVIEW */}
         {/* ================================================================= */}
-        <section className="editorial-grid-bg border-b border-[#e4e4e0] pt-16 sm:pt-24 pb-20 sm:pb-28 px-4 sm:px-8">
-          <div className="max-w-[1240px] mx-auto">
-            <div className="max-w-3xl mx-auto text-center space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0] text-[12px] font-mono text-[#3a3a37]">
+        <section className="editorial-grid-bg border-b border-[#e4e4e0] pt-14 sm:pt-20 pb-20 sm:pb-24 px-4 sm:px-8">
+          <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0] text-[11px] font-mono text-[#3a3a37] uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
-                <span>META GRAPH API v27.0 · MULTI-TENANT SAAS</span>
+                <span>Instagram Auto-DM &amp; Creator Studio</span>
               </div>
 
               <h1
                 className="font-headline font-normal text-[#0f0f0e] tracking-[-0.035em] leading-[1.03]"
-                style={{ fontSize: "clamp(2.65rem, 1.5rem + 3.9vw, 5.15rem)" }}
+                style={{ fontSize: "clamp(2.55rem, 1.45rem + 3.6vw, 4.75rem)" }}
               >
-                Publish, automate, and measure.{" "}
-                <span className="italic text-[#3a3a37]">
-                  On your own Meta credentials.
-                </span>
+                Turn every comment into{" "}
+                <span className="italic text-[#3a3a37]">DMs, clicks, and followers.</span>
               </h1>
 
-              <p className="text-[16px] sm:text-[17px] text-[#6b6b66] max-w-xl mx-auto leading-[1.55]">
-                Connect Instagram OAuth, Threads, Facebook Pages, and your Google Gemini
-                key in one isolated creator workspace — built without scraping or shared
-                tokens.
+              <p className="text-[16px] sm:text-[17px] text-[#6b6b66] max-w-xl leading-[1.55]">
+                Pick a Reel, set a keyword like <strong className="text-[#0f0f0e] font-medium">LINK</strong>, require a follow if you want, and auto-send your product button, PDF, or voice note in seconds.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
                 <Link
                   href="/login"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[14px] font-medium hover:bg-[#272724] active:scale-[0.97] transition-all"
                 >
-                  <span>Create Free Workspace</span>
+                  <span>Start Free in 60 Seconds</span>
                   <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
                 </Link>
                 <a
-                  href="#comparator"
+                  href="#studio"
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] border border-[#d4d4cf] text-[#0f0f0e] text-[14px] font-medium hover:bg-[#f2f2f0] transition-colors"
                 >
-                  <span>Compare Workflows</span>
+                  <span>Explore Builder</span>
                 </a>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center gap-5 text-[12px] text-[#6b6b66]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> Official Meta Login
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> Instagram · Threads · Facebook
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> MCP Ready for AI Agents
+                </span>
               </div>
             </div>
 
-            {/* Interactive Fanned Card Deck ("Deal again") */}
-            <div className="mt-14 sm:mt-16 max-w-5xl mx-auto">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-                {DECK_CARDS.map((card, idx) => {
-                  const isActive = idx === activeCardIndex;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => setActiveCardIndex(idx)}
-                      className={`text-left rounded-[14px] border overflow-hidden transition-all duration-300 p-5 flex flex-col justify-between cursor-pointer ${
-                        isActive
-                          ? "md:col-span-6 bg-[#121211] text-[#f5f5f3] border-[#121211] shadow-[0_24px_48px_-18px_rgba(15,15,14,0.28)]"
-                          : "md:col-span-2 bg-[#fafaf9] text-[#0f0f0e] border-[#e4e4e0] hover:border-[#d4d4cf] hover:bg-[#f2f2f0]"
-                      }`}
-                    >
-                      <div className="space-y-3 min-w-0">
-                        <div className="flex items-center justify-between gap-2 min-w-0">
-                          <span
-                            className={`font-mono text-[11px] tracking-wider truncate ${
-                              isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
-                            }`}
-                          >
-                            {isActive ? `${card.index} · ${card.label}` : card.index}
-                          </span>
-                          {isActive && (
-                            <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full tabular-nums bg-[#1c1c1a] text-[#c9c9c4] border border-white/10 whitespace-nowrap shrink-0">
-                              {card.metricValue}
-                            </span>
-                          )}
-                        </div>
+            {/* Right Interactive Live Phone DM Mockup */}
+            <div className="lg:col-span-5">
+              <div className="max-w-[360px] mx-auto rounded-[28px] border-[5px] border-[#0f0f0e] bg-[#121211] text-[#f5f5f3] overflow-hidden shadow-[0_32px_64px_-24px_rgba(15,15,14,0.35)]">
+                <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between text-xs bg-[#181816]">
+                  <span className="font-medium flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-[#34d399]" />
+                    @sarah.creates
+                  </span>
+                  <span className="text-[10px] font-mono text-[#8e8e88]">Auto-DM Live</span>
+                </div>
 
-                        <h2
-                          className={`font-headline font-normal leading-snug ${
-                            isActive ? "text-[24px] text-[#f5f5f3]" : "text-[17px] text-[#0f0f0e]"
+                <div className="p-4 space-y-3.5 text-xs">
+                  {/* Comment bubble */}
+                  <div className="p-3 rounded-xl bg-[#1c1c1a] border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-mono text-[#8e8e88]">
+                      <span>Commented on your Reel</span>
+                      <span className="text-[#fc4c02]">Now</span>
+                    </div>
+                    <p className="text-[#f5f5f3]">
+                      Love this setup! Send the{" "}
+                      <span className="px-1.5 py-0.5 rounded bg-[#fc4c02]/20 text-[#fc4c02] font-mono">
+                        LINK
+                      </span>{" "}
+                      please
+                    </p>
+                  </div>
+
+                  {/* Public reply */}
+                  <div className="ml-4 pl-3 border-l border-[#2e2e2a] text-[11px] text-[#c9c9c4]">
+                    <span className="text-[#8e8e88] block text-[10px]">Public Reply · Auto</span>
+                    &quot;Sent you the direct link in DM! Check your inbox!&quot;
+                  </div>
+
+                  {/* Blue IG DM bubble with CTA button */}
+                  <div className="rounded-2xl rounded-bl-sm bg-[#2563eb] p-3.5 text-white space-y-2.5 shadow-lg">
+                    <p className="leading-relaxed">
+                      Hey @sarah.creates! Here is the exact gear &amp; preset bundle from this reel:
+                    </p>
+                    <div className="py-2 px-3 rounded-xl bg-white text-[#0f0f0e] font-semibold text-center text-[11px] flex items-center justify-center gap-1.5">
+                      <span>Open Product Link</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Compact Interactive Feature Deck */}
+          <div className="max-w-[1240px] mx-auto mt-14">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
+              {DECK_CARDS.map((card, idx) => {
+                const isActive = idx === activeCardIndex;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setActiveCardIndex(idx)}
+                    className={`text-left rounded-[14px] border overflow-hidden transition-all duration-300 p-5 flex flex-col justify-between cursor-pointer ${
+                      isActive
+                        ? "md:col-span-6 bg-[#121211] text-[#f5f5f3] border-[#121211] shadow-[0_24px_48px_-18px_rgba(15,15,14,0.28)]"
+                        : "md:col-span-2 bg-[#fafaf9] text-[#0f0f0e] border-[#e4e4e0] hover:border-[#d4d4cf] hover:bg-[#f2f2f0]"
+                    }`}
+                  >
+                    <div className="space-y-2.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-mono text-[11px] tracking-wider truncate ${
+                            isActive ? "text-[#fc4c02]" : "text-[#6b6b66]"
                           }`}
                         >
-                          {card.title}
-                        </h2>
-
+                          {isActive ? `${card.index} · ${card.label}` : card.index}
+                        </span>
                         {isActive && (
-                          <p className="text-[13px] text-[#8e8e88] font-mono">{card.meta}</p>
+                          <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-[#1c1c1a] text-[#c9c9c4] border border-white/10 whitespace-nowrap shrink-0">
+                            {card.metricValue}
+                          </span>
                         )}
                       </div>
+                      <h2
+                        className={`font-headline font-normal leading-snug ${
+                          isActive ? "text-[22px] text-[#f5f5f3]" : "text-[16px] text-[#0f0f0e]"
+                        }`}
+                      >
+                        {card.title}
+                      </h2>
+                    </div>
 
-                      {isActive ? (
-                        <div className="mt-6 pt-4 border-t border-white/10 space-y-2.5">
-                          {card.rows.map((r) => (
-                            <div
-                              key={r.left}
-                              className="flex items-center justify-between text-[13px] gap-2"
-                            >
-                              <span className="text-[#8e8e88]">{r.left}</span>
-                              <span
-                                className={`font-mono text-[12px] ${
-                                  r.highlight ? "text-[#fc4c02]" : "text-[#f5f5f3]"
-                                }`}
-                              >
-                                {r.right}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="mt-6 pt-3 border-t border-[#e4e4e0] flex items-center justify-between text-[12px] text-[#6b6b66]">
-                          <span>Inspect</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                    {isActive ? (
+                      <div className="mt-5 pt-3.5 border-t border-white/10 space-y-2">
+                        {card.rows.map((r) => (
+                          <div key={r.left} className="flex items-center justify-between text-[13px] gap-2">
+                            <span className="text-[#8e8e88]">{r.left}</span>
+                            <span className={r.highlight ? "text-[#fc4c02] font-medium" : "text-[#f5f5f3]"}>
+                              {r.right}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mt-5 pt-3 border-t border-[#e4e4e0] flex items-center justify-between text-[12px] text-[#6b6b66]">
+                        <span>Preview</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-              <div className="mt-5 flex items-center justify-between text-[13px] text-[#6b6b66]">
-                <span className="font-mono text-[12px] tabular-nums">
-                  Card {String(activeCardIndex + 1).padStart(2, "0")} / 04
-                </span>
-                <button
-                  type="button"
-                  onClick={handleDealAgain}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#f2f2f0] hover:bg-[#e9e9e6] border border-[#e4e4e0] text-[#0f0f0e] text-[12px] font-medium transition-colors cursor-pointer"
-                >
-                  <Shuffle className="w-3 h-3 text-[#fc4c02]" />
-                  <span>Deal next module</span>
-                </button>
-              </div>
+            <div className="mt-4 flex items-center justify-between text-[12px] text-[#6b6b66]">
+              <span className="font-mono tabular-nums">
+                {String(activeCardIndex + 1).padStart(2, "0")} / 04 · {activeCard.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveCardIndex((prev) => (prev + 1) % DECK_CARDS.length)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#f2f2f0] hover:bg-[#e9e9e6] border border-[#e4e4e0] text-[#0f0f0e] font-medium transition-colors cursor-pointer"
+              >
+                <Shuffle className="w-3 h-3 text-[#fc4c02]" />
+                <span>Next capability</span>
+              </button>
             </div>
           </div>
         </section>
 
         {/* ================================================================= */}
-        {/* SECTION 1 — ASYMMETRIC COMPARATOR ("One workflow, two standards") */}
+        {/* SECTION 1: TOPMATE/CREATORFLOW 3 SIMPLE STEPS */}
         {/* ================================================================= */}
-        <section id="comparator" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
+        <section id="workflow" className="py-20 sm:py-28 px-4 sm:px-8 border-b border-[#e4e4e0]">
           <div className="max-w-[1240px] mx-auto space-y-12">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <h2
                 className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-xl"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
-                One creator workflow, two very different foundations.
+                Three steps. Zero flowcharts.
               </h2>
               <p className="text-[15px] text-[#6b6b66] max-w-sm leading-[1.6]">
-                Switch between everyday tasks and scrub the divider to see how isolated
-                Meta Graph rails differ from fragile automation tools.
+                If you can write an Instagram caption, you can launch an Auto-DM funnel or schedule your week in under a minute.
               </p>
             </div>
 
-            {/* Segmented Pill Controls + Slider Readout */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                {
+                  step: "1",
+                  title: "Connect Instagram",
+                  body: "1-tap official Meta login connects your own Instagram account safely — add Threads or Facebook Page anytime.",
+                  preview: "@yourhandle · Connected",
+                },
+                {
+                  step: "2",
+                  title: "Pick a post & keyword",
+                  body: "Choose any published Reel or future post, pick words like LINK or GUIDE, and optionally enable the Follow Gate.",
+                  preview: "Comment \"LINK\" → Check Follow",
+                },
+                {
+                  step: "3",
+                  title: "Write your DM button",
+                  body: "Type your message and attach a clickable product link, Topmate booking link, PDF guide, or voice note.",
+                  preview: "Sent in DM · 3 variations active",
+                },
+              ].map((s) => (
+                <div
+                  key={s.step}
+                  className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-7 flex flex-col justify-between space-y-6"
+                >
+                  <div className="space-y-4">
+                    <span className="w-8 h-8 rounded-[8px] bg-[#fafaf9] border border-[#d4d4cf] font-mono text-sm font-medium text-[#0f0f0e] flex items-center justify-center">
+                      {s.step}
+                    </span>
+                    <div>
+                      <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal">
+                        {s.title}
+                      </h3>
+                      <p className="text-[14px] text-[#6b6b66] mt-2 leading-relaxed">{s.body}</p>
+                    </div>
+                  </div>
+                  <div className="px-3.5 py-2.5 rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] font-mono text-[12px] text-[#3a3a37] flex items-center justify-between">
+                    <span>{s.preview}</span>
+                    <MessageCircle className="w-3.5 h-3.5 text-[#fc4c02]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SECTION 2: COMPARATOR ("Replying by hand vs. ViraloKit") */}
+        {/* ================================================================= */}
+        <section id="comparator" className="py-20 sm:py-28 px-4 sm:px-8 border-b border-[#e4e4e0]">
+          <div className="max-w-[1240px] mx-auto space-y-10">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <h2
+                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-xl"
+                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
+              >
+                Stop losing clicks in comments.
+              </h2>
+
               <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0]">
                 {(Object.keys(COMPARATOR_DATA) as CompareKey[]).map((key) => (
                   <button
@@ -542,43 +630,23 @@ export default function LandingPage() {
                   </button>
                 ))}
               </div>
-
-              <div className="flex items-center gap-3 text-[12px] font-mono text-[#6b6b66]">
-                <span>Divider</span>
-                <input
-                  aria-label="Divider between the two standards"
-                  type="range"
-                  min={25}
-                  max={75}
-                  value={splitRatio}
-                  onChange={(e) => setSplitRatio(Number(e.target.value))}
-                  className="w-28 accent-[#fc4c02] cursor-pointer"
-                />
-                <span className="tabular-nums w-9 text-right">{splitRatio}%</span>
-              </div>
             </div>
 
-            {/* Side-by-side 14px Frame */}
-            <div className="rounded-[14px] border border-[#e4e4e0] bg-[#f2f2f0] overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#e4e4e0]">
-              {/* Left: Without ViraloKit */}
-              <div
-                className="p-6 sm:p-10 space-y-6 bg-[#fafaf9] transition-opacity"
-                style={{ opacity: splitRatio < 35 ? 0.65 : 1 }}
-              >
+            <div className="rounded-[14px] border border-[#e4e4e0] overflow-hidden grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#e4e4e0]">
+              <div className="p-6 sm:p-10 space-y-6 bg-[#fafaf9]">
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0]">
                   <div>
                     <span className="font-mono text-[11px] uppercase tracking-wider text-[#6b6b66] block">
-                      Generic Stack
+                      Without Automation
                     </span>
                     <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal mt-0.5">
                       {activeComparison.withoutTitle}
                     </h3>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-[12px] font-mono bg-[#e5484d]/12 text-[#b4232a] shrink-0 tabular-nums">
+                  <span className="px-2.5 py-1 rounded-full text-[12px] font-mono bg-[#e5484d]/12 text-[#b4232a] shrink-0">
                     {activeComparison.withoutIssues}
                   </span>
                 </div>
-
                 <ul className="space-y-3.5 text-[14px] text-[#3a3a37] leading-relaxed">
                   {activeComparison.withoutBullets.map((item) => (
                     <li key={item} className="flex items-start gap-3">
@@ -589,11 +657,7 @@ export default function LandingPage() {
                 </ul>
               </div>
 
-              {/* Right: With ViraloKit */}
-              <div
-                className="p-6 sm:p-10 space-y-6 bg-[#fafaf9] transition-opacity"
-                style={{ opacity: splitRatio > 65 ? 0.65 : 1 }}
-              >
+              <div className="p-6 sm:p-10 space-y-6 bg-[#fafaf9]">
                 <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0]">
                   <div>
                     <span className="font-mono text-[11px] uppercase tracking-wider text-[#fc4c02] block">
@@ -607,7 +671,6 @@ export default function LandingPage() {
                     {activeComparison.withStatus}
                   </span>
                 </div>
-
                 <ul className="space-y-3.5 text-[14px] text-[#0f0f0e] leading-relaxed">
                   {activeComparison.withBullets.map((item) => (
                     <li key={item} className="flex items-start gap-3">
@@ -622,176 +685,16 @@ export default function LandingPage() {
         </section>
 
         {/* ================================================================= */}
-        {/* SECTION 2 — 2x2 WORKFLOW STAGES ("It isolates before it publishes") */}
+        {/* SECTION 3: INSIDE THE STUDIO */}
         {/* ================================================================= */}
-        <section id="workflow" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
-          <div className="max-w-[1240px] mx-auto space-y-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-              <h2
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-lg"
-                style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
-              >
-                Built for multi-tenant SaaS from token to webhook.
-              </h2>
-              <p className="text-[15px] text-[#6b6b66] max-w-sm leading-[1.6]">
-                Every user brings their own Meta OAuth connection and Gemini key. Nothing is
-                shared across workspaces.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {/* Stage 1 */}
-              <div className="space-y-3.5">
-                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
-                    <span>01 · TENANT BINDING</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
-                      AES-256-GCM
-                    </span>
-                  </div>
-                  <div className="space-y-2.5 my-4">
-                    <div className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-                      <span className="font-mono text-[#0f0f0e]">instagram_accounts</span>
-                      <span className="font-mono text-[11px] text-[#13703b]">
-                        UNIQUE(user_id) · RLS
-                      </span>
-                    </div>
-                    <div className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] px-3.5 py-2.5 flex items-center justify-between text-[13px]">
-                      <span className="font-mono text-[#0f0f0e]">oauth_state</span>
-                      <span className="font-mono text-[11px] text-[#fc4c02]">
-                        nonce:userId:provider
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
-                    Connect your own Meta OAuth
-                  </h3>
-                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
-                    CSRF-bound OAuth links one Instagram Professional account exclusively to
-                    your Supabase user ID — never overlapping another tenant.
-                  </p>
-                </div>
-              </div>
-
-              {/* Stage 2 */}
-              <div className="space-y-3.5">
-                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
-                    <span>02 · STUDIO & BYOK AI</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
-                      Gemini 2.5 Flash
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2.5 my-4">
-                    {["01 · Hook", "02 · Proof", "03 · CTA"].map((slide) => (
-                      <div
-                        key={slide}
-                        className="rounded-[8px] bg-[#fafaf9] border border-[#e4e4e0] p-3 space-y-2 min-w-0"
-                      >
-                        <div className="h-10 rounded bg-[#e9e9e6]" />
-                        <span className="font-mono text-[11px] text-[#3a3a37] block">
-                          {slide}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
-                    Compose carousels with your Gemini key
-                  </h3>
-                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
-                    Store media in your own Cloudinary user prefix (
-                    <code className="font-mono text-[12px] text-[#0f0f0e] bg-[#f2f2f0] px-1.5 py-0.5 rounded">
-                      ig_handle
-                    </code>
-                    ), polish captions with vision AI, and schedule cleanly.
-                  </p>
-                </div>
-              </div>
-
-              {/* Stage 3 */}
-              <div className="space-y-3.5">
-                <div className="rounded-[14px] bg-[#f2f2f0] border border-[#e4e4e0] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between">
-                  <div className="flex items-center justify-between text-[12px] font-mono text-[#6b6b66]">
-                    <span>03 · CHANNEL ROUTING</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#fafaf9] border border-[#e4e4e0] text-[#0f0f0e]">
-                      IG + Threads + FB
-                    </span>
-                  </div>
-                  <div className="space-y-2 my-4">
-                    <div className="flex items-center gap-2 text-[13px] bg-[#fafaf9] border border-[#e4e4e0] rounded-[8px] px-3.5 py-2.5">
-                      <span className="font-mono text-[#fc4c02]">IF</span>
-                      <span className="text-[#0f0f0e]">comment matches keyword</span>
-                      <span className="ml-auto font-mono text-[11px] text-[#6b6b66]">LINK</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-[13px] bg-[#fafaf9] border border-[#e4e4e0] rounded-[8px] px-3.5 py-2.5">
-                      <span className="font-mono text-[#13703b]">THEN</span>
-                      <span className="text-[#0f0f0e]">verify follower &amp; send DM</span>
-                      <span className="ml-auto font-mono text-[11px] text-[#13703b]">200 OK</span>
-                    </div>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
-                    Cross-post &amp; automate keyword DMs
-                  </h3>
-                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
-                    Verify your own Threads and Facebook Page tokens inside Channels, and run
-                    follow-gated DM funnels per post.
-                  </p>
-                </div>
-              </div>
-
-              {/* Stage 4 (Dark Charcoal Ink Card matching Hallmark card 4) */}
-              <div className="space-y-3.5">
-                <div className="rounded-[14px] bg-[#121211] border border-[#282825] p-6 sm:p-8 min-h-[230px] flex flex-col justify-between text-[#f5f5f3]">
-                  <div className="flex items-center justify-between text-[12px] font-mono text-[#8e8e88]">
-                    <span>04 · VERIFICATION LOG</span>
-                    <span className="text-[#34d399]">0 tenant leaks</span>
-                  </div>
-                  <div className="font-mono text-[12px] sm:text-[13px] space-y-2 my-4 leading-relaxed">
-                    <div>
-                      <span className="text-[#fc4c02]">$</span> POST /api/meta/webhook
-                    </div>
-                    <div className="text-[#c9c9c4]">
-                      hmac-sha256: <span className="text-[#34d399]">verified</span> · entry
-                      matched to tenant row
-                    </div>
-                    <div className="text-[#c9c9c4]">
-                      rls-policy: <span className="text-[#34d399]">enforced</span> · cron
-                      isolated by user_id
-                    </div>
-                    <div className="text-[#8e8e88]">Graph API v27.0 · ready worldwide</div>
-                  </div>
-                </div>
-                <div>
-                  <h3 className="text-[16px] font-medium text-[#0f0f0e]">
-                    Enforced at DB, API, and webhook edge
-                  </h3>
-                  <p className="text-[14px] text-[#6b6b66] mt-1 leading-relaxed">
-                    Every incoming Meta event verifies SHA-256 signatures and resolves strictly
-                    to the matching owner&apos;s encrypted credentials.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ================================================================= */}
-        {/* SECTION 3 — STUDIO SURFACE SWITCHER + FRAMED PREVIEW */}
-        {/* ================================================================= */}
-        <section id="studio" className="py-24 sm:py-32 px-4 sm:px-8 border-b border-[#e4e4e0]">
+        <section id="studio" className="py-20 sm:py-28 px-4 sm:px-8 border-b border-[#e4e4e0]">
           <div className="max-w-[1240px] mx-auto space-y-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <h2
                 className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-lg"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
-                Everything inside one quiet studio.
+                One studio for DMs, content &amp; AI agents.
               </h2>
               <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0]">
                 {(Object.keys(STUDIO_SURFACES) as StudioTabKey[]).map((key) => (
@@ -812,7 +715,6 @@ export default function LandingPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              {/* Left editorial specification column */}
               <div className="lg:col-span-5 space-y-6">
                 <h3 className="font-headline font-normal text-[26px] leading-snug text-[#0f0f0e]">
                   {activeSurface.headline}
@@ -824,7 +726,7 @@ export default function LandingPage() {
                 <div className="border-t border-[#e4e4e0] divide-y divide-[#e4e4e0]">
                   {activeSurface.specs.map((spec) => (
                     <div key={spec.k} className="py-3.5 flex items-baseline justify-between gap-4">
-                      <span className="font-mono text-[12px] text-[#6b6b66] uppercase">
+                      <span className="font-mono text-[12px] text-[#6b6b66] uppercase shrink-0">
                         {spec.k}
                       </span>
                       <span className="text-[13px] text-[#0f0f0e] text-right font-medium">
@@ -834,31 +736,28 @@ export default function LandingPage() {
                   ))}
                 </div>
 
-                <div className="pt-2">
-                  <Link
-                    href="/dashboard"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[13px] font-medium hover:bg-[#272724] transition-colors"
-                  >
-                    <span>Launch Studio</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
-                  </Link>
-                </div>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[13px] font-medium hover:bg-[#272724] transition-colors"
+                >
+                  <span>Open Studio</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
+                </Link>
               </div>
 
-              {/* Right crisp framed UI screenshot */}
               <div className="lg:col-span-7">
                 <div className="rounded-[14px] border border-[#282825] bg-[#121211] overflow-hidden shadow-[0_28px_60px_-20px_rgba(15,15,14,0.25)]">
                   <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between text-[12px] font-mono text-[#8e8e88]">
                     <div className="flex items-center gap-2">
                       <Lock className="w-3 h-3 text-[#fc4c02]" />
-                      <span className="text-[#c9c9c4]">viralokit.vercel.app/dashboard</span>
+                      <span className="text-[#c9c9c4]">viralokit.vercel.app/automations</span>
                     </div>
-                    <span className="text-[#34d399]">Meta v27.0</span>
+                    <span className="text-[#34d399]">Live Studio</span>
                   </div>
                   <div className="relative aspect-[16/10] w-full bg-[#121211]">
                     <Image
                       src="/landing/hero-mockup.png"
-                      alt="ViraloKit Studio workspace overview"
+                      alt="ViraloKit Creator Studio Workspace"
                       fill
                       sizes="(max-width: 1024px) 100vw, 720px"
                       priority
@@ -872,9 +771,9 @@ export default function LandingPage() {
         </section>
 
         {/* ================================================================= */}
-        {/* SECTION 4 — QUESTIONS (2-Column Editorial Hairline Accordion) */}
+        {/* SECTION 4: QUESTIONS */}
         {/* ================================================================= */}
-        <section id="questions" className="py-24 sm:py-32 px-4 sm:px-8">
+        <section id="questions" className="py-20 sm:py-28 px-4 sm:px-8">
           <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
             <div className="lg:col-span-4 space-y-3">
               <h2
@@ -884,7 +783,7 @@ export default function LandingPage() {
                 Questions
               </h2>
               <p className="text-[14px] text-[#6b6b66] leading-relaxed max-w-xs">
-                Straight answers about account isolation, Meta permissions, and BYOK setup.
+                Everything about setting up Auto-DM, connecting your channels, or linking AI coding agents.
               </p>
             </div>
 
@@ -919,54 +818,53 @@ export default function LandingPage() {
         </section>
 
         {/* ================================================================= */}
-        {/* SECTION 5 — HIGH-CONTRAST DARK CHARCOAL CLOSING + CHANNEL MATRIX */}
+        {/* SECTION 5: DARK CHARCOAL MCP & AGENT CONNECT SHOWCASE */}
         {/* ================================================================= */}
-        <section className="bg-[#121211] text-[#f5f5f3] py-24 sm:py-28 px-4 sm:px-8 border-t border-[#282825]">
-          <div className="max-w-[1240px] mx-auto space-y-16">
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-12 border-b border-white/12">
-              <div className="space-y-4 max-w-2xl">
+        <section id="mcp" className="bg-[#121211] text-[#f5f5f3] py-20 sm:py-28 px-4 sm:px-8 border-t border-[#282825]">
+          <div className="max-w-[1240px] mx-auto space-y-14">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 border-b border-white/12">
+              <div className="space-y-3 max-w-2xl">
                 <span className="font-mono text-[12px] text-[#fc4c02] uppercase tracking-wider block">
-                  / ARCHITECTURE OVERVIEW
+                  / CONNECT CODING AGENTS VIA MCP
                 </span>
                 <h2
                   className="font-headline font-normal tracking-[-0.03em] leading-[1.05]"
-                  style={{ fontSize: "clamp(2.25rem, 1.5rem + 2.4vw, 3.75rem)" }}
+                  style={{ fontSize: "clamp(2.15rem, 1.45rem + 2.2vw, 3.5rem)" }}
                 >
-                  Your audience.{" "}
-                  <span className="italic text-[#c9c9c4]">Your tokens.</span>
+                  Plug ViraloKit straight into{" "}
+                  <span className="italic text-[#c9c9c4]">Claude, Cursor, or Dify.</span>
                 </h2>
               </div>
 
               <Link
-                href="/login"
+                href="/agent-connect"
                 className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] text-[#0f0f0e] text-[14px] font-medium hover:bg-white transition-colors shrink-0 self-start lg:self-auto"
               >
-                <span>Start Free Workspace</span>
+                <span>Generate MCP Key</span>
                 <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
               </Link>
             </div>
 
-            {/* Channel Switcher + Hairline Spec Rows */}
             <div className="space-y-6">
               <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-full bg-[#1c1c1a] border border-white/10">
-                {(Object.keys(FOOTER_CHANNELS) as FooterChannelKey[]).map((key) => (
+                {(Object.keys(FOOTER_AGENT_CONFIGS) as FooterAgentKey[]).map((key) => (
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setFooterChannel(key)}
+                    onClick={() => setFooterTab(key)}
                     className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
-                      footerChannel === key
+                      footerTab === key
                         ? "bg-[#f5f5f3] text-[#0f0f0e]"
                         : "text-[#8e8e88] hover:text-[#f5f5f3]"
                     }`}
                   >
-                    {FOOTER_CHANNELS[key].label}
+                    {FOOTER_AGENT_CONFIGS[key].label}
                   </button>
                 ))}
               </div>
 
               <div className="border-t border-white/12 divide-y divide-white/12">
-                {activeFooterSpec.rows.map((row) => (
+                {activeFooter.rows.map((row) => (
                   <div
                     key={row.key}
                     className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
@@ -980,21 +878,17 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Footer Bar */}
-            <footer className="pt-10 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[13px] text-[#8e8e88]">
+            <footer className="pt-8 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[13px] text-[#8e8e88]">
               <div className="flex items-center gap-3">
                 <span className="font-brand text-[18px] text-[#f5f5f3]">
                   <span className="font-mono text-[#fc4c02]">/</span> viralokit
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-mono">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#34d399]" />
-                  Meta Graph API v27.0
-                </span>
+                <span>Creator Auto-DM &amp; Publishing</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-6">
-                <Link href="/docs" className="hover:text-[#f5f5f3] transition-colors">
-                  Meta Docs
+                <Link href="/agent-connect" className="hover:text-[#f5f5f3] transition-colors">
+                  MCP Connect
                 </Link>
                 <Link href="/privacy" className="hover:text-[#f5f5f3] transition-colors">
                   Privacy

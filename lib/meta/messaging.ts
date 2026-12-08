@@ -345,3 +345,146 @@ export function generateIgMeLink(username: string, refPayload?: string): string 
   }
   return link;
 }
+
+/**
+ * Send an Instagram Button Template DM with up to 3 CTA link buttons.
+ */
+export async function sendButtonTemplate({
+  recipientId,
+  commentId,
+  text,
+  buttons,
+  pageId,
+  accessToken,
+}: {
+  recipientId?: string;
+  commentId?: string;
+  text: string;
+  buttons: Array<{ title: string; url?: string; payload?: string; type?: "web_url" | "postback" }>;
+  pageId: string;
+  accessToken: string;
+}) {
+  const formattedButtons = buttons.slice(0, 3).map((b) =>
+    b.type === "postback" || (!b.url && b.payload)
+      ? { type: "postback", title: b.title.slice(0, 20), payload: b.payload || b.title }
+      : { type: "web_url", title: b.title.slice(0, 20), url: b.url }
+  );
+
+  const recipient = commentId ? { comment_id: commentId } : { id: recipientId };
+  return graphRequest({
+    endpoint: `/${pageId}/messages`,
+    method: "POST",
+    data: {
+      recipient,
+      message: {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "button",
+            text: text.slice(0, 640),
+            buttons: formattedButtons,
+          },
+        },
+      },
+    },
+    isJson: true,
+    accessToken,
+  });
+}
+
+/**
+ * Manage Instagram DM Ice Breakers (tap-to-send FAQ starters on empty chat screens).
+ */
+export async function manageIceBreakers({
+  action,
+  iceBreakers,
+  pageId,
+  accessToken,
+}: {
+  action: "get" | "set" | "delete";
+  iceBreakers?: Array<{ question: string; payload: string }>;
+  pageId: string;
+  accessToken: string;
+}) {
+  if (action === "get") {
+    return graphRequest({
+      endpoint: `/${pageId}/messenger_profile?platform=instagram&fields=ice_breakers`,
+      method: "GET",
+      accessToken,
+    });
+  }
+  if (action === "delete") {
+    return graphRequest({
+      endpoint: `/${pageId}/messenger_profile`,
+      method: "DELETE",
+      data: { platform: "instagram", fields: ["ice_breakers"] },
+      isJson: true,
+      accessToken,
+    });
+  }
+  return graphRequest({
+    endpoint: `/${pageId}/messenger_profile`,
+    method: "POST",
+    data: {
+      platform: "instagram",
+      ice_breakers: (iceBreakers || []).slice(0, 4).map((ib) => ({
+        question: ib.question.slice(0, 80),
+        payload: ib.payload.slice(0, 1000),
+      })),
+    },
+    isJson: true,
+    accessToken,
+  });
+}
+
+/**
+ * Manage Instagram Persistent DM Menu (always-available drawer menu inside IG DMs).
+ */
+export async function managePersistentMenu({
+  action,
+  menuItems,
+  pageId,
+  accessToken,
+}: {
+  action: "get" | "set" | "delete";
+  menuItems?: Array<{ title: string; type: "web_url" | "postback"; url?: string; payload?: string }>;
+  pageId: string;
+  accessToken: string;
+}) {
+  if (action === "get") {
+    return graphRequest({
+      endpoint: `/${pageId}/messenger_profile?platform=instagram&fields=persistent_menu`,
+      method: "GET",
+      accessToken,
+    });
+  }
+  if (action === "delete") {
+    return graphRequest({
+      endpoint: `/${pageId}/messenger_profile`,
+      method: "DELETE",
+      data: { platform: "instagram", fields: ["persistent_menu"] },
+      isJson: true,
+      accessToken,
+    });
+  }
+  return graphRequest({
+    endpoint: `/${pageId}/messenger_profile`,
+    method: "POST",
+    data: {
+      platform: "instagram",
+      persistent_menu: [
+        {
+          locale: "default",
+          composer_input_disabled: false,
+          call_to_actions: (menuItems || []).slice(0, 5).map((item) =>
+            item.type === "web_url" && item.url
+              ? { type: "web_url", title: item.title.slice(0, 30), url: item.url }
+              : { type: "postback", title: item.title.slice(0, 30), payload: item.payload || item.title }
+          ),
+        },
+      ],
+    },
+    isJson: true,
+    accessToken,
+  });
+}

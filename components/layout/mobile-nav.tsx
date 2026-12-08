@@ -18,6 +18,7 @@ import {
   Settings,
   Instagram,
   Menu,
+  Plug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,10 +33,10 @@ const primaryItems = [
 const drawerItems = [
   { name: "Discovery", href: "/discovery", icon: Search },
   { name: "Channels", href: "/channels", icon: Share2 },
-  { name: "Posts", href: "/posts", icon: Images },
+  { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "AI Analysis", href: "/ai-analysis", icon: Sparkles },
-  { name: "Meta Docs", href: "/docs", icon: BookOpen },
+  { name: "AI Studio", href: "/ai-analysis", icon: Sparkles },
+  { name: "Agent MCP", href: "/agent-connect", icon: Plug },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 

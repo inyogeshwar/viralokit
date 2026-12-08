@@ -1,13 +1,17 @@
-import { graphRequest, sendInstagramDM } from "./messaging";
+import { graphRequest, sendButtonTemplate, sendInstagramDM } from "./messaging";
 
 export interface FunnelOptions {
   mediaId?: string;
   keyword: string;
+  excludedKeywords?: string;
   publicReplyTemplate?: string;
+  publicReplyVariations?: string[];
   likeMatchingComments?: boolean;
   requireFollow?: boolean;
   followGateMessage?: string;
   unlockedContentText: string;
+  buttonLabel?: string;
+  buttonUrl?: string;
   attachmentType?: "audio" | "file" | "image" | "video";
   attachmentUrl?: string;
   attachmentId?: string;
@@ -65,6 +69,8 @@ async function sendCommentPrivateMessages(params: {
   commentId: string;
   accessToken: string;
   text: string;
+  buttonLabel?: string;
+  buttonUrl?: string;
   attachmentType?: "audio" | "file" | "image" | "video";
   attachmentUrl?: string;
   attachmentId?: string;
@@ -81,7 +87,22 @@ async function sendCommentPrivateMessages(params: {
       accessToken: params.accessToken,
     });
 
-  if (params.text) {
+  if (params.buttonLabel && params.buttonUrl) {
+    try {
+      await sendButtonTemplate({
+        commentId: params.commentId,
+        text: params.text || "Here is your link!",
+        buttons: [{ type: "web_url", title: params.buttonLabel, url: params.buttonUrl }],
+        pageId: params.pageId,
+        accessToken: params.accessToken,
+      });
+    } catch {
+      const combinedText = params.text
+        ? `${params.text}\n\n🔗 ${params.buttonLabel}: ${params.buttonUrl}`
+        : `${params.buttonLabel}: ${params.buttonUrl}`;
+      await sendOne({ text: combinedText });
+    }
+  } else if (params.text) {
     await sendOne({ text: params.text });
   }
 
@@ -95,6 +116,24 @@ async function sendCommentPrivateMessages(params: {
       },
     });
   }
+}
+
+function hasExcludedKeyword(commentText: string, excludedKeywords?: string): boolean {
+  if (!excludedKeywords) return false;
+  const lower = commentText.toLowerCase();
+  const excludedList = excludedKeywords
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return excludedList.some((word) => lower.includes(word));
+}
+
+function pickPublicReply(template?: string, variations?: string[]): string | null {
+  const cleanVariations = (variations || []).map((v) => v?.trim()).filter(Boolean);
+  if (cleanVariations.length > 0) {
+    return cleanVariations[Math.floor(Math.random() * cleanVariations.length)];
+  }
+  return template?.trim() || null;
 }
 
 /**
@@ -142,7 +181,7 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
   const allComments: any[] = commentsRes.data || [];
   const matchingComments = allComments.filter((c) => {
     const text = (c.text || "").toLowerCase();
-    return text.includes(keywordLower);
+    return text.includes(keywordLower) && !hasExcludedKeyword(text, opts.excludedKeywords);
   });
 
   const processed: FunnelResult[] = [];
@@ -171,10 +210,11 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
       log.liked = !Boolean((likeRes as any)?.unsupported);
     }
 
-    // 2. Post public reply
-    if (opts.publicReplyTemplate) {
+    // 2. Post public reply (randomly rotated across up to 3 variations if supplied)
+    const selectedPublicReply = pickPublicReply(opts.publicReplyTemplate, opts.publicReplyVariations);
+    if (selectedPublicReply) {
       try {
-        const replyText = opts.publicReplyTemplate.replace(/\{username\}/gi, commenterUsername);
+        const replyText = selectedPublicReply.replace(/\{username\}/gi, commenterUsername);
         await replyToComment(commentId, replyText, opts.accessToken);
         log.public_reply_sent = true;
       } catch (e: any) {
@@ -215,6 +255,8 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
           commentId,
           accessToken: opts.accessToken,
           text: unlockedText,
+          buttonLabel: opts.buttonLabel,
+          buttonUrl: opts.buttonUrl,
           attachmentType: opts.attachmentType,
           attachmentUrl: opts.attachmentUrl,
           attachmentId: opts.attachmentId,
@@ -259,10 +301,14 @@ export async function processWebhookComment({
   commenterUsername: string;
   funnel: {
     keyword: string;
+    excludedKeywords?: string;
     publicReplyTemplate?: string;
+    publicReplyVariations?: string[];
     requireFollow?: boolean;
     followGateMessage?: string;
     unlockedContentText: string;
+    buttonLabel?: string;
+    buttonUrl?: string;
     attachmentType?: "audio" | "file" | "image" | "video";
     attachmentUrl?: string;
   };
@@ -271,7 +317,7 @@ export async function processWebhookComment({
   accessToken: string;
 }) {
   const keywordLower = funnel.keyword.trim().toLowerCase();
-  if (!commentText.toLowerCase().includes(keywordLower)) {
+  if (!commentText.toLowerCase().includes(keywordLower) || hasExcludedKeyword(commentText, funnel.excludedKeywords)) {
     return { matched: false };
   }
 
@@ -282,10 +328,11 @@ export async function processWebhookComment({
     console.warn("[webhook] likeComment failed:", err);
   }
 
-  // 2. Public reply
-  if (funnel.publicReplyTemplate) {
+  // 2. Public reply (randomly rotated across variations if configured)
+  const selectedReply = pickPublicReply(funnel.publicReplyTemplate, funnel.publicReplyVariations);
+  if (selectedReply) {
     try {
-      const reply = funnel.publicReplyTemplate.replace(/\{username\}/gi, commenterUsername);
+      const reply = selectedReply.replace(/\{username\}/gi, commenterUsername);
       await replyToComment(commentId, reply, accessToken);
     } catch (err) {
       console.warn("[webhook] replyToComment failed:", err);
@@ -326,6 +373,8 @@ export async function processWebhookComment({
       commentId,
       accessToken,
       text: unlockedText,
+      buttonLabel: funnel.buttonLabel,
+      buttonUrl: funnel.buttonUrl,
       attachmentType: funnel.attachmentType,
       attachmentUrl: funnel.attachmentUrl,
     });

@@ -146,7 +146,7 @@ export async function POST(request: Request) {
           for (const funnel of funnels) {
             // Wishlink specific post matching:
             // If the rule has target_media_id, only trigger if comment is on THAT post
-            if (funnel.target_media_id && mediaId && String(funnel.target_media_id) !== String(mediaId)) {
+            if (funnel.target_media_id && funnel.target_media_id !== "NEXT_POST" && mediaId && String(funnel.target_media_id) !== String(mediaId)) {
               continue;
             }
 
@@ -158,10 +158,16 @@ export async function POST(request: Request) {
                 commenterUsername,
                 funnel: {
                   keyword: funnel.keyword,
+                  excludedKeywords: funnel.excluded_keywords || undefined,
                   publicReplyTemplate: funnel.public_reply_template || funnel.publicReplyTemplate,
+                  publicReplyVariations: Array.isArray(funnel.public_reply_variations)
+                    ? funnel.public_reply_variations
+                    : undefined,
                   requireFollow: funnel.require_follow ?? funnel.requireFollow,
                   followGateMessage: funnel.follow_gate_message || funnel.followGateMessage,
                   unlockedContentText: funnel.unlocked_content_text || funnel.unlockedContentText,
+                  buttonLabel: funnel.button_label || undefined,
+                  buttonUrl: funnel.button_url || undefined,
                   attachmentType: funnel.attachment_type,
                   attachmentUrl: funnel.attachment_url,
                 },

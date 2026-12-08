@@ -8,7 +8,11 @@ export async function middleware(request: NextRequest) {
   const ip = getClientIp(request.headers);
 
   // Skip middleware rate-limiting and cookie session overhead for webhooks and cron triggers
-  if (pathname.startsWith("/api/meta/webhook") || pathname.startsWith("/api/cron/")) {
+  if (
+    pathname.startsWith("/api/meta/webhook") ||
+    pathname.startsWith("/api/cron/") ||
+    pathname === "/api/mcp"
+  ) {
     return NextResponse.next({ request });
   }
 
@@ -91,6 +95,7 @@ export async function middleware(request: NextRequest) {
     "/channels",
     "/discovery",
     "/messages",
+    "/agent-connect",
   ];
 
   const isPageProtected = protectedRoutes.some((route) => pathname.startsWith(route));
@@ -99,7 +104,8 @@ export async function middleware(request: NextRequest) {
       !pathname.startsWith("/api/meta/webhook") &&
       !pathname.startsWith("/api/meta/docs")) ||
     pathname.startsWith("/api/cloudinary") ||
-    pathname.startsWith("/api/ai");
+    pathname.startsWith("/api/ai") ||
+    pathname.startsWith("/api/mcp/key");
 
   if (isApiProtected && !user) {
     return NextResponse.json(
@@ -130,9 +136,11 @@ export const config = {
     "/channels/:path*",
     "/discovery/:path*",
     "/messages/:path*",
+    "/agent-connect/:path*",
     "/api/auth/:path*",
     "/api/meta/:path*",
     "/api/cloudinary/:path*",
     "/api/ai/:path*",
+    "/api/mcp/:path*",
   ],
 };

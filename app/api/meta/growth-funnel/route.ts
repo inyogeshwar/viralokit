@@ -18,6 +18,9 @@ export async function GET() {
     }
 
     let funnels: any[] = [];
+    let dmsSent = 0;
+    let followersGained = 0;
+    let followGateSent = 0;
 
     try {
       const supabase = await createClient();
@@ -26,40 +29,31 @@ export async function GET() {
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
-      if (data && data.length > 0) funnels = data;
+      if (data && data.length > 0) {
+        funnels = data;
+        const funnelIds = data.map((f: any) => f.id);
+        const { data: logs } = await supabase
+          .from("funnel_logs")
+          .select("funnel_id, status, is_follower")
+          .in("funnel_id", funnelIds);
+        if (logs && logs.length > 0) {
+          for (const entry of logs) {
+            if (entry.status === "UNLOCKED_CONTENT_SENT" || entry.status === "FOLLOW_GATE_SENT") {
+              dmsSent++;
+            }
+            if (entry.is_follower) followersGained++;
+            if (entry.status === "FOLLOW_GATE_SENT") followGateSent++;
+          }
+        }
+      }
     } catch (err) {
       console.warn("growth_funnels table read warning:", err);
     }
 
-    // Default smart funnels if none in DB
-    if (funnels.length === 0) {
-      funnels = [
-        {
-          id: "default-link",
-          keyword: "link",
-          funnel_type: "keyword",
-          public_reply_template: "Sent you the link in DM! 📩 Check your inbox @{username}!",
-          require_follow: true,
-          follow_gate_message: "Hey @{username}! 👋 Follow our account first to unlock this link! Once followed, reply 'DONE' 🚀",
-          unlocked_content_text: "Here is your exclusive link: https://viralokit.vercel.app 🚀 Enjoy!",
-          is_active: true,
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: "default-guide",
-          keyword: "guide",
-          funnel_type: "keyword",
-          public_reply_template: "I just sent the guide to your DM @{username}! 🎁",
-          require_follow: true,
-          follow_gate_message: "Hey @{username}! 👋 Follow our account first to unlock the free guide! Once followed, reply 'DONE' 🎁",
-          unlocked_content_text: "Here is your guide: https://viralokit.vercel.app 🚀 Enjoy!",
-          is_active: true,
-          created_at: new Date().toISOString(),
-        },
-      ];
-    }
-
-    return NextResponse.json({ funnels });
+    return NextResponse.json({
+      funnels,
+      stats: { dmsSent, followersGained, followGateSent },
+    });
   } catch (err: any) {
     return NextResponse.json({ error: sanitizeErrorMessage(err, "Failed to process growth funnel action.") }, { status: 500 });
   }
@@ -92,11 +86,15 @@ export async function POST(request: Request) {
       const {
         mediaId,
         keyword,
+        excludedKeywords,
         publicReplyTemplate,
+        publicReplyVariations,
         likeMatchingComments = true,
         requireFollow = true,
         followGateMessage,
         unlockedContentText,
+        buttonLabel,
+        buttonUrl,
         attachmentType,
         attachmentUrl,
       } = body;
@@ -113,15 +111,22 @@ export async function POST(request: Request) {
       if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
         return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
       }
+      if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
+        return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      }
 
       const results = await runCommentGrowthFunnel({
         mediaId,
         keyword,
+        excludedKeywords,
         publicReplyTemplate,
+        publicReplyVariations: Array.isArray(publicReplyVariations) ? publicReplyVariations : undefined,
         likeMatchingComments,
         requireFollow,
         followGateMessage,
         unlockedContentText,
+        buttonLabel,
+        buttonUrl,
         attachmentType,
         attachmentUrl,
         pageId: targetPageOrIgId,
@@ -135,10 +140,14 @@ export async function POST(request: Request) {
     if (action === "save_rule") {
       const {
         keyword,
+        excludedKeywords,
         publicReplyTemplate,
+        publicReplyVariations,
         requireFollow = true,
         followGateMessage,
         unlockedContentText,
+        buttonLabel,
+        buttonUrl,
         attachmentType,
         attachmentUrl,
         targetMediaId,
@@ -149,26 +158,37 @@ export async function POST(request: Request) {
 
       if (!keyword || !unlockedContentText) {
         return NextResponse.json(
-          { error: "Trigger keyword and unlocked content are required." },
+          { error: "Trigger keyword and DM message are required." },
           { status: 400 }
         );
       }
-      if (targetMediaId && !isValidMetaId(targetMediaId)) {
+      if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
         return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
       }
       if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
         return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
       }
+      if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
+        return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      }
+
+      const cleanVariations = Array.isArray(publicReplyVariations)
+        ? publicReplyVariations.map((v: any) => String(v || "").trim()).filter(Boolean).slice(0, 3)
+        : [];
 
       const supabase = await createClient();
       const insertData: any = {
         user_id: user.id,
         instagram_account_id: credentials.instagramUserId,
         keyword: keyword.trim().toUpperCase(),
-        public_reply_template: publicReplyTemplate,
+        excluded_keywords: excludedKeywords ? String(excludedKeywords).trim() : null,
+        public_reply_template: cleanVariations[0] || publicReplyTemplate || null,
+        public_reply_variations: cleanVariations,
         require_follow: requireFollow,
         follow_gate_message: followGateMessage,
         unlocked_content_text: unlockedContentText,
+        button_label: buttonLabel ? String(buttonLabel).trim().slice(0, 20) : null,
+        button_url: buttonUrl ? String(buttonUrl).trim() : null,
         attachment_type: attachmentType || null,
         attachment_url: attachmentUrl || null,
         target_media_id: targetMediaId || null,
@@ -192,6 +212,27 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json({ success: true, rule: data });
+    }
+
+    if (action === "toggle_rule") {
+      const { ruleId, isActive } = body;
+      if (!ruleId || typeof ruleId !== "string" || typeof isActive !== "boolean") {
+        return NextResponse.json({ error: "ruleId and boolean isActive are required." }, { status: 400 });
+      }
+      const supabase = await createClient();
+      const { error } = await supabase
+        .from("growth_funnels")
+        .update({ is_active: isActive, updated_at: new Date().toISOString() })
+        .eq("id", ruleId)
+        .eq("user_id", user.id);
+
+      if (error) {
+        return NextResponse.json(
+          { error: sanitizeErrorMessage(error, "Failed to update automation state.") },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json({ success: true, ruleId, isActive });
     }
 
     if (action === "delete_rule") {

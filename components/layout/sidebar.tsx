@@ -16,21 +16,22 @@ import {
   Instagram,
   Search,
   BookOpen,
+  Plug,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 
 const navItems = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Automations", href: "/automations", icon: Zap, badge: "Funnels" },
-  { name: "Discovery", href: "/discovery", icon: Search, badge: "v27.0" },
-  { name: "Messages", href: "/messages", icon: MessageSquare, badge: "Direct" },
-  { name: "Channels", href: "/channels", icon: Share2, badge: "FB · Threads" },
-  { name: "Meta Docs", href: "/docs", icon: BookOpen, badge: "Guides" },
+  { name: "Home", href: "/dashboard", icon: LayoutDashboard },
+  { name: "Auto-DM & Flows", href: "/automations", icon: Zap, badge: "Hot" },
+  { name: "Direct Inbox", href: "/messages", icon: MessageSquare, badge: "DMs" },
   { name: "Create Post", href: "/create", icon: PlusSquare, badge: "Publish" },
-  { name: "Posts", href: "/posts", icon: Images },
+  { name: "Posts & Reels", href: "/posts", icon: Images },
+  { name: "Channels", href: "/channels", icon: Share2, badge: "Threads · FB" },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "AI Analysis", href: "/ai-analysis", icon: Sparkles, badge: "BYOK" },
+  { name: "Discovery", href: "/discovery", icon: Search },
+  { name: "AI Studio", href: "/ai-analysis", icon: Sparkles },
+  { name: "Agent MCP", href: "/agent-connect", icon: Plug, badge: "MCP" },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -111,14 +112,14 @@ export function Sidebar() {
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-[#f5f5f3] flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
-            Meta Social Suite
+            Creator Studio
           </span>
           <Badge variant="outline" className="text-[9px] font-mono px-1.5 py-0 border-[#2e2e2a] text-[#c9c9c4]">
-            v27.0
+            MCP Ready
           </Badge>
         </div>
         <p className="text-[11px] text-[#8e8e88] leading-snug">
-          Instagram DMs, Funnels, Facebook &amp; Threads
+          Auto-DM, Carousels, Threads &amp; Page
         </p>
       </div>
     </aside>

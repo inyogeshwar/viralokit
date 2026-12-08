@@ -1,31 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Zap,
-  Copy,
   Check,
-  Play,
   Sparkles,
-  ShieldCheck,
-  ArrowRight,
   MessageCircle,
   Lock,
-  Globe,
-  Radio,
-  FileText,
-  Volume2,
   Plus,
   RefreshCw,
   Loader2,
-  ShoppingBag,
   ExternalLink,
   Trash2,
-  Layers,
-  Tag,
-  CheckCircle2,
   Image as ImageIcon,
+  Heart,
+  Bookmark,
+  Send,
+  Link2,
+  ShieldCheck,
+  Play,
+  Copy,
+  Pause,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -34,189 +32,264 @@ import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-const WISHLINK_TEMPLATES = [
+const FLOW_TEMPLATES = [
   {
-    id: "product_drop",
-    name: "🛍️ Wishlink Product Drop",
-    text: "Hey @{username}! 🛍️ Here is the exact product link from this post:\n\n🔗 {link}\n\nTap above to view product details and buy! ✨",
+    id: "product_link",
+    name: "Product / Affiliate Link",
+    keyword: "LINK",
+    dmText: "Hey @{username}! Here is the exact link from this reel — tap below to open.",
+    buttonLabel: "Open Link",
+    publicReplies: [
+      "Sent you the link in DM @{username}!",
+      "Check your inbox @{username} — just sent it over.",
+      "DM'd you the direct link!",
+    ],
   },
   {
-    id: "outfit",
-    name: "👗 Outfit & Aesthetic Links",
-    text: "Hey @{username}! 🎀 Here are all the outfit & item links from this reel:\n\n✨ {link}\n\nSave this for later! 💖",
+    id: "free_guide",
+    name: "Free Guide / Lead Magnet",
+    keyword: "GUIDE",
+    dmText: "Hey @{username}! Your free resource is unlocked below. Save it for later!",
+    buttonLabel: "Get Free Guide",
+    publicReplies: [
+      "Just sent the guide to your DM @{username}!",
+      "Check your requests @{username} — sent it over!",
+      "Delivered in DM!",
+    ],
   },
   {
-    id: "discount",
-    name: "🎟️ Exclusive Discount & Deal",
-    text: "Hey @{username}! 🎟️ Special Creator Discount unlocked for you:\n\n👉 {link}\n\nUse this direct link for extra discount at checkout! 🔥",
+    id: "book_call",
+    name: "Booking / Coaching Call",
+    keyword: "CALL",
+    dmText: "Hey @{username}! Thanks for reaching out. Pick a time slot on my calendar below.",
+    buttonLabel: "Book a Session",
+    publicReplies: [
+      "Sent my booking link in DM @{username}!",
+      "Check your messages @{username}!",
+      "Shared the link with you!",
+    ],
   },
   {
-    id: "custom",
-    name: "📝 Custom Template",
-    text: "Hey @{username}! Here is your link: {link} 🚀 Enjoy!",
+    id: "discount_code",
+    name: "Discount / Offer Code",
+    keyword: "CODE",
+    dmText: "Hey @{username}! Here is your VIP checkout link and offer code.",
+    buttonLabel: "Claim Offer",
+    publicReplies: [
+      "Sent your code in DM @{username}!",
+      "Check your inbox @{username}!",
+      "Discount sent!",
+    ],
   },
 ];
 
-export default function AutomationsPage() {
-  const [activeTab, setActiveTab] = useState<"wishlink" | "global" | "runner">("wishlink");
-  const [copiedUrl, setCopiedUrl] = useState(false);
+function AutomationsWorkspace() {
+  const searchParams = useSearchParams();
+  const initialMediaId = searchParams.get("mediaId");
+  const initialTemplateId = searchParams.get("template");
+  const initialTab = searchParams.get("tab") as "create" | "flows" | "basics" | "rewind" | null;
 
-  // --- Wishlink Studio State ---
-  const [wishlinkMode, setWishlinkMode] = useState<"specific" | "all">("specific");
+  const [activeTab, setActiveTab] = useState<"create" | "flows" | "basics" | "rewind">(
+    initialTab && ["create", "flows", "basics", "rewind"].includes(initialTab) ? initialTab : "create"
+  );
+  const [previewScreen, setPreviewScreen] = useState<"post" | "comment" | "follow" | "dm">("dm");
+
+  // Flow Builder State
+  const [postScope, setPostScope] = useState<"specific" | "next" | "all">("specific");
   const [selectedPost, setSelectedPost] = useState<any | null>(null);
-  const [wishlinkKeyword, setWishlinkKeyword] = useState("LINK");
-  const [wishlinkProductUrl, setWishlinkProductUrl] = useState("");
-  const [selectedTemplateId, setSelectedTemplateId] = useState("product_drop");
-  const [wishlinkMessageTemplate, setWishlinkMessageTemplate] = useState(WISHLINK_TEMPLATES[0].text);
-  const [wishlinkRequireFollow, setWishlinkRequireFollow] = useState(true);
-  const [wishlinkPublicReply, setWishlinkPublicReply] = useState("Sent you the direct link in DM! 🛍️ Check your inbox @{username}!");
-  const [isSavingWishlink, setIsSavingWishlink] = useState(false);
-
-  // --- Global Funnel State ---
-  const [globalKeyword, setGlobalKeyword] = useState("GUIDE");
-  const [globalRequireFollow, setGlobalRequireFollow] = useState(true);
-  const [globalPublicReply, setGlobalPublicReply] = useState("Sent you the resource in DM! 📩 Check your inbox @{username}!");
-  const [globalFollowGateMsg, setGlobalFollowGateMsg] = useState(
-    "Hey @{username}! 👋 Follow our account first to unlock this exclusive resource! Once followed, reply 'DONE' 🚀"
+  const [keyword, setKeyword] = useState("LINK");
+  const [excludedWords, setExcludedWords] = useState("");
+  const [enablePublicReply, setEnablePublicReply] = useState(true);
+  const [publicReplies, setPublicReplies] = useState<[string, string, string]>([
+    "Sent you the link in DM @{username}!",
+    "Check your inbox @{username} — sent it over!",
+    "Just DM'd you the link!",
+  ]);
+  const [requireFollow, setRequireFollow] = useState(true);
+  const [followGateMsg, setFollowGateMsg] = useState(
+    "Hey @{username}! Follow my account first so I can unlock this link for you — once followed, reply DONE!"
   );
-  const [globalUnlockedMsg, setGlobalUnlockedMsg] = useState(
-    "Here is your exclusive link: https://viralokit.vercel.app 🚀 Enjoy!"
+  const [dmText, setDmText] = useState(
+    "Hey @{username}! As promised, here is the exact link you asked for below."
   );
-  const [isSavingGlobal, setIsSavingGlobal] = useState(false);
+  const [buttonLabel, setButtonLabel] = useState("Open Link");
+  const [buttonUrl, setButtonUrl] = useState("");
+  const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [attachmentType, setAttachmentType] = useState<"file" | "audio" | "image">("file");
+  const [isSaving, setIsSaving] = useState(false);
 
-  // --- Manual Runner State ---
-  const [targetMediaId, setTargetMediaId] = useState("latest");
-  const [isRunningManual, setIsRunningManual] = useState(false);
-  const [runLogs, setRunLogs] = useState<any[] | null>(null);
+  // DM Basics State (Ice Breakers + Persistent Menu)
+  const [iceBreakers, setIceBreakers] = useState<Array<{ question: string; payload: string }>>([
+    { question: "Where can I get the link?", payload: "LINK" },
+    { question: "Tell me about your services", payload: "SERVICES" },
+    { question: "Send me your free guide", payload: "GUIDE" },
+  ]);
+  const [menuItems, setMenuItems] = useState<Array<{ title: string; url: string }>>([
+    { title: "Visit Website", url: "" },
+    { title: "Book a Session", url: "" },
+  ]);
+  const [isSavingBasics, setIsSavingBasics] = useState(false);
 
-  // Fetch active funnels
-  const {
-    data: funnelsData,
-    isLoading: isFunnelsLoading,
-    refetch: refetchFunnels,
-  } = useQuery({
+  // Rewind State
+  const [rewindMediaId, setRewindMediaId] = useState("latest");
+  const [isRunningRewind, setIsRunningRewind] = useState(false);
+  const [rewindLogs, setRewindLogs] = useState<any[] | null>(null);
+  const [copiedIgMe, setCopiedIgMe] = useState(false);
+
+  const { data: authData } = useQuery({
+    queryKey: ["auth-me"],
+    queryFn: async () => (await fetch("/api/auth/me")).json(),
+  });
+
+  const { data: capabilities } = useQuery({
+    queryKey: ["meta-account"],
+    queryFn: async () => (await fetch("/api/meta/account")).json(),
+  });
+
+  const { data: funnelsData, isLoading: isFunnelsLoading, refetch: refetchFunnels } = useQuery({
     queryKey: ["growth-funnels"],
-    queryFn: async () => {
-      const res = await fetch("/api/meta/growth-funnel");
-      return res.json();
-    },
+    queryFn: async () => (await fetch("/api/meta/growth-funnel")).json(),
   });
 
-  // Fetch recent posts for Wishlink Post Picker
-  const {
-    data: postsData,
-    isLoading: isPostsLoading,
-    refetch: refetchPosts,
-  } = useQuery({
+  const { data: postsData, isLoading: isPostsLoading, refetch: refetchPosts } = useQuery({
     queryKey: ["recent-posts-picker"],
-    queryFn: async () => {
-      const res = await fetch("/api/meta/posts?limit=12");
-      return res.json();
-    },
+    queryFn: async () => (await fetch("/api/meta/posts?limit=12")).json(),
   });
 
-  const webhookUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/api/meta/webhook`
-      : "https://viralokit.vercel.app/api/meta/webhook";
+  const { data: basicsData, refetch: refetchBasics } = useQuery({
+    queryKey: ["meta-basics"],
+    queryFn: async () => (await fetch("/api/meta/basics")).json(),
+  });
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
-    toast.success("Copied to clipboard!");
-  };
+  const activeFunnels = funnelsData?.funnels || [];
+  const funnelStats = funnelsData?.stats || { dmsSent: 0, followersGained: 0, followGateSent: 0 };
+  const recentPosts = postsData?.posts || [];
 
-  const handleTemplateSelect = (tmpl: typeof WISHLINK_TEMPLATES[0]) => {
-    setSelectedTemplateId(tmpl.id);
-    setWishlinkMessageTemplate(tmpl.text);
-  };
-
-  const handleSaveWishlinkAutomation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!wishlinkKeyword.trim()) {
-      toast.error("Please enter a trigger keyword (e.g. LINK or BUY).");
-      return;
-    }
-    if (!wishlinkProductUrl.trim()) {
-      toast.error("Please enter your Wishlink or product URL.");
-      return;
-    }
-
-    if (wishlinkMode === "specific" && !selectedPost) {
-      toast.error("Please select a specific Instagram post/reel below or choose 'Apply to All Posts'.");
-      return;
-    }
-
-    setIsSavingWishlink(true);
-    try {
-      const finalDmText = wishlinkMessageTemplate.replace(/\{link\}/gi, wishlinkProductUrl.trim());
-
-      const res = await fetch("/api/meta/growth-funnel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "save_rule",
-          keyword: wishlinkKeyword.trim().toUpperCase(),
-          publicReplyTemplate: wishlinkPublicReply.trim(),
-          requireFollow: wishlinkRequireFollow,
-          followGateMessage: `Hey @{username}! 👋 Follow our account first to unlock this link! Once followed, reply 'DONE' 🛍️`,
-          unlockedContentText: finalDmText,
-          targetMediaId: wishlinkMode === "specific" ? selectedPost?.id : undefined,
-          targetMediaCaption: wishlinkMode === "specific" ? selectedPost?.caption?.slice(0, 100) : undefined,
-          targetMediaPermalink: wishlinkMode === "specific" ? selectedPost?.permalink : undefined,
-          funnelType: "wishlink",
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        toast.success(`Wishlink automation activated for "${wishlinkKeyword.toUpperCase()}"!`);
-        refetchFunnels();
-      } else {
-        toast.error(data.error || "Failed to save Wishlink rule.");
+  // Hydrate post & template from deep links (?mediaId=...&template=...)
+  useEffect(() => {
+    if (initialMediaId && recentPosts.length > 0 && !selectedPost) {
+      const match = recentPosts.find((p: any) => String(p.id) === String(initialMediaId));
+      if (match) {
+        setPostScope("specific");
+        setSelectedPost(match);
       }
-    } catch (err: any) {
-      toast.error(err.message || "Network error saving Wishlink rule.");
-    } finally {
-      setIsSavingWishlink(false);
     }
+  }, [initialMediaId, recentPosts, selectedPost]);
+
+  useEffect(() => {
+    if (initialTemplateId) {
+      const tmpl = FLOW_TEMPLATES.find((t) => t.id === initialTemplateId);
+      if (tmpl) applyTemplate(tmpl);
+    }
+  }, [initialTemplateId]);
+
+  useEffect(() => {
+    if (basicsData?.iceBreakers?.length > 0) {
+      setIceBreakers(
+        basicsData.iceBreakers.map((ib: any) => ({
+          question: ib.question || "",
+          payload: ib.payload || ib.question || "",
+        }))
+      );
+    }
+    if (basicsData?.persistentMenu?.length > 0) {
+      setMenuItems(
+        basicsData.persistentMenu.map((m: any) => ({
+          title: m.title || "",
+          url: m.url || "",
+        }))
+      );
+    }
+  }, [basicsData]);
+
+  const applyTemplate = (tmpl: typeof FLOW_TEMPLATES[0]) => {
+    setKeyword(tmpl.keyword);
+    setDmText(tmpl.dmText);
+    setButtonLabel(tmpl.buttonLabel);
+    setPublicReplies([
+      tmpl.publicReplies[0] || "",
+      tmpl.publicReplies[1] || "",
+      tmpl.publicReplies[2] || "",
+    ]);
   };
 
-  const handleSaveGlobalFunnel = async (e: React.FormEvent) => {
+  const handleActivateFlow = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!globalKeyword.trim()) {
-      toast.error("Please enter a trigger keyword.");
+    if (!keyword.trim()) {
+      toast.error("Please type a trigger keyword like LINK or BUY.");
+      return;
+    }
+    if (!dmText.trim()) {
+      toast.error("Please enter the DM message your followers will receive.");
+      return;
+    }
+    if (postScope === "specific" && !selectedPost) {
+      toast.error("Pick a post/reel in Step 1, or choose 'Any post or reel'.");
       return;
     }
 
-    setIsSavingGlobal(true);
+    setIsSaving(true);
     try {
       const res = await fetch("/api/meta/growth-funnel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "save_rule",
-          keyword: globalKeyword.trim().toUpperCase(),
-          publicReplyTemplate: globalPublicReply.trim(),
-          requireFollow: globalRequireFollow,
-          followGateMessage: globalFollowGateMsg.trim(),
-          unlockedContentText: globalUnlockedMsg.trim(),
-          funnelType: "keyword",
+          keyword: keyword.trim().toUpperCase(),
+          excludedKeywords: excludedWords.trim() || undefined,
+          publicReplyTemplate: enablePublicReply ? publicReplies[0].trim() : undefined,
+          publicReplyVariations: enablePublicReply
+            ? publicReplies.map((r) => r.trim()).filter(Boolean)
+            : [],
+          requireFollow,
+          followGateMessage: followGateMsg.trim(),
+          unlockedContentText: dmText.trim(),
+          buttonLabel: buttonLabel.trim() || undefined,
+          buttonUrl: buttonUrl.trim() || undefined,
+          attachmentType: attachmentUrl.trim() ? attachmentType : undefined,
+          attachmentUrl: attachmentUrl.trim() || undefined,
+          targetMediaId:
+            postScope === "specific"
+              ? selectedPost?.id
+              : postScope === "next"
+              ? "NEXT_POST"
+              : undefined,
+          targetMediaCaption:
+            postScope === "specific" ? selectedPost?.caption?.slice(0, 100) : undefined,
+          targetMediaPermalink:
+            postScope === "specific" ? selectedPost?.permalink : undefined,
+          funnelType: buttonUrl.trim() ? "wishlink" : "keyword",
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success(`Global funnel rule activated for "${globalKeyword.toUpperCase()}"!`);
+        toast.success(`Auto-DM is live for "${keyword.trim().toUpperCase()}"!`);
         refetchFunnels();
+        setActiveTab("flows");
       } else {
-        toast.error(data.error || "Failed to save rule.");
+        toast.error(data.error || "Could not save Auto-DM flow.");
       }
     } catch (err: any) {
-      toast.error(err.message || "Network error.");
+      toast.error(err.message || "Network error saving Auto-DM.");
     } finally {
-      setIsSavingGlobal(false);
+      setIsSaving(false);
+    }
+  };
+
+  const handleToggleRule = async (ruleId: string, currentActive: boolean) => {
+    try {
+      const res = await fetch("/api/meta/growth-funnel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_rule", ruleId, isActive: !currentActive }),
+      });
+      if (res.ok) {
+        toast.success(!currentActive ? "Automation resumed." : "Automation paused.");
+        refetchFunnels();
+      }
+    } catch {
+      toast.error("Could not update automation.");
     }
   };
 
@@ -229,640 +302,1050 @@ export default function AutomationsPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success("Rule removed.");
+        toast.success("Automation deleted.");
         refetchFunnels();
       }
     } catch {
-      toast.error("Failed to delete rule.");
+      toast.error("Failed to delete automation.");
     }
   };
 
-  const handleRunManual = async () => {
-    setIsRunningManual(true);
-    setRunLogs(null);
+  const handleSaveIceBreakers = async () => {
+    setIsSavingBasics(true);
+    try {
+      const res = await fetch("/api/meta/basics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_ice_breakers", iceBreakers }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("DM Ice Breakers saved to Instagram!");
+        refetchBasics();
+      } else {
+        toast.error(data.error || "Failed to save Ice Breakers.");
+      }
+    } finally {
+      setIsSavingBasics(false);
+    }
+  };
+
+  const handleSaveMenu = async () => {
+    setIsSavingBasics(true);
+    try {
+      const valid = menuItems.filter((m) => m.title.trim() && m.url.trim());
+      const res = await fetch("/api/meta/basics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_persistent_menu",
+          menuItems: valid.map((m) => ({ type: "web_url", title: m.title, url: m.url })),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Persistent DM Menu updated on Instagram!");
+        refetchBasics();
+      } else {
+        toast.error(data.error || "Failed to save DM menu.");
+      }
+    } finally {
+      setIsSavingBasics(false);
+    }
+  };
+
+  const handleRunRewind = async () => {
+    setIsRunningRewind(true);
+    setRewindLogs(null);
     try {
       const res = await fetch("/api/meta/growth-funnel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "run_manual",
-          mediaId: targetMediaId.trim() || "latest",
-          keyword: wishlinkKeyword.trim(),
-          publicReplyTemplate: wishlinkPublicReply,
-          requireFollow: wishlinkRequireFollow,
-          unlockedContentText: wishlinkMessageTemplate.replace(/\{link\}/gi, wishlinkProductUrl),
+          mediaId: rewindMediaId.trim() || "latest",
+          keyword: keyword.trim() || "LINK",
+          excludedKeywords: excludedWords.trim() || undefined,
+          publicReplyTemplate: enablePublicReply ? publicReplies[0] : undefined,
+          publicReplyVariations: enablePublicReply ? publicReplies.filter(Boolean) : [],
+          requireFollow,
+          followGateMessage: followGateMsg,
+          unlockedContentText: dmText,
+          buttonLabel: buttonLabel.trim() || undefined,
+          buttonUrl: buttonUrl.trim() || undefined,
         }),
       });
-
       const data = await res.json();
       if (res.ok && data.success) {
-        setRunLogs(data.results || []);
+        setRewindLogs(data.results || []);
         toast.success(
-          `Scanned ${data.totalCommentsChecked} comments. Processed ${data.processedCount} matching comments!`
+          `Checked ${data.totalCommentsChecked} comments and sent ${data.processedCount} Auto-DMs!`
         );
       } else {
-        toast.error(data.error || "Manual scan failed.");
+        toast.error(data.error || "Could not scan comments.");
       }
-    } catch (err: any) {
-      toast.error(err.message || "Network error running scan.");
     } finally {
-      setIsRunningManual(false);
+      setIsRunningRewind(false);
     }
   };
 
-  const activeFunnels = funnelsData?.funnels || [];
-  const recentPosts = postsData?.posts || [];
+  const handleCopyIgMe = (link: string) => {
+    navigator.clipboard.writeText(link);
+    setCopiedIgMe(true);
+    setTimeout(() => setCopiedIgMe(false), 1800);
+    toast.success("Direct DM link copied!");
+  };
+
+  const accountHandle = capabilities?.username || "youraccount";
 
   return (
-    <div className="flex h-screen bg-[#080808] text-zinc-100 antialiased overflow-hidden selection:bg-pink-500/20 selection:text-pink-300">
+    <div className="flex min-h-screen bg-[#111110] text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <Header />
+      <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        <Header
+          user={authData?.user}
+          accountUsername={capabilities?.username}
+          isConnected={capabilities?.connected}
+        />
 
-        <main className="flex-1 p-4 sm:p-8 max-w-6xl mx-auto w-full space-y-6">
-          {/* Header Title */}
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-gradient-to-r from-pink-500/20 to-purple-500/20 text-pink-400 border border-pink-500/30">
-                <ShoppingBag className="w-3 h-3 text-pink-400" />
-                Wishlink & ManyChat Alternative
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mt-1.5">
-              Social Growth & DM Automation Studio
-            </h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              Send product links, affiliate collections, or guides automatically when someone comments on your Instagram posts!
-            </p>
-          </div>
-
-          {/* Webhook Status Card */}
-          <div className="p-4 sm:p-5 rounded-lg bg-zinc-900 border border-zinc-800 relative overflow-hidden shadow-xl">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-zinc-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-md bg-pink-500/10 flex items-center justify-center text-pink-400 shrink-0">
-                  <Radio className="w-4 h-4 animate-pulse" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold text-white flex items-center gap-2">
-                    24/7 Meta Cloud Webhook
-                    <Badge className="bg-emerald-500/15 text-emerald-400 text-[9px] px-1.5 py-0 h-4 border-emerald-500/30">
-                      Active In Cloud
-                    </Badge>
-                  </h3>
-                  <p className="text-[11px] text-zinc-500">
-                    Works 24/7 on Vercel without keeping your laptop or phone on.
-                  </p>
-                </div>
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-6">
+          {/* Header + Outcome KPIs */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#262623] pb-5">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 text-[11px] font-mono text-[#fc4c02] uppercase tracking-wider">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
+                <span>Instagram Auto-DM Studio</span>
               </div>
+              <h1 className="text-3xl font-normal tracking-[-0.025em] text-[#f5f5f3] font-headline">
+                Turn comments into DMs &amp; clicks
+              </h1>
+              <p className="text-sm text-[#8e8e88]">
+                Pick a reel or post, choose a keyword, optionally ask for a follow, and send your link automatically.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-              <div className="bg-zinc-900/60 p-2.5 rounded-md border border-white/[0.04] flex items-center justify-between">
-                <div className="min-w-0 pr-2">
-                  <span className="text-[10px] text-zinc-500 block uppercase tracking-wider font-semibold">Callback URL</span>
-                  <span className="text-xs font-mono text-zinc-300 truncate block">{webhookUrl}</span>
-                </div>
-                <button
-                  onClick={() => handleCopy(webhookUrl)}
-                  className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 shrink-0"
-                >
-                  {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
+            <div className="grid grid-cols-3 gap-3 shrink-0">
+              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">DMs Sent</span>
+                <span className="text-lg font-mono font-medium text-[#f5f5f3] tabular-nums">
+                  {funnelStats.dmsSent}
+                </span>
               </div>
-
-              <div className="bg-zinc-900/60 p-2.5 rounded-md border border-white/[0.04] flex items-center justify-between">
-                <div className="min-w-0 pr-2">
-                  <span className="text-[10px] text-zinc-500 block uppercase tracking-wider font-semibold">Verify Token</span>
-                  <span className="text-xs font-mono text-zinc-300 truncate block">Configured via META_WEBHOOK_VERIFY_TOKEN env var</span>
-                </div>
+              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">Follow-Verified</span>
+                <span className="text-lg font-mono font-medium text-[#34d399] tabular-nums">
+                  {funnelStats.followersGained}
+                </span>
+              </div>
+              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">Active Flows</span>
+                <span className="text-lg font-mono font-medium text-[#fc4c02] tabular-nums">
+                  {activeFunnels.filter((f: any) => f.is_active).length}
+                </span>
               </div>
             </div>
           </div>
 
-          {/* Studio Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
-            <button
-              onClick={() => setActiveTab("wishlink")}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-bold transition-all ${
-                activeTab === "wishlink"
-                  ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg shadow-pink-500/20"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-900"
-              }`}
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              Wishlink & Post DM Studio
-            </button>
-
-            <button
-              onClick={() => setActiveTab("global")}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-bold transition-all ${
-                activeTab === "global"
-                  ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg shadow-pink-500/20"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-900"
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              Global Keywords (All Posts)
-            </button>
-
-            <button
-              onClick={() => setActiveTab("runner")}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-bold transition-all ${
-                activeTab === "runner"
-                  ? "bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-lg shadow-pink-500/20"
-                  : "text-zinc-400 hover:text-white hover:bg-zinc-900"
-              }`}
-            >
-              <Play className="w-3.5 h-3.5" />
-              Scan Now (Test Runner)
-            </button>
+          {/* Navigation Pill Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#181816] border border-[#262623]">
+              {[
+                { id: "create", label: "New Auto-DM", icon: Plus },
+                { id: "flows", label: `My Flows (${activeFunnels.length})`, icon: Zap },
+                { id: "basics", label: "DM Basics & Starters", icon: MessageCircle },
+                { id: "rewind", label: "Rewind Comments", icon: RotateCcw },
+              ].map((t) => {
+                const Icon = t.icon;
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setActiveTab(t.id as any)}
+                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#fafaf9] text-[#0f0f0e]"
+                        : "text-[#8e8e88] hover:text-[#f5f5f3]"
+                    }`}
+                  >
+                    <Icon className={`w-3.5 h-3.5 ${active ? "text-[#fc4c02]" : ""}`} />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* TAB 1: WISHLINK & POST-SPECIFIC DM STUDIO */}
-          {activeTab === "wishlink" && (
-            <div className="space-y-6">
-              <form onSubmit={handleSaveWishlinkAutomation} className="p-5 sm:p-6 rounded-lg bg-zinc-900 border border-zinc-800 space-y-5 shadow-2xl">
-                <div className="border-b border-zinc-800 pb-3 flex items-center justify-between">
-                  <div>
-                    <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                      <ShoppingBag className="w-4 h-4 text-pink-400" />
-                      Create Wishlink Post Automation
-                    </h2>
-                    <p className="text-[11px] text-zinc-500">
-                      When someone comments your trigger keyword on a specific post, ViraloKit sends the exact product link instantly in DM!
-                    </p>
+          {/* ================================================================= */}
+          {/* TAB 1: CREATORFLOW-STYLE TWO-PANE VISUAL FLOW BUILDER */}
+          {/* ================================================================= */}
+          {activeTab === "create" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* LEFT PANE: LIVE INTERACTIVE IPHONE PREVIEW */}
+              <div className="lg:col-span-5 lg:sticky lg:top-20 rounded-[14px] border border-[#262623] bg-[#141413] p-5 bg-[radial-gradient(#272724_1px,transparent_1px)] [background-size:18px_18px] space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono text-[#8e8e88] uppercase">
+                    Live Preview
+                  </span>
+                  <span className="text-[11px] text-[#34d399] font-mono flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#34d399]" /> Updates as you type
+                  </span>
+                </div>
+
+                {/* Phone Frame */}
+                <div className="max-w-[310px] mx-auto rounded-[28px] border-[4px] border-[#262623] bg-[#0b0b0a] overflow-hidden shadow-2xl">
+                  {/* Notch Header */}
+                  <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] bg-[#121211]">
+                    <span className="font-semibold text-white">@{accountHandle}</span>
+                    <span className="text-[10px] font-mono text-[#8e8e88]">Instagram</span>
                   </div>
 
-                  <div className="flex items-center gap-1 bg-zinc-900 p-1 rounded-md border border-zinc-800">
-                    <button
-                      type="button"
-                      onClick={() => setWishlinkMode("specific")}
-                      className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition-colors ${
-                        wishlinkMode === "specific" ? "bg-pink-600 text-white" : "text-zinc-400"
-                      }`}
-                    >
-                      Specific Post
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWishlinkMode("all");
-                        setSelectedPost(null);
-                      }}
-                      className={`text-[11px] px-2.5 py-1 rounded-lg font-medium transition-colors ${
-                        wishlinkMode === "all" ? "bg-pink-600 text-white" : "text-zinc-400"
-                      }`}
-                    >
-                      All Posts
-                    </button>
-                  </div>
-                </div>
-
-                {/* Specific Post Picker */}
-                {wishlinkMode === "specific" && (
-                  <div className="space-y-2">
-                    <label className="text-xs font-semibold text-zinc-300 block flex items-center justify-between">
-                      <span>1. Select Specific Instagram Post / Reel:</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => refetchPosts()}
-                        disabled={isPostsLoading}
-                        className="text-[10px] text-zinc-500 h-6 px-1.5"
-                      >
-                        <RefreshCw className={`w-3 h-3 mr-1 ${isPostsLoading ? "animate-spin" : ""}`} /> Refresh Posts
-                      </Button>
-                    </label>
-
-                    {selectedPost ? (
-                      <div className="p-3 bg-pink-500/10 border border-pink-500/30 rounded-lg flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          {selectedPost.thumbnail_url || selectedPost.media_url ? (
+                  {/* Screen Content by Preview Tab */}
+                  <div className="p-3.5 min-h-[340px] flex flex-col justify-between bg-[#0f0f0e]">
+                    {previewScreen === "post" && (
+                      <div className="space-y-3">
+                        <div className="aspect-square rounded-[10px] bg-[#1c1c1a] border border-white/10 overflow-hidden flex items-center justify-center">
+                          {selectedPost?.media_url || selectedPost?.thumbnail_url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={selectedPost.thumbnail_url || selectedPost.media_url}
-                              alt="Post"
-                              className="w-12 h-12 rounded-md object-cover shrink-0 border border-zinc-800"
+                              src={selectedPost.media_url || selectedPost.thumbnail_url}
+                              alt="Selected reel"
+                              className="w-full h-full object-cover"
                             />
                           ) : (
-                            <div className="w-12 h-12 rounded-md bg-zinc-800 flex items-center justify-center shrink-0">
-                              <ImageIcon className="w-5 h-5 text-zinc-500" />
+                            <div className="text-center p-4 space-y-1.5">
+                              <ImageIcon className="w-7 h-7 text-[#6b6b66] mx-auto" />
+                              <p className="text-[11px] text-[#8e8e88]">
+                                {postScope === "all"
+                                  ? "Applies to every post & reel"
+                                  : postScope === "next"
+                                  ? "Applies to your next post"
+                                  : "Pick a post on the right"}
+                              </p>
                             </div>
                           )}
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold text-white block truncate">
-                              {selectedPost.caption || "Instagram Media Post"}
-                            </span>
-                            <span className="text-[10px] text-pink-300 font-mono block">
-                              Media ID: {selectedPost.id} • {selectedPost.media_type}
-                            </span>
-                          </div>
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setSelectedPost(null)}
-                          className="text-[10px] border-zinc-800 text-zinc-400 hover:text-white"
-                        >
-                          Change
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto p-1">
-                        {isPostsLoading ? (
-                          <div className="col-span-full py-8 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
-                            <Loader2 className="w-4 h-4 animate-spin text-pink-400" /> Loading your recent Instagram posts...
+                        <div className="flex items-center justify-between text-zinc-400">
+                          <div className="flex items-center gap-3">
+                            <Heart className="w-4 h-4" />
+                            <MessageCircle className="w-4 h-4 text-[#fc4c02]" />
+                            <Send className="w-4 h-4" />
                           </div>
-                        ) : recentPosts.length === 0 ? (
-                          <div className="col-span-full py-6 text-center text-xs text-zinc-500">
-                            No posts found. You can also paste Media ID or choose "All Posts".
-                          </div>
-                        ) : (
-                          recentPosts.map((post: any) => (
-                            <button
-                              key={post.id}
-                              type="button"
-                              onClick={() => setSelectedPost(post)}
-                              className="text-left p-2 rounded-md bg-zinc-900/80 border border-zinc-800 hover:border-pink-500/50 hover:bg-zinc-800/80 transition-all group flex flex-col justify-between"
-                            >
-                              <div className="w-full aspect-square rounded-lg bg-zinc-800 overflow-hidden mb-1.5 relative">
-                                {post.thumbnail_url || post.media_url ? (
-                                  <img
-                                    src={post.thumbnail_url || post.media_url}
-                                    alt="Post"
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-zinc-600">
-                                    <ImageIcon className="w-6 h-6" />
-                                  </div>
-                                )}
-                                <span className="absolute bottom-1 right-1 bg-black/70 text-[9px] px-1 rounded text-white font-mono">
-                                  {post.media_type === "VIDEO" ? "Reel" : "Post"}
-                                </span>
-                              </div>
-                              <span className="text-[11px] text-zinc-200 line-clamp-1 block font-medium">
-                                {post.caption || "Untitled"}
-                              </span>
-                              <span className="text-[9px] text-pink-400 mt-0.5 group-hover:underline">
-                                Select Post →
-                              </span>
-                            </button>
-                          ))
-                        )}
+                          <Bookmark className="w-4 h-4" />
+                        </div>
+                        <p className="text-[11px] text-zinc-300 line-clamp-2">
+                          <span className="font-semibold text-white mr-1">@{accountHandle}</span>
+                          {selectedPost?.caption || `Comment "${keyword || "LINK"}" below and I'll DM you right away!`}
+                        </p>
                       </div>
                     )}
-                  </div>
-                )}
 
-                {/* Trigger Keyword & Product URL */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">2. Comment Trigger Keyword:</label>
-                    <input
-                      type="text"
-                      value={wishlinkKeyword}
-                      onChange={(e) => setWishlinkKeyword(e.target.value.toUpperCase())}
-                      placeholder="e.g. LINK, BUY, SHOP, 1, OUTFIT"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500 font-mono font-bold"
-                      required
-                    />
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      <span className="text-[10px] text-zinc-500">Quick set:</span>
-                      {["LINK", "BUY", "SHOP", "1", "OUTFIT", "PRICE"].map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          onClick={() => setWishlinkKeyword(k)}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
-                        >
-                          {k}
-                        </button>
-                      ))}
+                    {previewScreen === "comment" && (
+                      <div className="space-y-3 my-auto">
+                        <div className="p-3 rounded-[10px] bg-[#181816] border border-white/10 space-y-2">
+                          <div className="flex items-start gap-2">
+                            <div className="w-6 h-6 rounded-full bg-zinc-800 shrink-0 flex items-center justify-center text-[10px] text-white font-bold">
+                              S
+                            </div>
+                            <div className="text-xs space-y-1">
+                              <span className="font-semibold text-white">sarah.creates</span>
+                              <p className="text-zinc-200">
+                                Please send the{" "}
+                                <span className="px-1.5 py-0.5 rounded bg-[#fc4c02]/20 text-[#fc4c02] font-mono text-[11px]">
+                                  {keyword.toUpperCase() || "LINK"}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          {enablePublicReply && publicReplies[0]?.trim() && (
+                            <div className="ml-6 pl-3 border-l border-[#2e2e2a] pt-1">
+                              <span className="text-[11px] font-semibold text-white block">
+                                @{accountHandle}
+                              </span>
+                              <p className="text-[11px] text-[#c9c9c4]">
+                                {publicReplies[0].replace(/\{username\}/gi, "sarah.creates")}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-center text-[#6b6b66] font-mono">
+                          Public replies rotate randomly to look human
+                        </p>
+                      </div>
+                    )}
+
+                    {previewScreen === "follow" && (
+                      <div className="space-y-3 my-auto">
+                        <div className="p-3.5 rounded-2xl rounded-bl-sm bg-[#1f1f1c] border border-white/10 text-xs text-zinc-100 space-y-2.5">
+                          <p className="leading-relaxed">
+                            {requireFollow
+                              ? followGateMsg.replace(/\{username\}/gi, "sarah.creates")
+                              : "Follow Gate is turned OFF — everyone gets your link right away."}
+                          </p>
+                          {requireFollow && (
+                            <div className="space-y-1.5 pt-1">
+                              <div className="w-full py-1.5 text-center rounded-lg bg-[#2c2c28] text-white text-[11px] font-medium">
+                                Visit Profile
+                              </div>
+                              <div className="w-full py-1.5 text-center rounded-lg bg-[#fc4c02] text-white text-[11px] font-medium">
+                                I&apos;m following
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {previewScreen === "dm" && (
+                      <div className="space-y-3 my-auto">
+                        <div className="flex justify-end">
+                          <div className="px-3 py-1.5 rounded-2xl rounded-br-sm bg-zinc-800 text-[11px] text-zinc-300">
+                            Commented &quot;{keyword.toUpperCase() || "LINK"}&quot;
+                          </div>
+                        </div>
+
+                        <div className="max-w-[90%] rounded-2xl rounded-bl-sm bg-[#2563eb] text-white p-3.5 text-xs space-y-2.5 shadow-lg">
+                          <p className="leading-relaxed whitespace-pre-wrap">
+                            {dmText.replace(/\{username\}/gi, "sarah.creates")}
+                          </p>
+
+                          {(buttonLabel.trim() || buttonUrl.trim()) && (
+                            <div className="pt-1 border-t border-white/20">
+                              <div className="w-full py-2 px-3 rounded-xl bg-white text-[#0f0f0e] font-semibold text-center text-[11px] flex items-center justify-center gap-1.5">
+                                <span>{buttonLabel.trim() || "Open Link"}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </div>
+                            </div>
+                          )}
+
+                          {attachmentUrl.trim() && (
+                            <div className="px-2.5 py-1.5 rounded-lg bg-black/20 text-[10px] font-mono truncate">
+                              Attached {attachmentType}: {attachmentUrl}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-3 border-t border-white/10 text-[10px] text-center text-[#6b6b66]">
+                      Preview of what followers see on Instagram
                     </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">3. Wishlink / Product URL:</label>
-                    <input
-                      type="url"
-                      value={wishlinkProductUrl}
-                      onChange={(e) => setWishlinkProductUrl(e.target.value)}
-                      placeholder="https://yourstore.com/product or https://wishlink.com/yourhandle/"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500 font-mono"
-                      required
-                    />
-                    <span className="text-[10px] text-zinc-500 block">
-                      This link will be automatically inserted into the direct message.
-                    </span>
                   </div>
                 </div>
 
-                {/* Templates Selector */}
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-zinc-300">4. Choose Wishlink DM Template:</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {WISHLINK_TEMPLATES.map((tmpl) => (
+                {/* Preview Switcher Pills */}
+                <div className="grid grid-cols-4 gap-1 p-1 rounded-full bg-[#1c1c1a] border border-[#262623]">
+                  {[
+                    { id: "post", label: "Post" },
+                    { id: "comment", label: "Comment" },
+                    { id: "follow", label: "Follow" },
+                    { id: "dm", label: "DM Card" },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setPreviewScreen(s.id as any)}
+                      className={`py-1.5 rounded-full text-[11px] font-medium transition-colors cursor-pointer ${
+                        previewScreen === s.id
+                          ? "bg-[#fafaf9] text-[#0f0f0e]"
+                          : "text-[#8e8e88] hover:text-white"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* RIGHT PANE: NUMBERED 1-4 CREATOR STEPS */}
+              <form onSubmit={handleActivateFlow} className="lg:col-span-7 space-y-5">
+                {/* Quick-Start Creator Templates */}
+                <div className="p-4 rounded-[14px] bg-[#181816] border border-[#262623] space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#c9c9c4] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
+                      Starter Templates
+                    </span>
+                    <span className="text-[11px] text-[#6b6b66]">Click to pre-fill steps</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {FLOW_TEMPLATES.map((t) => (
                       <button
-                        key={tmpl.id}
+                        key={t.id}
                         type="button"
-                        onClick={() => handleTemplateSelect(tmpl)}
-                        className={`text-left p-2.5 rounded-md border text-xs transition-all ${
-                          selectedTemplateId === tmpl.id
-                            ? "bg-pink-500/10 border-pink-500 text-white font-medium shadow-sm shadow-pink-500/10"
-                            : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white"
+                        onClick={() => applyTemplate(t)}
+                        className="text-left p-2.5 rounded-[10px] bg-[#111110] hover:bg-[#1c1c1a] border border-[#262623] text-xs transition-colors cursor-pointer"
+                      >
+                        <span className="font-medium text-[#f5f5f3] block truncate">{t.name}</span>
+                        <span className="font-mono text-[10px] text-[#fc4c02]">
+                          Keyword: {t.keyword}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* STEP 1: WHEN SOMEONE COMMENTS ON */}
+                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                        1
+                      </span>
+                      <h2 className="text-sm font-medium text-[#f5f5f3]">
+                        When someone comments on
+                      </h2>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => refetchPosts()}
+                      className="text-[11px] text-[#8e8e88] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isPostsLoading ? "animate-spin" : ""}`} />
+                      Refresh posts
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    {[
+                      { id: "specific", label: "Specific post / reel" },
+                      { id: "next", label: "Next post I publish" },
+                      { id: "all", label: "Any post or reel" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setPostScope(opt.id as any);
+                          setPreviewScreen("post");
+                        }}
+                        className={`py-2 px-3 rounded-[10px] border text-center font-medium transition-colors cursor-pointer ${
+                          postScope === opt.id
+                            ? "bg-[#fafaf9] text-[#0f0f0e] border-[#fafaf9]"
+                            : "bg-[#111110] text-[#8e8e88] border-[#262623] hover:text-white"
                         }`}
                       >
-                        <span className="block font-bold text-white mb-1">{tmpl.name}</span>
-                        <span className="text-[11px] text-zinc-400 line-clamp-2">{tmpl.text}</span>
+                        {opt.label}
                       </button>
                     ))}
                   </div>
 
-                  <textarea
-                    rows={3}
-                    value={wishlinkMessageTemplate}
-                    onChange={(e) => setWishlinkMessageTemplate(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-md p-3 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500"
-                    placeholder="Custom DM text (use {username} and {link} as placeholders)..."
-                  />
-                </div>
-
-                {/* Settings & Switches */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="flex items-center gap-3 p-3 bg-zinc-900/60 rounded-md border border-zinc-800">
-                    <input
-                      type="checkbox"
-                      id="wishlinkFollow"
-                      checked={wishlinkRequireFollow}
-                      onChange={(e) => setWishlinkRequireFollow(e.target.checked)}
-                      className="w-4 h-4 rounded text-pink-600 bg-zinc-800 border-zinc-700 focus:ring-0"
-                    />
-                    <label htmlFor="wishlinkFollow" className="text-xs text-zinc-300 cursor-pointer">
-                      <span className="font-semibold block text-white">Require User To Follow (Follow-to-Unlock)</span>
-                      <span className="text-[10px] text-zinc-500 block">
-                        Non-followers get a prompt to follow first, boosting your follower growth by 400%!
-                      </span>
-                    </label>
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-zinc-400 block">Public Comment Auto-Reply:</label>
-                    <input
-                      type="text"
-                      value={wishlinkPublicReply}
-                      onChange={(e) => setWishlinkPublicReply(e.target.value)}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3 py-1.5 text-xs text-white"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isSavingWishlink}
-                    className="primary-gradient-bg text-white text-xs px-6 py-2.5 rounded-md shadow-lg shadow-pink-500/20"
-                  >
-                    {isSavingWishlink ? (
-                      <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                    ) : (
-                      <ShoppingBag className="w-4 h-4 mr-1.5" />
-                    )}
-                    Save & Activate Wishlink Automation
-                  </Button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* TAB 2: GLOBAL COMMENT FUNNELS (ALL POSTS) */}
-          {activeTab === "global" && (
-            <div className="space-y-6">
-              <form onSubmit={handleSaveGlobalFunnel} className="p-5 sm:p-6 rounded-lg bg-zinc-900 border border-zinc-800 space-y-4 shadow-2xl">
-                <div className="border-b border-zinc-800 pb-3">
-                  <h2 className="text-base font-bold text-white flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-purple-400" />
-                    Global Comment Funnel (Across All Posts)
-                  </h2>
-                  <p className="text-[11px] text-zinc-500">
-                    Triggers whenever someone comments a keyword on ANY of your Instagram posts or reels.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Comment Trigger Keyword:</label>
-                    <input
-                      type="text"
-                      value={globalKeyword}
-                      onChange={(e) => setGlobalKeyword(e.target.value.toUpperCase())}
-                      placeholder="e.g. GUIDE, FREE, TUTORIAL"
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white font-mono font-bold"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-zinc-300">Public Comment Reply:</label>
-                    <input
-                      type="text"
-                      value={globalPublicReply}
-                      onChange={(e) => setGlobalPublicReply(e.target.value)}
-                      className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-zinc-300">Unlocked DM Message / Resource:</label>
-                  <textarea
-                    rows={3}
-                    value={globalUnlockedMsg}
-                    onChange={(e) => setGlobalUnlockedMsg(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-md p-3 text-xs text-white"
-                    placeholder="Content sent when follower status is confirmed..."
-                    required
-                  />
-                </div>
-
-                <div className="flex items-center justify-end pt-2">
-                  <Button
-                    type="submit"
-                    disabled={isSavingGlobal}
-                    className="primary-gradient-bg text-white text-xs px-6 py-2.5 rounded-md shadow-lg shadow-pink-500/20"
-                  >
-                    {isSavingGlobal ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Plus className="w-4 h-4 mr-1" />}
-                    Save Global Rule
-                  </Button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* TAB 3: TEST RUNNER (ON-DEMAND SCAN) */}
-          {activeTab === "runner" && (
-            <div className="p-5 sm:p-6 rounded-lg bg-zinc-900 border border-zinc-800 space-y-4 shadow-2xl">
-              <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Play className="w-4 h-4 text-emerald-400" />
-                  On-Demand Comment Scanner & Execution Test
-                </h2>
-                <p className="text-[11px] text-zinc-500">
-                  Manually scan comments on your latest Instagram post or specific media ID and execute DM delivery immediately.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={targetMediaId}
-                  onChange={(e) => setTargetMediaId(e.target.value)}
-                  placeholder="Enter 'latest' or specific Instagram Media ID"
-                  className="flex-1 bg-zinc-900 border border-zinc-800 rounded-md px-3.5 py-2 text-xs text-white font-mono"
-                />
-                <Button
-                  onClick={handleRunManual}
-                  disabled={isRunningManual}
-                  className="primary-gradient-bg text-white text-xs px-4 py-2 rounded-md shrink-0"
-                >
-                  {isRunningManual ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : <Play className="w-4 h-4 mr-1" />}
-                  Scan & Execute
-                </Button>
-              </div>
-
-              {runLogs && (
-                <div className="space-y-2 pt-2">
-                  <h4 className="text-xs font-semibold text-zinc-300">Scan Execution Output:</h4>
-                  {runLogs.length === 0 ? (
-                    <div className="p-4 bg-zinc-900/50 rounded-md text-center text-xs text-zinc-500 border border-white/[0.04]">
-                      No new matching comments found on this post.
-                    </div>
-                  ) : (
-                    <div className="divide-y divide-white/[0.04] bg-zinc-900/60 rounded-md border border-zinc-800 overflow-hidden">
-                      {runLogs.map((log, idx) => (
-                        <div key={idx} className="p-3 text-xs flex items-center justify-between gap-2">
-                          <div>
-                            <span className="font-bold text-white">@{log.username}</span>
-                            <span className="text-zinc-400 ml-2">"{log.comment_text}"</span>
-                          </div>
-                          <Badge className="bg-emerald-500/20 text-emerald-400 text-[10px] border-emerald-500/30">
-                            {log.status}
-                          </Badge>
+                  {postScope === "specific" && (
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1">
+                      {isPostsLoading ? (
+                        <div className="col-span-full py-6 text-center text-xs text-[#8e8e88]">
+                          Loading your Reels &amp; Posts...
                         </div>
-                      ))}
+                      ) : recentPosts.length === 0 ? (
+                        <div className="col-span-full py-6 text-center text-xs text-[#8e8e88]">
+                          Connect Instagram in Settings to browse your Reels &amp; Posts.
+                        </div>
+                      ) : (
+                        recentPosts.map((p: any) => {
+                          const isSel = selectedPost?.id === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedPost(p);
+                                setPreviewScreen("post");
+                              }}
+                              className={`relative aspect-square rounded-[10px] overflow-hidden border-2 transition-all cursor-pointer ${
+                                isSel
+                                  ? "border-[#fc4c02] ring-2 ring-[#fc4c02]/30"
+                                  : "border-[#262623] opacity-75 hover:opacity-100"
+                              }`}
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={p.thumbnail_url || p.media_url}
+                                alt={p.caption || "Instagram post"}
+                                className="w-full h-full object-cover"
+                              />
+                              {isSel && (
+                                <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#fc4c02] text-white flex items-center justify-center">
+                                  <Check className="w-3 h-3" />
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
                     </div>
                   )}
+                </div>
+
+                {/* STEP 2: AND THEIR COMMENT INCLUDES */}
+                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                      2
+                    </span>
+                    <h2 className="text-sm font-medium text-[#f5f5f3]">
+                      And their comment includes
+                    </h2>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="space-y-1.5">
+                      <label className="text-[#c9c9c4] font-medium block">
+                        Trigger word (case-insensitive)
+                      </label>
+                      <input
+                        type="text"
+                        value={keyword}
+                        onFocus={() => setPreviewScreen("comment")}
+                        onChange={(e) => setKeyword(e.target.value)}
+                        placeholder="LINK"
+                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
+                        required
+                      />
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {["LINK", "BUY", "GUIDE", "PRICE", "CODE", "DETAILS"].map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => {
+                              setKeyword(k);
+                              setPreviewScreen("comment");
+                            }}
+                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#111110] border border-[#262623] text-[#8e8e88] hover:text-white cursor-pointer"
+                          >
+                            {k}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[#c9c9c4] font-medium block">
+                        Excluded words (optional, comma-separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={excludedWords}
+                        onChange={(e) => setExcludedWords(e.target.value)}
+                        placeholder="e.g. spam, scam, fake"
+                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 3 Rotating Public Comment Replies */}
+                  <div className="pt-2 border-t border-[#262623] space-y-2.5 text-xs">
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span className="font-medium text-[#c9c9c4]">
+                        Also reply publicly to their comment (3 rotating replies so it feels natural)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={enablePublicReply}
+                        onChange={(e) => setEnablePublicReply(e.target.checked)}
+                        className="accent-[#fc4c02] w-4 h-4 cursor-pointer"
+                      />
+                    </label>
+
+                    {enablePublicReply && (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {[0, 1, 2].map((i) => (
+                          <input
+                            key={i}
+                            type="text"
+                            value={publicReplies[i]}
+                            onFocus={() => setPreviewScreen("comment")}
+                            onChange={(e) => {
+                              const next = [...publicReplies] as [string, string, string];
+                              next[i] = e.target.value;
+                              setPublicReplies(next);
+                            }}
+                            placeholder={`Variation ${i + 1}`}
+                            className="bg-[#111110] border border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* STEP 3: PRE-DM FOLLOW GATE */}
+                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                        3
+                      </span>
+                      <div>
+                        <h2 className="text-sm font-medium text-[#f5f5f3]">
+                          Ask them to follow you first (Follow Gate)
+                        </h2>
+                        <p className="text-[11px] text-[#8e8e88]">
+                          Grows your follower count automatically before unlocking links.
+                        </p>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={requireFollow}
+                      onChange={(e) => {
+                        setRequireFollow(e.target.checked);
+                        setPreviewScreen("follow");
+                      }}
+                      className="accent-[#fc4c02] w-4 h-4 cursor-pointer"
+                    />
+                  </div>
+
+                  {requireFollow && (
+                    <textarea
+                      rows={2}
+                      value={followGateMsg}
+                      onFocus={() => setPreviewScreen("follow")}
+                      onChange={(e) => setFollowGateMsg(e.target.value)}
+                      className="w-full bg-[#111110] border border-[#262623] rounded-[10px] p-3 text-xs text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                    />
+                  )}
+                </div>
+
+                {/* STEP 4: PRIMARY DM + CLICKABLE BUTTON LINK */}
+                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                      4
+                    </span>
+                    <h2 className="text-sm font-medium text-[#f5f5f3]">
+                      Then send this DM &amp; Button Link
+                    </h2>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[#c9c9c4] font-medium block">DM Message</label>
+                    <textarea
+                      rows={3}
+                      value={dmText}
+                      onFocus={() => setPreviewScreen("dm")}
+                      onChange={(e) => setDmText(e.target.value)}
+                      className="w-full bg-[#111110] border border-[#262623] rounded-[10px] p-3 text-xs text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                      required
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[#c9c9c4] font-medium block">
+                        Button Label (max 20)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        value={buttonLabel}
+                        onFocus={() => setPreviewScreen("dm")}
+                        onChange={(e) => setButtonLabel(e.target.value)}
+                        placeholder="Open Link"
+                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#fc4c02]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 space-y-1">
+                      <label className="text-[#c9c9c4] font-medium block">
+                        Destination URL (Store, Wishlink, Topmate, PDF...)
+                      </label>
+                      <input
+                        type="url"
+                        value={buttonUrl}
+                        onFocus={() => setPreviewScreen("dm")}
+                        onChange={(e) => setButtonUrl(e.target.value)}
+                        placeholder="https://yourstore.com/link"
+                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Optional Media Attachment */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#262623]">
+                    <select
+                      value={attachmentType}
+                      onChange={(e) => setAttachmentType(e.target.value as any)}
+                      className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white"
+                    >
+                      <option value="file">Optional PDF / File</option>
+                      <option value="audio">Optional Voice Note (.m4a/.wav)</option>
+                      <option value="image">Optional Image</option>
+                    </select>
+                    <input
+                      type="url"
+                      value={attachmentUrl}
+                      onFocus={() => setPreviewScreen("dm")}
+                      onChange={(e) => setAttachmentUrl(e.target.value)}
+                      placeholder="Optional media file HTTPS URL..."
+                      className="sm:col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span className="text-[11px] text-[#8e8e88] flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#34d399]" />
+                      Official Meta DM delivery · Zero scraping risk
+                    </span>
+                    <Button
+                      type="submit"
+                      variant="accent"
+                      disabled={isSaving}
+                      className="h-10 px-6 text-xs font-semibold gap-2"
+                    >
+                      {isSaving ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Zap className="w-4 h-4" />
+                      )}
+                      <span>Activate Auto-DM Flow</span>
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* TAB 2: MY ACTIVE FLOWS */}
+          {/* ================================================================= */}
+          {activeTab === "flows" && (
+            <div className="space-y-4">
+              {isFunnelsLoading ? (
+                <div className="p-10 text-center text-sm text-[#8e8e88]">
+                  Loading your Auto-DM flows...
+                </div>
+              ) : activeFunnels.length === 0 ? (
+                <div className="p-12 text-center rounded-[14px] bg-[#181816] border border-[#262623] space-y-3">
+                  <Zap className="w-8 h-8 text-[#fc4c02] mx-auto" />
+                  <h3 className="font-headline text-xl text-white">No Auto-DM flows yet</h3>
+                  <p className="text-xs text-[#8e8e88] max-w-sm mx-auto">
+                    Create your first comment-to-DM automation in under a minute.
+                  </p>
+                  <Button
+                    variant="accent"
+                    onClick={() => setActiveTab("create")}
+                    className="text-xs h-9 px-5"
+                  >
+                    Create First Flow
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {activeFunnels.map((funnel: any) => (
+                    <div
+                      key={funnel.id}
+                      className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] flex flex-col justify-between space-y-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-[#fc4c02]/15 text-[#ff7d47] border border-[#fc4c02]/30">
+                            {funnel.keyword}
+                          </span>
+                          <Badge variant={funnel.is_active ? "success" : "secondary"}>
+                            {funnel.is_active ? "Live" : "Paused"}
+                          </Badge>
+                        </div>
+
+                        <p className="text-xs text-[#c9c9c4] line-clamp-2 leading-relaxed">
+                          {funnel.unlocked_content_text}
+                        </p>
+
+                        {funnel.button_url && (
+                          <div className="text-[11px] font-mono text-[#8e8e88] flex items-center gap-1.5 truncate">
+                            <Link2 className="w-3 h-3 text-[#fc4c02] shrink-0" />
+                            <span>{funnel.button_label || "Button"}:</span>
+                            <span className="truncate text-[#f5f5f3]">{funnel.button_url}</span>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-[#8e8e88]">
+                          <span>{funnel.require_follow ? "Follow Gate ON" : "Instant DM"}</span>
+                          <span>·</span>
+                          <span>
+                            {funnel.target_media_id === "NEXT_POST"
+                              ? "Next Post"
+                              : funnel.target_media_id
+                              ? "Specific Post"
+                              : "All Posts"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-[#262623] flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleRule(funnel.id, Boolean(funnel.is_active))}
+                          className="text-xs text-[#c9c9c4] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          {funnel.is_active ? (
+                            <>
+                              <Pause className="w-3.5 h-3.5" /> Pause
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-3.5 h-3.5 text-[#34d399]" /> Resume
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteRule(funnel.id)}
+                          className="text-xs text-[#8e8e88] hover:text-red-400 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
           )}
 
-          {/* ACTIVE RULES LIST */}
-          <div className="p-5 sm:p-6 rounded-lg bg-zinc-900 border border-zinc-800 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+          {/* ================================================================= */}
+          {/* TAB 3: DM BASICS (ICE BREAKERS + PERSISTENT MENU + IG.ME LINK) */}
+          {/* ================================================================= */}
+          {activeTab === "basics" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Ice Breakers Card */}
+              <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="font-headline text-xl text-white">DM Ice Breakers</h2>
+                    <p className="text-xs text-[#8e8e88] mt-0.5">
+                      Show tap-to-send FAQ prompts whenever a new fan opens a chat with you.
+                    </p>
+                  </div>
+                  <Badge variant="outline">Max 4</Badge>
+                </div>
+
+                <div className="space-y-2.5 text-xs">
+                  {iceBreakers.map((ib, idx) => (
+                    <div key={idx} className="grid grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        value={ib.question}
+                        onChange={(e) => {
+                          const next = [...iceBreakers];
+                          next[idx] = { ...next[idx], question: e.target.value };
+                          setIceBreakers(next);
+                        }}
+                        placeholder="Prompt question shown to fan"
+                        className="col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
+                      />
+                      <input
+                        type="text"
+                        value={ib.payload}
+                        onChange={(e) => {
+                          const next = [...iceBreakers];
+                          next[idx] = { ...next[idx], payload: e.target.value };
+                          setIceBreakers(next);
+                        }}
+                        placeholder="Payload"
+                        className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 font-mono text-[#c9c9c4]"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  {iceBreakers.length < 4 ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIceBreakers([...iceBreakers, { question: "", payload: "" }])}
+                      className="text-xs"
+                    >
+                      + Add Prompt
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    type="button"
+                    variant="accent"
+                    size="sm"
+                    disabled={isSavingBasics}
+                    onClick={handleSaveIceBreakers}
+                    className="text-xs px-4"
+                  >
+                    Save Ice Breakers
+                  </Button>
+                </div>
+              </div>
+
+              {/* Persistent Menu & Direct ig.me Link */}
+              <div className="space-y-6">
+                <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h2 className="font-headline text-xl text-white">Persistent DM Menu</h2>
+                      <p className="text-xs text-[#8e8e88] mt-0.5">
+                        Always-visible drawer links inside your Instagram DM thread.
+                      </p>
+                    </div>
+                    <Badge variant="outline">Max 5 Links</Badge>
+                  </div>
+
+                  <div className="space-y-2.5 text-xs">
+                    {menuItems.map((item, idx) => (
+                      <div key={idx} className="grid grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={item.title}
+                          onChange={(e) => {
+                            const next = [...menuItems];
+                            next[idx] = { ...next[idx], title: e.target.value };
+                            setMenuItems(next);
+                          }}
+                          placeholder="Button label"
+                          className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
+                        />
+                        <input
+                          type="url"
+                          value={item.url}
+                          onChange={(e) => {
+                            const next = [...menuItems];
+                            next[idx] = { ...next[idx], url: e.target.value };
+                            setMenuItems(next);
+                          }}
+                          placeholder="https://..."
+                          className="col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
+                        />
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-1">
+                    {menuItems.length < 5 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setMenuItems([...menuItems, { title: "", url: "" }])}
+                        className="text-xs"
+                      >
+                        + Add Link
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
+                    <Button
+                      type="button"
+                      variant="accent"
+                      size="sm"
+                      disabled={isSavingBasics}
+                      onClick={handleSaveMenu}
+                      className="text-xs px-4"
+                    >
+                      Save DM Menu
+                    </Button>
+                  </div>
+                </div>
+
+                {basicsData?.igMeLink && (
+                  <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="text-xs font-medium text-white block">Your Direct DM Link</span>
+                      <span className="font-mono text-xs text-[#fc4c02] truncate block mt-0.5">
+                        {basicsData.igMeLink}
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleCopyIgMe(basicsData.igMeLink)}
+                      className="text-xs gap-1.5 shrink-0"
+                    >
+                      {copiedIgMe ? <Check className="w-3.5 h-3.5 text-[#34d399]" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedIgMe ? "Copied" : "Copy"}</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* TAB 4: REWIND MISSED COMMENTS */}
+          {/* ================================================================= */}
+          {activeTab === "rewind" && (
+            <div className="max-w-2xl p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4 text-xs">
               <div>
-                <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-pink-400" />
-                  Active Growth & Wishlink Automations ({activeFunnels.length})
-                </h3>
-                <p className="text-[11px] text-zinc-500">
-                  Rules actively running 24/7 on incoming Instagram comments
+                <h2 className="font-headline text-2xl text-white">Rewind missed comments</h2>
+                <p className="text-[#8e8e88] mt-1">
+                  Already posted a Reel before turning Auto-DM on? Scan recent comments and send your current DM flow to anyone you missed.
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetchFunnels()}
-                disabled={isFunnelsLoading}
-                className="text-xs border-zinc-800"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isFunnelsLoading ? "animate-spin" : ""}`} />
-              </Button>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={rewindMediaId}
+                  onChange={(e) => setRewindMediaId(e.target.value)}
+                  placeholder="latest (or paste Media ID)"
+                  className="flex-1 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white font-mono"
+                />
+                <Button
+                  type="button"
+                  variant="accent"
+                  disabled={isRunningRewind}
+                  onClick={handleRunRewind}
+                  className="text-xs px-5 h-9 gap-1.5"
+                >
+                  {isRunningRewind ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>Scan &amp; Send DMs</span>
+                </Button>
+              </div>
+
+              {rewindLogs && (
+                <div className="pt-3 border-t border-[#262623] space-y-2 max-h-60 overflow-y-auto">
+                  {rewindLogs.length === 0 ? (
+                    <p className="text-[#8e8e88]">No matching comments found on that post.</p>
+                  ) : (
+                    rewindLogs.map((l: any, idx: number) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623] flex items-center justify-between"
+                      >
+                        <div>
+                          <span className="font-medium text-white">@{l.username}</span>
+                          <span className="text-[#8e8e88] ml-2">&quot;{l.comment_text}&quot;</span>
+                        </div>
+                        <Badge variant={l.dm_sent ? "success" : "destructive"}>{l.status}</Badge>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
-
-            {isFunnelsLoading ? (
-              <div className="py-8 text-center text-xs text-zinc-500 flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin text-pink-400" /> Loading active rules...
-              </div>
-            ) : activeFunnels.length === 0 ? (
-              <div className="py-6 text-center text-xs text-zinc-500">
-                No automations created yet. Create your first Wishlink automation above!
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {activeFunnels.map((funnel: any) => {
-                  const isWishlink = funnel.funnel_type === "wishlink" || Boolean(funnel.target_media_id);
-
-                  return (
-                    <div
-                      key={funnel.id}
-                      className="p-3.5 rounded-lg bg-zinc-900/60 border border-zinc-800 flex flex-col justify-between space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs bg-pink-500/20 text-pink-300 px-2 py-0.5 rounded-lg border border-pink-500/30">
-                            TRIGGER: "{funnel.keyword}"
-                          </span>
-                          <Badge
-                            className={`text-[9px] px-1.5 py-0 h-4 ${
-                              isWishlink
-                                ? "bg-purple-500/20 text-purple-300 border-purple-500/30"
-                                : "bg-zinc-800 text-zinc-400"
-                            }`}
-                          >
-                            {isWishlink ? "Wishlink" : "Global"}
-                          </Badge>
-                        </div>
-
-                        {funnel.id && !funnel.id.startsWith("default-") && (
-                          <button
-                            onClick={() => handleDeleteRule(funnel.id)}
-                            className="text-zinc-500 hover:text-red-400 p-1"
-                            title="Delete Rule"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {funnel.target_media_caption && (
-                        <div className="text-[11px] text-zinc-400 bg-zinc-950/50 p-2 rounded-md border border-white/[0.04]">
-                          <span className="text-[10px] text-zinc-500 block">Specific Post:</span>
-                          <span className="line-clamp-1 font-medium text-white">{funnel.target_media_caption}</span>
-                          {funnel.target_media_id && (
-                            <span className="text-[9px] text-pink-400 font-mono block mt-0.5">
-                              ID: {funnel.target_media_id}
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      <div className="text-[11px] text-zinc-300 line-clamp-2 bg-zinc-950/40 p-2 rounded-md">
-                        <span className="text-[9px] text-zinc-500 block uppercase tracking-wider">DM Content:</span>
-                        {funnel.unlocked_content_text}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1 border-t border-white/[0.04]">
-                        <span className="flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                          {funnel.require_follow ? "Follower-Gated (400% boost)" : "Open to All"}
-                        </span>
-                        <span>Auto-Reply Active</span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          )}
         </main>
       </div>
 
       <MobileNav />
     </div>
+  );
+}
+
+export default function AutomationsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#111110] flex items-center justify-center text-sm text-[#8e8e88]">
+          Loading Auto-DM Studio...
+        </div>
+      }
+    >
+      <AutomationsWorkspace />
+    </Suspense>
   );
 }
