@@ -117,7 +117,7 @@ function AutomationsWorkspace() {
   const [buttonLabel, setButtonLabel] = useState("Open Link");
   const [buttonUrl, setButtonUrl] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
-  const [attachmentType, setAttachmentType] = useState<"file" | "audio" | "image">("file");
+  const [attachmentType, setAttachmentType] = useState<"file" | "audio" | "image" | "video">("file");
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -312,7 +312,7 @@ function AutomationsWorkspace() {
     setButtonLabel(String(funnel.button_label || "Open Link"));
     setButtonUrl(String(funnel.button_url || ""));
     setAttachmentUrl(String(funnel.attachment_url || ""));
-    setAttachmentType((funnel.attachment_type as "file" | "audio" | "image") || "file");
+    setAttachmentType((funnel.attachment_type as "file" | "audio" | "image" | "video") || "file");
     if (funnel.target_media_id === "NEXT_POST") {
       setPostScope("next");
       setSelectedPost(null);
@@ -1061,8 +1061,9 @@ function AutomationsWorkspace() {
                       className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
                     >
                       <option value="file">Optional PDF / File</option>
-                      <option value="audio">Optional Voice Note (.m4a/.wav)</option>
                       <option value="image">Optional Image</option>
+                      <option value="video">Optional Video (.mp4)</option>
+                      <option value="audio">Optional Voice Note (.m4a/.wav)</option>
                     </select>
                     <input
                       type="url"

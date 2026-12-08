@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     const limit = Math.min(Math.max(Number.isFinite(rawLimit) ? rawLimit : 20, 1), 100);
 
     if (conversationId) {
-      if (!isValidMetaId(conversationId)) {
+      if (!/^[a-zA-Z0-9_=-]{6,220}$/.test(conversationId)) {
         return NextResponse.json({ error: "Invalid conversationId format." }, { status: 400 });
       }
 

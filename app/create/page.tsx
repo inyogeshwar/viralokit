@@ -162,6 +162,13 @@ export default function CreatePostPage() {
   const [customTagInput, setCustomTagInput] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string>("");
   const [locationId, setLocationId] = useState<string>("");
+  const [locationQuery, setLocationQuery] = useState<string>("");
+  const [locationResults, setLocationResults] = useState<Array<{ id: string; name: string; city?: string; country?: string }>>([]);
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [locationNote, setLocationNote] = useState<string>("");
+  const [captionPresets, setCaptionPresets] = useState<Array<{ id: string; label: string; caption: string; hashtags: string[] }>>([]);
+  const [bulkLinksText, setBulkLinksText] = useState<string>("");
+  const [showBulkQueue, setShowBulkQueue] = useState(false);
   const [customPrompt, setCustomPrompt] = useState("");
   const [mediaUrlInput, setMediaUrlInput] = useState("");
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -179,6 +186,13 @@ export default function CreatePostPage() {
       } else {
         setSelectedModel("gemini-3.5-flash");
       }
+      try {
+        const rawPresets = localStorage.getItem("viralokit_caption_presets");
+        if (rawPresets) {
+          const parsed = JSON.parse(rawPresets);
+          if (Array.isArray(parsed)) setCaptionPresets(parsed);
+        }
+      } catch {}
     }
   }, []);
 
@@ -497,6 +511,68 @@ export default function CreatePostPage() {
   };
 
   // Reordering carousel slides
+  const handleSaveCaptionPreset = () => {
+    const cleanCap = caption.trim();
+    if (!cleanCap && hashtags.length === 0) {
+      toast.error("Write a caption or add hashtags first to save a preset.");
+      return;
+    }
+    const label = cleanCap ? cleanCap.split("\n")[0].slice(0, 28) : hashtags.slice(0, 2).join(" ");
+    const next = [
+      { id: String(Date.now()), label, caption: cleanCap, hashtags },
+      ...captionPresets,
+    ].slice(0, 12);
+    setCaptionPresets(next);
+    try {
+      localStorage.setItem("viralokit_caption_presets", JSON.stringify(next));
+    } catch {}
+    toast.success("Saved caption & hashtag preset!");
+  };
+
+  const handleDeleteCaptionPreset = (id: string) => {
+    const next = captionPresets.filter((p) => p.id !== id);
+    setCaptionPresets(next);
+    try {
+      localStorage.setItem("viralokit_caption_presets", JSON.stringify(next));
+    } catch {}
+  };
+
+  const parsedBulkUrls = useMemo(() => {
+    return bulkLinksText
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith("http://") || s.startsWith("https://"));
+  }, [bulkLinksText]);
+
+  const handleSearchLocation = async (q: string) => {
+    const trimmed = q.trim();
+    if (/^\d+$/.test(trimmed)) {
+      setLocationId(trimmed);
+      setLocationResults([]);
+      setLocationNote(`Using Location ID: ${trimmed}`);
+      return;
+    }
+    if (trimmed.length < 2) {
+      setLocationResults([]);
+      setLocationNote("");
+      return;
+    }
+    setIsSearchingLocation(true);
+    setLocationNote("");
+    try {
+      const res = await fetch(`/api/meta/locations?q=${encodeURIComponent(trimmed)}`);
+      const data = await res.json();
+      setLocationResults(data.places || []);
+      if (data.message && (!data.places || data.places.length === 0)) {
+        setLocationNote(data.message);
+      }
+    } catch {
+      setLocationNote("Could not search locations.");
+    } finally {
+      setIsSearchingLocation(false);
+    }
+  };
+
   const moveImage = (index: number, direction: "left" | "right") => {
     const newIndex = direction === "left" ? index - 1 : index + 1;
     if (newIndex < 0 || newIndex >= images.length) return;
@@ -1052,7 +1128,7 @@ export default function CreatePostPage() {
 
                 {/* Direct URL Input Toggle & Field */}
                 <div className="pt-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => setShowUrlInput(!showUrlInput)}
@@ -1061,7 +1137,66 @@ export default function CreatePostPage() {
                       <LinkIcon className="w-3.5 h-3.5" />
                       <span>{showUrlInput ? "Hide Direct URL Input" : "Or paste image/video URL directly"}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowBulkQueue(!showBulkQueue)}
+                      className="text-xs text-zinc-400 hover:text-[#fc4c02] flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>{showBulkQueue ? "Hide Bulk Link Queue" : "Bulk Link Queue (10+ URLs)"}</span>
+                    </button>
                   </div>
+                  {showBulkQueue && (
+                    <div className="mt-2.5 p-3 rounded-xl bg-zinc-900/50 border border-[#e4e4e0] dark:border-[#262623] space-y-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                        <span>Paste 10–100 image/video URLs (one per line)</span>
+                        <span className="font-mono text-[#fc4c02]">{parsedBulkUrls.length} links detected</span>
+                      </div>
+                      <textarea
+                        rows={4}
+                        value={bulkLinksText}
+                        onChange={(e) => setBulkLinksText(e.target.value)}
+                        placeholder={"https://example.com/slide1.jpg\nhttps://example.com/slide2.jpg\n..."}
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md p-2.5 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
+                      />
+                      {parsedBulkUrls.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-28 overflow-y-auto">
+                            {parsedBulkUrls.slice(0, 24).map((u, idx) => (
+                              <div key={idx} className="aspect-square rounded overflow-hidden border border-zinc-700 bg-black relative">
+                                {/\.(mp4|mov|webm|m4v|ogg)$/i.test(u.split("?")[0]) ? (
+                                  <video src={u} className="w-full h-full object-cover" muted playsInline />
+                                ) : (
+                                  <img src={u} alt={`Link ${idx + 1}`} className="w-full h-full object-cover" />
+                                )}
+                                <span className="absolute bottom-0 right-0 bg-black/75 text-[9px] text-white px-1">{idx + 1}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {Array.from({ length: Math.ceil(parsedBulkUrls.length / 10) }).map((_, batchIdx) => {
+                              const start = batchIdx * 10;
+                              const slice = parsedBulkUrls.slice(start, start + 10);
+                              return (
+                                <button
+                                  key={batchIdx}
+                                  type="button"
+                                  onClick={() => {
+                                    if (slice.length >= 2) setPostType("CAROUSEL");
+                                    setImages(slice);
+                                    toast.success(`Loaded Batch ${batchIdx + 1} (${slice.length} links)`);
+                                  }}
+                                  className="px-2.5 py-1 rounded-md bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/40 text-[11px] font-medium cursor-pointer hover:bg-[#fc4c02]/25"
+                                >
+                                  Load Batch {batchIdx + 1} ({start + 1}–{start + slice.length})
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {showUrlInput && (
                     <div className="flex items-center gap-2 mt-2.5">
                       <input
@@ -1310,10 +1445,49 @@ export default function CreatePostPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs text-zinc-400">
                     <span className="font-semibold text-[#0f0f0e] dark:text-white">Caption</span>
-                    <span className={caption.length > 2200 ? "text-red-400 font-bold" : "text-zinc-400"}>
-                      {caption.length} / 2,200 characters
-                    </span>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleSaveCaptionPreset}
+                        className="text-[11px] text-[#fc4c02] hover:underline font-medium cursor-pointer"
+                      >
+                        + Save Preset
+                      </button>
+                      <span className={caption.length > 2200 ? "text-red-400 font-bold" : "text-zinc-400"}>
+                        {caption.length} / 2,200 characters
+                      </span>
+                    </div>
                   </div>
+                  {captionPresets.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pb-1">
+                      {captionPresets.map((preset) => (
+                        <span
+                          key={preset.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#fc4c02]/10 border border-[#fc4c02]/30 text-[11px] text-[#fc4c02]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCaption(preset.caption);
+                              setHashtags(preset.hashtags || []);
+                              toast.success("Preset applied!");
+                            }}
+                            className="hover:underline cursor-pointer font-medium"
+                          >
+                            {preset.label || "Preset"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCaptionPreset(preset.id)}
+                            className="text-zinc-400 hover:text-red-400 cursor-pointer ml-0.5"
+                            title="Delete preset"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <textarea
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
@@ -1323,20 +1497,92 @@ export default function CreatePostPage() {
                   />
                 </div>
 
-                {/* Optional Location Tag (Meta location_id) */}
-                <div className="space-y-1.5 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.08]">
+                {/* Optional Location Tag (Search by Place Name or Numeric Meta ID) */}
+                <div className="space-y-2 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.08]">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#3a3a37] dark:text-zinc-300">Location ID (Optional)</span>
-                    <span className="text-[10px] text-zinc-500">Numeric Meta Place Page ID</span>
+                    <span className="font-medium text-[#3a3a37] dark:text-zinc-300">Location (Optional)</span>
+                    {locationId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLocationId("");
+                          setLocationQuery("");
+                          setLocationResults([]);
+                          setLocationNote("");
+                        }}
+                        className="text-[11px] text-red-400 hover:underline cursor-pointer"
+                      >
+                        Clear ({locationId})
+                      </button>
+                    )}
                   </div>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={locationId}
-                    onChange={(e) => setLocationId(e.target.value.replace(/[^\d]/g, ""))}
-                    placeholder="e.g. 7640348500 (from Facebook Place Page)"
-                    className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={locationQuery}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setLocationQuery(val);
+                        if (/^\d+$/.test(val.trim())) {
+                          setLocationId(val.trim());
+                        } else if (!val.trim()) {
+                          setLocationId("");
+                          setLocationResults([]);
+                          setLocationNote("");
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSearchLocation(locationQuery);
+                        }
+                      }}
+                      placeholder="Search city or place (e.g. Mumbai, Delhi)..."
+                      className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleSearchLocation(locationQuery)}
+                      disabled={isSearchingLocation || locationQuery.trim().length < 2}
+                      className="text-xs h-9 px-3.5"
+                    >
+                      {isSearchingLocation ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Search"}
+                    </Button>
+                  </div>
+                  {locationResults.length > 0 && (
+                    <div className="rounded-md border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] divide-y divide-[#e4e4e0] dark:divide-[#262623] max-h-40 overflow-y-auto">
+                      {locationResults.map((place) => (
+                        <button
+                          key={place.id}
+                          type="button"
+                          onClick={() => {
+                            setLocationId(place.id);
+                            setLocationQuery(
+                              [place.name, place.city, place.country].filter(Boolean).join(", ")
+                            );
+                            setLocationResults([]);
+                            setLocationNote(`Selected: ${place.name} (ID: ${place.id})`);
+                          }}
+                          className="w-full text-left px-3 py-2 text-xs hover:bg-[#fc4c02]/10 transition-colors cursor-pointer flex items-center justify-between gap-2"
+                        >
+                          <span className="font-medium text-[#0f0f0e] dark:text-zinc-100 truncate">
+                            {place.name}
+                            {(place.city || place.country) && (
+                              <span className="text-zinc-500 font-normal">
+                                {" "}· {[place.city, place.country].filter(Boolean).join(", ")}
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[10px] font-mono text-zinc-500 shrink-0">{place.id}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {locationNote && (
+                    <p className="text-[11px] text-zinc-500">{locationNote}</p>
+                  )}
                 </div>
 
                 {/* Interactive Hashtag Manager */}

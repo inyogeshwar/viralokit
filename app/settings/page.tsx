@@ -64,14 +64,77 @@ export default function SettingsPage() {
     }
   }, []);
 
+  const [profileName, setProfileName] = useState("");
+  const [profileBio, setProfileBio] = useState("");
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+
   // 1. Fetch system & user status
-  const { data: authData } = useQuery({
+  const { data: authData, refetch: refetchAuth } = useQuery({
     queryKey: ["auth-me"],
     queryFn: async () => {
       const res = await fetch("/api/auth/me");
       return res.json();
     },
   });
+
+  useEffect(() => {
+    if (authData?.user) {
+      setProfileName(authData.user.name || "");
+      setProfileBio(authData.user.bio || "");
+      setProfileAvatarUrl(authData.user.avatarUrl || "");
+    }
+  }, [authData]);
+
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/cloudinary/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (res.ok && data?.success && data?.asset?.secureUrl) {
+        setProfileAvatarUrl(data.asset.secureUrl);
+        toast.success("Profile photo uploaded — click Save Profile to apply!");
+      } else {
+        toast.error(data?.error || "Failed to upload photo.");
+      }
+    } catch {
+      toast.error("Network error uploading photo.");
+    } finally {
+      setIsUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    setIsSavingProfile(true);
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: profileName,
+          bio: profileBio,
+          avatarUrl: profileAvatarUrl,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success("Profile updated!");
+        refetchAuth();
+      } else {
+        toast.error(data.error || "Could not update profile.");
+      }
+    } catch {
+      toast.error("Network error saving profile.");
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
 
   // 2. Fetch Instagram capabilities
   const {
@@ -325,47 +388,108 @@ export default function SettingsPage() {
               </h3>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-              {authData?.user ? (
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-full bg-[#fc4c02]/15 border border-[#fc4c02]/30 flex items-center justify-center font-semibold text-sm text-[#fc4c02]">
-                    {authData.user.name?.charAt(0).toUpperCase() || "C"}
+            <div className="space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                {authData?.user ? (
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-full bg-[#fc4c02]/15 border border-[#fc4c02]/30 flex items-center justify-center font-semibold text-sm text-[#fc4c02] overflow-hidden">
+                      {profileAvatarUrl ? (
+                        <img src={profileAvatarUrl} alt={profileName || "Profile"} className="w-full h-full object-cover" />
+                      ) : (
+                        (profileName || authData.user.name || "C").charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">{profileName || authData.user.name}</p>
+                      <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">{authData.user.email}</p>
+                    </div>
                   </div>
+                ) : (
                   <div>
-                    <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">{authData.user.name}</p>
-                    <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">{authData.user.email}</p>
+                    <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">Creator Workspace</p>
+                    <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">Authenticated session</p>
                   </div>
+                )}
+
+                <div className="flex items-center gap-2">
+                  <a
+                    href="/agent-connect"
+                    className="text-xs text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#fc4c02] px-3 py-2"
+                  >
+                    Agent MCP
+                  </a>
+                  {authData?.user ? (
+                    <form action="/api/auth/logout" method="POST">
+                      <Button type="submit" variant="secondary" size="sm" className="text-xs h-9 px-3.5 gap-2">
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Sign Out</span>
+                      </Button>
+                    </form>
+                  ) : (
+                    <a href="/login">
+                      <Button variant="accent" size="sm" className="text-xs h-9 px-4 gap-2">
+                        <User className="w-3.5 h-3.5" />
+                        <span>Sign In</span>
+                      </Button>
+                    </a>
+                  )}
                 </div>
-              ) : (
-                <div>
-                  <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">Creator Workspace</p>
-                  <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">Authenticated session</p>
+              </div>
+
+              {authData?.user && (
+                <div className="pt-4 border-t border-[#e4e4e0] dark:border-[#262623] space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-[#6b6b66] dark:text-[#8e8888]">Display Name</label>
+                      <input
+                        type="text"
+                        value={profileName}
+                        onChange={(e) => setProfileName(e.target.value)}
+                        placeholder="Your display name"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02]"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-[#6b6b66] dark:text-[#8e8888]">Profile Photo URL (or Upload)</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="url"
+                          value={profileAvatarUrl}
+                          onChange={(e) => setProfileAvatarUrl(e.target.value)}
+                          placeholder="https://..."
+                          className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02]"
+                        />
+                        <label className="px-3 py-2 rounded-[10px] border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] hover:border-[#fc4c02] text-[11px] font-medium cursor-pointer shrink-0">
+                          {isUploadingAvatar ? "Uploading..." : "Upload"}
+                          <input type="file" accept="image/*" className="hidden" onChange={handleUploadAvatar} />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-[#6b6b66] dark:text-[#8e8888]">Bio</label>
+                    <textarea
+                      rows={2}
+                      value={profileBio}
+                      onChange={(e) => setProfileBio(e.target.value)}
+                      placeholder="Short creator bio..."
+                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="accent"
+                      onClick={handleSaveProfile}
+                      disabled={isSavingProfile}
+                      className="h-9 px-5 text-xs font-semibold"
+                    >
+                      {isSavingProfile ? "Saving..." : "Save Profile"}
+                    </Button>
+                  </div>
                 </div>
               )}
-
-              <div className="flex items-center gap-2">
-                <a
-                  href="/agent-connect"
-                  className="text-xs text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#fc4c02] px-3 py-2"
-                >
-                  Agent MCP
-                </a>
-                {authData?.user ? (
-                  <form action="/api/auth/logout" method="POST">
-                    <Button type="submit" variant="secondary" size="sm" className="text-xs h-9 px-3.5 gap-2">
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
-                    </Button>
-                  </form>
-                ) : (
-                  <a href="/login">
-                    <Button variant="accent" size="sm" className="text-xs h-9 px-4 gap-2">
-                      <User className="w-3.5 h-3.5" />
-                      <span>Sign In</span>
-                    </Button>
-                  </a>
-                )}
-              </div>
             </div>
           </div>
         </main>

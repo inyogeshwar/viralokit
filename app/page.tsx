@@ -142,7 +142,7 @@ const COMPARATOR_DATA: Record<
     ],
     withBullets: [
       "Every creator gets an isolated workspace with their own Instagram, Threads, and Facebook Page.",
-      "Use your own free Gemini key for AI captions without shared limits.",
+      "Write clean captions, pick hashtags, and schedule posts effortlessly.",
       "Schedule weeks of content, automate DMs, and monitor analytics in one dashboard.",
     ],
   },
@@ -172,10 +172,10 @@ const STUDIO_SURFACES: Record<
     label: "Carousels & Reels",
     headline: "Schedule carousels, reels & stories with AI-polished hooks.",
     summary:
-      "Drag up to 10 carousel slides, preview feed aspect ratios, score your opening hook with Gemini, and publish automatically.",
+      "Drag up to 10 carousel slides, preview feed & 9:16 ratios, and publish or schedule automatically.",
     specs: [
       { k: "Formats", v: "Single Image, 2–10 Slide Carousels, Reels & Stories" },
-      { k: "AI Copy", v: "Bring your own free Google Gemini key — zero shared throttling" },
+      { k: "Auto-DM", v: "Keyword, Ice Breaker, and Follow-Gate automation in one place" },
       { k: "Scheduling", v: "Queue dates cleanly and inspect published permalinks" },
     ],
   },
@@ -222,7 +222,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "How much does ViraloKit cost?",
-    a: "Creating a workspace, connecting your Meta channels, building Auto-DM flows, and bringing your own free Google Gemini key is free to start.",
+    a: "Creating a workspace, connecting your Meta channels, building Auto-DM flows, and scheduling posts is free to start.",
   },
 ];
 
