@@ -25,7 +25,6 @@ const navItems = [
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels", href: "/channels", icon: Share2 },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "AI Studio", href: "/ai-analysis", icon: Sparkles },
   { name: "Settings", href: "/settings", icon: Settings },
 ];
 

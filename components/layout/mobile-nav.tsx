@@ -33,7 +33,6 @@ const drawerItems = [
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels (Threads & FB)", href: "/channels", icon: Share2 },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
-  { name: "AI Studio", href: "/ai-analysis", icon: Sparkles },
   { name: "Discovery", href: "/discovery", icon: Search },
   { name: "Settings", href: "/settings", icon: Settings },
 ];

@@ -959,7 +959,7 @@ export default function CreatePostPage() {
                   </div>
                 </div>
 
-                {/* Aspect Ratio Selector Pills (only for Feed Single & Carousel — 1:1 & 4:5) */}
+                {/* Aspect Ratio Selector Pills (Single: 1:1 & 4:5; Carousel: 1:1, 4:5 & 9:16) */}
                 {postType !== "STORIES" && postType !== "REELS" && (
                   <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
                     <span className="text-zinc-400 text-xs font-medium flex items-center gap-1.5">
@@ -967,7 +967,10 @@ export default function CreatePostPage() {
                       Preview Aspect Ratio:
                     </span>
                     <div className="flex items-center gap-2">
-                      {(["1:1", "4:5"] as const).map((ratio) => (
+                      {(postType === "CAROUSEL"
+                        ? (["1:1", "4:5", "9:16"] as const)
+                        : (["1:1", "4:5"] as const)
+                      ).map((ratio) => (
                         <button
                           key={ratio}
                           onClick={() => setAspectRatio(ratio)}
@@ -979,6 +982,7 @@ export default function CreatePostPage() {
                         >
                           {ratio === "1:1" && "1:1 Square"}
                           {ratio === "4:5" && "4:5 Portrait"}
+                          {ratio === "9:16" && "9:16 Story"}
                         </button>
                       ))}
                     </div>
