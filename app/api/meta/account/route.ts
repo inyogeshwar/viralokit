@@ -47,7 +47,7 @@ export async function GET(request: Request) {
         geminiKeyStoredOnServer: Boolean(credentials.geminiApiKey),
       },
       {
-        headers: { "Cache-Control": "private, max-age=30" },
+        headers: { "Cache-Control": "no-store" },
       }
     );
   } catch (err: any) {
