@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/lib/config";
 import { processWebhookComment, checkUserFollowsAccount } from "@/lib/meta/funnel";
-import { sendButtonTemplate, sendInstagramDM } from "@/lib/meta/messaging";
+import { manageIceBreakers, sendButtonTemplate, sendInstagramDM } from "@/lib/meta/messaging";
 import { getTenantCredentialsByMetaId, UserMetaCredentials } from "@/lib/meta/user-account";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
@@ -366,7 +366,25 @@ export async function POST(request: Request) {
         const triggerCandidate = postbackPayload || quickReplyPayload || dmText;
         if (!triggerCandidate) continue;
 
-        const matchingFunnel = funnels.find((f) => matchesTriggerText(triggerCandidate, String(f.keyword || "")));
+        let matchingFunnel = funnels.find((f) => matchesTriggerText(triggerCandidate, String(f.keyword || "")));
+        if (!matchingFunnel && !postbackPayload && !quickReplyPayload && dmText) {
+          // Instagram often delivers Ice Breaker taps as plain message.text without postback.payload
+          const ibRes = await manageIceBreakers({
+            action: "get",
+            pageId: targetPageOrIgId,
+            accessToken: tokenForDm,
+          }).catch(() => null);
+          const iceBreakers: any[] = ibRes?.data?.[0]?.ice_breakers || [];
+          const normalizedText = dmText.trim().toLowerCase();
+          const matchedIb = iceBreakers.find(
+            (ib) => String(ib?.question || "").trim().toLowerCase() === normalizedText
+          );
+          if (matchedIb?.payload) {
+            matchingFunnel = funnels.find((f) =>
+              matchesTriggerText(String(matchedIb.payload), String(f.keyword || ""))
+            );
+          }
+        }
         if (!matchingFunnel) continue;
 
         if (supabase && eventKey) {
