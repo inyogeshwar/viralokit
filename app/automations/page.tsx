@@ -24,6 +24,7 @@ import {
   Copy,
   Pause,
   RotateCcw,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -117,6 +118,7 @@ function AutomationsWorkspace() {
   const [buttonUrl, setButtonUrl] = useState("");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [attachmentType, setAttachmentType] = useState<"file" | "audio" | "image">("file");
+  const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   // DM Basics State (Ice Breakers + Persistent Menu)
@@ -235,7 +237,8 @@ function AutomationsWorkspace() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "save_rule",
+          action: editingRuleId ? "update_rule" : "save_rule",
+          ...(editingRuleId ? { ruleId: editingRuleId } : {}),
           keyword: keyword.trim().toUpperCase(),
           excludedKeywords: excludedWords.trim() || undefined,
           publicReplyTemplate: enablePublicReply ? publicReplies[0].trim() : undefined,
@@ -265,7 +268,12 @@ function AutomationsWorkspace() {
 
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success(`Auto-DM is live for "${keyword.trim().toUpperCase()}"!`);
+        toast.success(
+          editingRuleId
+            ? `Updated Auto-DM flow "${keyword.trim().toUpperCase()}"!`
+            : `Auto-DM is live for "${keyword.trim().toUpperCase()}"!`
+        );
+        setEditingRuleId(null);
         refetchFunnels();
         setActiveTab("flows");
       } else {
@@ -276,6 +284,54 @@ function AutomationsWorkspace() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleEditRule = (funnel: any) => {
+    setEditingRuleId(funnel.id);
+    setKeyword(String(funnel.keyword || "LINK"));
+    setExcludedWords(String(funnel.excluded_keywords || ""));
+    const vars = Array.isArray(funnel.public_reply_variations) && funnel.public_reply_variations.length > 0
+      ? funnel.public_reply_variations
+      : funnel.public_reply_template
+      ? [funnel.public_reply_template]
+      : [];
+    setEnablePublicReply(vars.length > 0);
+    setPublicReplies([
+      vars[0] || "Sent you the link in DM @{username}!",
+      vars[1] || "Check your inbox @{username} — sent it over!",
+      vars[2] || "Just DM'd you the link!",
+    ]);
+    setRequireFollow(funnel.require_follow !== false);
+    setFollowGateMsg(
+      String(
+        funnel.follow_gate_message ||
+          "Hey @{username}! Follow my account first so I can unlock this link for you — once followed, reply DONE!"
+      )
+    );
+    setDmText(String(funnel.unlocked_content_text || ""));
+    setButtonLabel(String(funnel.button_label || "Open Link"));
+    setButtonUrl(String(funnel.button_url || ""));
+    setAttachmentUrl(String(funnel.attachment_url || ""));
+    setAttachmentType((funnel.attachment_type as "file" | "audio" | "image") || "file");
+    if (funnel.target_media_id === "NEXT_POST") {
+      setPostScope("next");
+      setSelectedPost(null);
+    } else if (funnel.target_media_id) {
+      setPostScope("specific");
+      const matchedPost = recentPosts.find((p: any) => String(p.id) === String(funnel.target_media_id));
+      setSelectedPost(
+        matchedPost || {
+          id: funnel.target_media_id,
+          caption: funnel.target_media_caption || "",
+          permalink: funnel.target_media_permalink || "",
+        }
+      );
+    } else {
+      setPostScope("all");
+      setSelectedPost(null);
+    }
+    setActiveTab("create");
+    toast.info(`Editing "${funnel.keyword}" — update fields and save.`);
   };
 
   const handleToggleRule = async (ruleId: string, currentActive: boolean) => {
@@ -1023,19 +1079,34 @@ function AutomationsWorkspace() {
                       <ShieldCheck className="w-3.5 h-3.5 text-[#34d399]" />
                       Official Meta DM delivery · Zero scraping risk
                     </span>
-                    <Button
-                      type="submit"
-                      variant="accent"
-                      disabled={isSaving}
-                      className="h-10 px-6 text-xs font-semibold gap-2"
-                    >
-                      {isSaving ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Zap className="w-4 h-4" />
+                    <div className="flex items-center gap-2">
+                      {editingRuleId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingRuleId(null);
+                            setActiveTab("flows");
+                          }}
+                          className="h-10 px-4 text-xs"
+                        >
+                          Cancel Edit
+                        </Button>
                       )}
-                      <span>Activate Auto-DM Flow</span>
-                    </Button>
+                      <Button
+                        type="submit"
+                        variant="accent"
+                        disabled={isSaving}
+                        className="h-10 px-6 text-xs font-semibold gap-2"
+                      >
+                        {isSaving ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Zap className="w-4 h-4" />
+                        )}
+                        <span>{editingRuleId ? "Save Changes" : "Activate Auto-DM Flow"}</span>
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </form>
@@ -1108,7 +1179,7 @@ function AutomationsWorkspace() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between">
+                      <div className="pt-3 border-t border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between gap-2">
                         <button
                           type="button"
                           onClick={() => handleToggleRule(funnel.id, Boolean(funnel.is_active))}
@@ -1124,13 +1195,22 @@ function AutomationsWorkspace() {
                             </>
                           )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteRule(funnel.id)}
-                          className="text-xs text-[#8e8e88] hover:text-red-400 inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Delete
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleEditRule(funnel)}
+                            className="text-xs text-[#fc4c02] hover:underline inline-flex items-center gap-1 cursor-pointer font-medium"
+                          >
+                            <Pencil className="w-3.5 h-3.5" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteRule(funnel.id)}
+                            className="text-xs text-[#8e8e88] hover:text-red-400 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Delete
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

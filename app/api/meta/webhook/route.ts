@@ -86,32 +86,54 @@ async function deliverFunnelDmToUser({
   accessToken: string;
 }) {
   const unlockedText = String(funnel.unlocked_content_text || "").replace(/\{username\}/gi, "there");
-  if (funnel.button_label && funnel.button_url) {
+  // Instagram DM only supports image, video, audio attachments (not "file"/PDF)
+  const isFileAttachment = funnel.attachment_type === "file" && Boolean(funnel.attachment_url);
+  const effectiveBtnLabel = funnel.button_label || (isFileAttachment ? "Open PDF / File" : undefined);
+  const effectiveBtnUrl = funnel.button_url || (isFileAttachment ? funnel.attachment_url : undefined);
+  let effectiveText = unlockedText;
+  if (isFileAttachment && funnel.button_url && funnel.attachment_url && funnel.attachment_url !== funnel.button_url) {
+    effectiveText = effectiveText
+      ? `${effectiveText}\n\n📄 File: ${funnel.attachment_url}`
+      : `📄 File: ${funnel.attachment_url}`;
+  }
+
+  if (effectiveBtnLabel && effectiveBtnUrl) {
     try {
       await sendButtonTemplate({
         recipientId,
-        text: unlockedText || "Here is your link!",
-        buttons: [{ type: "web_url", title: funnel.button_label, url: funnel.button_url }],
+        text: effectiveText || "Here is your link!",
+        buttons: [{ type: "web_url", title: effectiveBtnLabel, url: effectiveBtnUrl }],
         pageId,
         accessToken,
       });
-      return;
     } catch {
-      const combined = unlockedText
-        ? `${unlockedText}\n\n🔗 ${funnel.button_label}: ${funnel.button_url}`
-        : `${funnel.button_label}: ${funnel.button_url}`;
+      const combined = effectiveText
+        ? `${effectiveText}\n\n🔗 ${effectiveBtnLabel}: ${effectiveBtnUrl}`
+        : `${effectiveBtnLabel}: ${effectiveBtnUrl}`;
       await sendInstagramDM({ recipientId, messageText: combined, pageId, accessToken });
-      return;
+    }
+  } else if (effectiveText) {
+    await sendInstagramDM({ recipientId, messageText: effectiveText, pageId, accessToken });
+  }
+
+  if (!isFileAttachment && funnel.attachment_type && funnel.attachment_url) {
+    try {
+      await sendInstagramDM({
+        recipientId,
+        attachmentType: funnel.attachment_type,
+        attachmentUrl: funnel.attachment_url,
+        pageId,
+        accessToken,
+      });
+    } catch {
+      await sendInstagramDM({
+        recipientId,
+        messageText: `📎 Attachment: ${funnel.attachment_url}`,
+        pageId,
+        accessToken,
+      }).catch(() => {});
     }
   }
-  await sendInstagramDM({
-    recipientId,
-    messageText: unlockedText,
-    attachmentType: funnel.attachment_type || undefined,
-    attachmentUrl: funnel.attachment_url || undefined,
-    pageId,
-    accessToken,
-  });
 }
 
 /**
@@ -367,6 +389,7 @@ export async function POST(request: Request) {
         if (!triggerCandidate) continue;
 
         let matchingFunnel = funnels.find((f) => matchesTriggerText(triggerCandidate, String(f.keyword || "")));
+        let matchedIbPayload = "";
         if (!matchingFunnel && !postbackPayload && !quickReplyPayload && dmText) {
           // Instagram often delivers Ice Breaker taps as plain message.text without postback.payload
           const ibRes = await manageIceBreakers({
@@ -375,16 +398,22 @@ export async function POST(request: Request) {
             accessToken: tokenForDm,
           }).catch(() => null);
           const iceBreakers: any[] = ibRes?.data?.[0]?.ice_breakers || [];
-          const normalizedText = dmText.trim().toLowerCase();
-          const matchedIb = iceBreakers.find(
-            (ib) => String(ib?.question || "").trim().toLowerCase() === normalizedText
-          );
+          const stripNoise = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+          const normalizedText = stripNoise(dmText);
+          const matchedIb = iceBreakers.find((ib) => {
+            const q = stripNoise(String(ib?.question || ""));
+            return Boolean(q) && (q === normalizedText || normalizedText.includes(q) || q.includes(normalizedText));
+          });
           if (matchedIb?.payload) {
+            matchedIbPayload = String(matchedIb.payload);
             matchingFunnel = funnels.find((f) =>
-              matchesTriggerText(String(matchedIb.payload), String(f.keyword || ""))
+              matchesTriggerText(matchedIbPayload, String(f.keyword || ""))
             );
           }
         }
+        console.info(
+          `[Meta Webhook] Messaging match sender=${senderId} ib=${matchedIbPayload || "none"} funnel=${matchingFunnel?.keyword || "none"}`
+        );
         if (!matchingFunnel) continue;
 
         if (supabase && eventKey) {

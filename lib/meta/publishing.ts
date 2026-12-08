@@ -98,7 +98,8 @@ export async function publishSingleImage(
   imageUrl: string,
   caption: string,
   userId: string,
-  accessToken: string
+  accessToken: string,
+  locationId?: string
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials. Please connect your account in Settings.");
@@ -110,6 +111,7 @@ export async function publishSingleImage(
     {
       image_url: imageUrl,
       caption: caption || "",
+      ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
     },
     accessToken
   );
@@ -153,7 +155,8 @@ export async function publishCarousel(
   imageUrls: string[],
   caption: string,
   userId: string,
-  accessToken: string
+  accessToken: string,
+  locationId?: string
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials. Please connect your account in Settings.");
@@ -196,6 +199,7 @@ export async function publishCarousel(
       media_type: "CAROUSEL",
       children: childContainerIds.join(","),
       caption: caption || "",
+      ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
     },
     accessToken
   );
@@ -243,7 +247,8 @@ export async function publishReel(
   videoUrl: string,
   caption: string,
   userId: string,
-  accessToken: string
+  accessToken: string,
+  locationId?: string
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials.");
@@ -257,6 +262,7 @@ export async function publishReel(
       video_url: videoUrl,
       caption: caption || "",
       share_to_feed: "true",
+      ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
     },
     accessToken
   );

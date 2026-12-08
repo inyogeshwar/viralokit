@@ -68,6 +68,7 @@ export async function likeComment(_commentId: string, _instagramId: string, _acc
 async function sendCommentPrivateMessages(params: {
   pageId: string;
   commentId: string;
+  commenterId?: string | null;
   accessToken: string;
   text: string;
   buttonLabel?: string;
@@ -76,7 +77,7 @@ async function sendCommentPrivateMessages(params: {
   attachmentUrl?: string;
   attachmentId?: string;
 }) {
-  const sendOne = (message: any) =>
+  const sendPrivateReply = (message: any) =>
     graphRequest({
       endpoint: `/${params.pageId}/messages`,
       method: "POST",
@@ -88,34 +89,75 @@ async function sendCommentPrivateMessages(params: {
       accessToken: params.accessToken,
     });
 
-  if (params.buttonLabel && params.buttonUrl) {
+  const isFileAttachment = params.attachmentType === "file" && Boolean(params.attachmentUrl);
+  const effectiveButtonLabel = params.buttonLabel || (isFileAttachment ? "Open PDF / File" : undefined);
+  const effectiveButtonUrl = params.buttonUrl || (isFileAttachment ? params.attachmentUrl : undefined);
+  let effectiveText = params.text || "";
+  if (isFileAttachment && params.buttonUrl && params.attachmentUrl && params.attachmentUrl !== params.buttonUrl) {
+    effectiveText = effectiveText
+      ? `${effectiveText}\n\n📄 File: ${params.attachmentUrl}`
+      : `📄 File: ${params.attachmentUrl}`;
+  }
+
+  let usedCommentReply = false;
+
+  if (effectiveButtonLabel && effectiveButtonUrl) {
     try {
       await sendButtonTemplate({
         commentId: params.commentId,
-        text: params.text || "Here is your link!",
-        buttons: [{ type: "web_url", title: params.buttonLabel, url: params.buttonUrl }],
+        text: effectiveText || "Here is your link!",
+        buttons: [{ type: "web_url", title: effectiveButtonLabel, url: effectiveButtonUrl }],
         pageId: params.pageId,
         accessToken: params.accessToken,
       });
+      usedCommentReply = true;
     } catch {
-      const combinedText = params.text
-        ? `${params.text}\n\n🔗 ${params.buttonLabel}: ${params.buttonUrl}`
-        : `${params.buttonLabel}: ${params.buttonUrl}`;
-      await sendOne({ text: combinedText });
+      const combinedText = effectiveText
+        ? `${effectiveText}\n\n🔗 ${effectiveButtonLabel}: ${effectiveButtonUrl}`
+        : `${effectiveButtonLabel}: ${effectiveButtonUrl}`;
+      await sendPrivateReply({ text: combinedText });
+      usedCommentReply = true;
     }
-  } else if (params.text) {
-    await sendOne({ text: params.text });
+  } else if (effectiveText) {
+    await sendPrivateReply({ text: effectiveText });
+    usedCommentReply = true;
   }
 
-  if (params.attachmentType && (params.attachmentId || params.attachmentUrl)) {
-    await sendOne({
-      attachment: {
-        type: params.attachmentType,
-        payload: params.attachmentId
-          ? { attachment_id: params.attachmentId }
-          : { url: params.attachmentUrl, is_reusable: true },
-      },
-    });
+  // Instagram DM only supports image, video, audio attachments (not "file"/PDF) and only 1 comment_id Private Reply per comment.
+  if (!isFileAttachment && params.attachmentType && (params.attachmentId || params.attachmentUrl)) {
+    if (!usedCommentReply) {
+      await sendPrivateReply({
+        attachment: {
+          type: params.attachmentType,
+          payload: params.attachmentId
+            ? { attachment_id: params.attachmentId }
+            : { url: params.attachmentUrl, is_reusable: true },
+        },
+      });
+    } else if (params.commenterId) {
+      try {
+        await sendInstagramDM({
+          recipientId: params.commenterId,
+          attachmentType: params.attachmentType,
+          attachmentUrl: params.attachmentUrl,
+          attachmentId: params.attachmentId,
+          pageId: params.pageId,
+          accessToken: params.accessToken,
+        });
+      } catch (attErr: any) {
+        // Fallback: send direct URL text if media attachment or 24h DM window rejects
+        if (params.attachmentUrl) {
+          await sendInstagramDM({
+            recipientId: params.commenterId,
+            messageText: `📎 Attachment: ${params.attachmentUrl}`,
+            pageId: params.pageId,
+            accessToken: params.accessToken,
+          }).catch(() => {
+            console.warn("[funnel] Secondary attachment DM skipped:", attErr?.message);
+          });
+        }
+      }
+    }
   }
 }
 
@@ -257,6 +299,7 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
         await sendCommentPrivateMessages({
           pageId: opts.pageId,
           commentId,
+          commenterId,
           accessToken: opts.accessToken,
           text: unlockedText,
           buttonLabel: opts.buttonLabel,
@@ -375,6 +418,7 @@ export async function processWebhookComment({
     await sendCommentPrivateMessages({
       pageId,
       commentId,
+      commenterId,
       accessToken,
       text: unlockedText,
       buttonLabel: funnel.buttonLabel,

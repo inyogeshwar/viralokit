@@ -45,6 +45,16 @@ export function InstagramPostPreview({
       ? imageUrls
       : ["https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&q=80"];
 
+  const isVideoSrc = (url?: string) => {
+    if (!url) return false;
+    const clean = url.split("?")[0].toLowerCase();
+    return (
+      /\.(mp4|mov|webm|m4v|ogg)$/.test(clean) ||
+      clean.includes("/video/upload/") ||
+      mediaType === "REELS"
+    );
+  };
+
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation();
     setActiveSlide((prev) => (prev > 0 ? prev - 1 : images.length - 1));
@@ -77,11 +87,22 @@ export function InstagramPostPreview({
           {mediaType === "STORIES" ? (
             <div className="relative aspect-[9/16] w-full bg-zinc-950 overflow-hidden flex flex-col justify-between">
               {/* Background Media */}
-              <img
-                src={images[0]}
-                alt="Story Preview"
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+              {imageUrls.length > 0 && isVideoSrc(images[0]) ? (
+                <video
+                  src={images[0]}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                />
+              ) : (
+                <img
+                  src={images[0]}
+                  alt="Story Preview"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-transparent to-black/70 pointer-events-none" />
 
               {/* Top Story Header & Progress Bar */}
@@ -141,11 +162,22 @@ export function InstagramPostPreview({
             /* ==================== 2. REEL PREVIEW (Full 9:16) ==================== */
             <div className="relative aspect-[9/16] w-full bg-zinc-950 overflow-hidden flex flex-col justify-between">
               {/* Reel Media */}
-              <img
-                src={images[0]}
-                alt="Reel Preview"
-                className="absolute inset-0 w-full h-full object-cover"
-              />
+              {imageUrls.length > 0 ? (
+                <video
+                  src={images[0]}
+                  className="absolute inset-0 w-full h-full object-cover"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                />
+              ) : (
+                <img
+                  src={images[0]}
+                  alt="Reel Preview"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 pointer-events-none" />
 
               {/* Reel Top Bar */}

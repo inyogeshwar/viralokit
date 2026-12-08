@@ -161,6 +161,7 @@ export default function CreatePostPage() {
   const [hashtags, setHashtags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string>("");
+  const [locationId, setLocationId] = useState<string>("");
   const [customPrompt, setCustomPrompt] = useState("");
   const [mediaUrlInput, setMediaUrlInput] = useState("");
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -454,21 +455,45 @@ export default function CreatePostPage() {
     }
   };
 
-  const handleAddMediaUrl = () => {
-    const url = mediaUrlInput.trim();
-    if (!url) return;
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+  const handleAddMediaUrl = async () => {
+    const rawUrl = mediaUrlInput.trim();
+    if (!rawUrl) return;
+    if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
       toast.error("Please enter a valid HTTP or HTTPS media URL.");
       return;
     }
-    if (postType === "IMAGE" && images.length >= 1) {
+
+    let finalUrl = rawUrl;
+    setIsUploading(true);
+    try {
+      const res = await fetch("/api/cloudinary/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: rawUrl }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.success && data?.asset?.secureUrl) {
+        finalUrl = data.asset.secureUrl;
+      }
+    } catch {
+      // Keep original direct URL as fallback if CDN mirror fails
+    } finally {
+      setIsUploading(false);
+    }
+
+    if (postType === "REELS" || postType === "STORIES") {
+      setImages([finalUrl]);
+    } else if (postType === "IMAGE" && images.length >= 1) {
       toast.info("Switched to Carousel mode for multiple images.");
       setPostType("CAROUSEL");
+      setImages((prev) => [...prev, finalUrl].slice(0, 10));
+    } else {
+      setImages((prev) => [...prev, finalUrl].slice(0, 10));
     }
-    setImages((prev) => [...prev, url].slice(0, 10));
+
     setMediaUrlInput("");
     setShowUrlInput(false);
-    toast.success("Media URL added to post!");
+    toast.success(finalUrl !== rawUrl ? "Media fetched & synced to CDN!" : "Media URL added!");
   };
 
   // Reordering carousel slides
@@ -671,6 +696,7 @@ export default function CreatePostPage() {
           caption: finalCaption,
           imageUrls: images,
           scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
+          locationId: postType !== "STORIES" && /^\d+$/.test(locationId.trim()) ? locationId.trim() : undefined,
         }),
       });
 
@@ -1114,7 +1140,9 @@ export default function CreatePostPage() {
                               : "border-zinc-700 hover:border-zinc-500 bg-white dark:bg-[#181816]"
                           }`}
                         >
-                          {img.toLowerCase().endsWith(".mp4") || img.toLowerCase().endsWith(".mov") ? (
+                          {postType === "REELS" ||
+                          /\.(mp4|mov|webm|m4v|ogg)$/i.test(img.split("?")[0]) ||
+                          img.includes("/video/upload/") ? (
                             <video src={img} className="w-full h-full object-cover" autoPlay muted loop playsInline />
                           ) : (
                             <img src={img} alt={`Slide ${idx + 1}`} className="w-full h-full object-cover" />
@@ -1193,29 +1221,7 @@ export default function CreatePostPage() {
                   </div>
                 )}
 
-                {/* AI Vision Analysis Trigger Button (Feed & Carousel images only) */}
-                {images.length > 0 && postType !== "STORIES" && postType !== "REELS" && (
-                  <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
-                    <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
-                      <span>Deep visual analysis with Google Gemini Multimodal Vision</span>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleAnalyzeImage}
-                      disabled={isAnalyzing}
-                      className="text-xs gap-1.5 text-[#fc4c02] border-[#fc4c02]/30 hover:bg-[#fc4c02]/10"
-                    >
-                      {isAnalyzing ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Wand2 className="w-3.5 h-3.5 text-[#fc4c02]" />
-                      )}
-                      <span>{isAnalyzing ? "Analyzing..." : "Analyze Image"}</span>
-                    </Button>
-                  </div>
-                )}
+                {/* Media Preview Clean */}
               </div>
 
               {/* AI Image Analysis Breakdown Results */}
@@ -1293,146 +1299,13 @@ export default function CreatePostPage() {
                 </div>
               )}
 
-              {/* AI Caption & Details Studio (Hidden for Stories) */}
+              {/* Clean Caption & Hashtags Studio (Hidden for Stories) */}
               {postType !== "STORIES" && (
               <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e4e4e0] dark:border-white/[0.08]">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-400" />
-                    <h2 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Google Gemini AI Engine</h2>
-                    {userGeminiKey ? (
-                      <span className="text-[10px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full font-medium">
-                        Custom Key Active
-                      </span>
-                    ) : (
-                      <a
-                        href="/settings"
-                        className="text-[10px] text-[#fc4c02] hover:text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2 py-0.5 rounded-full font-medium hover:underline"
-                        title="Add your 100% Free Gemini API key in Settings"
-                      >
-                        + Add Free Key in Settings
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Gemini AI Model Picker */}
-                  <div className="flex items-center gap-1.5 text-xs">
-                    <span className="text-zinc-400 text-[11px]">Model:</span>
-                    <select
-                      value={selectedModel}
-                      onChange={(e) => setSelectedModel(e.target.value)}
-                      className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl px-3 py-1.5 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
-                    >
-                      {modelsData?.freeTextModels?.map((m: any) => (
-                        <option key={m.id} value={m.id} className="bg-[#fafaf9] dark:bg-[#111110]">
-                          {m.name}
-                        </option>
-                      )) || (
-                        <>
-                          <option value="gemini-1.5-flash">Gemini 1.5 Flash (Fast & Free)</option>
-                          <option value="gemini-2.0-flash">Gemini 2.0 Flash (Next-Gen Speed)</option>
-                          <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep Reasoning)</option>
-                        </>
-                      )}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Page Theme / Custom Prompt for 1-Click Gemini Vision */}
-                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623]">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-[#3a3a37] dark:text-zinc-200 flex items-center gap-1.5">
-                      <Wand2 className="w-3.5 h-3.5 text-[#fc4c02]" />
-                      <span>Page Theme / Custom Prompt:</span>
-                    </label>
-                    <span className="text-[10px] text-zinc-500 font-mono">
-                      {images.length > 0 ? "Gemini Multimodal Active" : "Text Prompt"}
-                    </span>
-                  </div>
-                  <input
-                    type="text"
-                    value={customPrompt}
-                    onChange={(e) => setCustomPrompt(e.target.value)}
-                    placeholder="e.g. Aesthetic anime DP / matching PFP, minimal shayari, luxury travel..."
-                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#fc4c02] transition-colors"
-                  />
-                  <p className="text-[10px] text-zinc-500">
-                    Gemini Vision directly scans your image + uses this theme to generate natural, relevant captions (no robotic boilerplate).
-                  </p>
-                </div>
-
-                {/* 26 Proven Hook Formulas (Jake Schincariol Creator Architecture) */}
-                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-[#3a3a37] dark:text-zinc-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
-                      <span>26 Proven Hook Formulas:</span>
-                    </label>
-                    <span className="text-[10px] text-zinc-500 font-mono">
-                      Scored for First 125 Chars
-                    </span>
-                  </div>
-
-                  {/* Formula Selector Dropdown */}
-                  <select
-                    value={selectedHookFormulaId || ""}
-                    onChange={(e) => setSelectedHookFormulaId(e.target.value ? Number(e.target.value) : null)}
-                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
-                  >
-                    <option value="">Auto Hook (AI chooses best formula)</option>
-                    {HOOK_FORMULAS.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        #{f.id} {f.name} ({f.category}) — e.g. "{f.onScreenText}"
-                      </option>
-                    ))}
-                  </select>
-
-                  {/* Popular Quick Pills */}
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {[3, 1, 4, 6, 2, 5, 8, 21].map((id) => {
-                      const f = HOOK_FORMULAS.find((item) => item.id === id);
-                      if (!f) return null;
-                      const isSelected = selectedHookFormulaId === f.id;
-                      return (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setSelectedHookFormulaId(isSelected ? null : f.id)}
-                          className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
-                            isSelected
-                              ? "bg-[#fc4c02]/15 border-[#fc4c02]/60 text-pink-200 font-semibold shadow-sm"
-                              : "bg-zinc-900/60 border-[#e4e4e0] dark:border-[#262623] text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
-                          }`}
-                          title={f.example}
-                        >
-                          #{f.id} {f.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {selectedHookFormulaId && (
-                    <div className="p-2.5 rounded-xl bg-[#fc4c02]/5 border border-[#fc4c02]/20 text-[11px] space-y-1">
-                      <div className="flex items-center justify-between text-[#fc4c02] font-semibold">
-                        <span>Formula: {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.name}</span>
-                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-[#fc4c02]/15 text-pink-200">
-                          {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.category}
-                        </span>
-                      </div>
-                      <p className="text-[#3a3a37] dark:text-zinc-300 font-mono text-[11px]">
-                        Template: {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.template}
-                      </p>
-                      <p className="text-zinc-400 text-[10px]">
-                        Example: "{HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.example}"
-                      </p>
-                    </div>
-                  )}
-                </div>
-
                 {/* Caption Textarea with Character Progress */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs text-zinc-400">
-                    <span className="font-medium">Caption Editor</span>
+                    <span className="font-semibold text-[#0f0f0e] dark:text-white">Caption</span>
                     <span className={caption.length > 2200 ? "text-red-400 font-bold" : "text-zinc-400"}>
                       {caption.length} / 2,200 characters
                     </span>
@@ -1440,133 +1313,26 @@ export default function CreatePostPage() {
                   <textarea
                     value={caption}
                     onChange={(e) => setCaption(e.target.value)}
-                    placeholder="Write your Instagram caption here or click Generate with AI..."
-                    rows={5}
+                    placeholder="Write your Instagram caption here..."
+                    rows={4}
                     className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md p-4 text-xs sm:text-sm text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02] resize-y leading-relaxed"
                   />
                 </div>
 
-                {/* Real-Time 125-Character Feed Window & Hook Scorer */}
-                {caption.trim().length > 0 && (
-                  <div className="rounded-md p-4 bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623] space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-[#0f0f0e] dark:text-white">
-                        <Eye className="w-3.5 h-3.5 text-[#fc4c02]" />
-                        <span>Feed Preview (Before "... more" cutoff):</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono text-zinc-400">
-                          {hookScore.feedCutoffText.length} / 125 chars
-                        </span>
-                        <Badge
-                          variant={
-                            hookScore.grade === "STRONG"
-                              ? "success"
-                              : hookScore.grade === "GOOD"
-                              ? "default"
-                              : "destructive"
-                          }
-                          className="text-[10px] py-0 px-2"
-                        >
-                          Hook Score: {hookScore.score}/100 • {hookScore.grade}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    {/* The exact box representation */}
-                    <div className="p-3 rounded-xl bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]/90 text-xs text-[#3a3a37] dark:text-zinc-200 leading-relaxed font-sans">
-                      <span className="text-[#0f0f0e] dark:text-white font-medium">{hookScore.feedCutoffText}</span>
-                      <span className="text-zinc-500 font-normal"> ... more</span>
-                    </div>
-
-                    {/* Feedback and Warnings */}
-                    {hookScore.dealbreakers.length > 0 ? (
-                      <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 flex items-start gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                        <span>{hookScore.dealbreakers[0]}</span>
-                      </div>
-                    ) : hookScore.suggestions.length > 0 ? (
-                      <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-                        <Info className="w-3 h-3 text-blue-400 shrink-0" />
-                        <span>Tip: {hookScore.suggestions[0]}</span>
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-emerald-400 flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3 h-3 shrink-0" />
-                        <span>Hook is concrete and primed for high feed click-through!</span>
-                      </p>
-                    )}
+                {/* Optional Location Tag (Meta location_id) */}
+                <div className="space-y-1.5 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.08]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-[#3a3a37] dark:text-zinc-300">Location ID (Optional)</span>
+                    <span className="text-[10px] text-zinc-500">Numeric Meta Place Page ID</span>
                   </div>
-                )}
-
-                {/* Quick AI Action Modifiers */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => handleGenerateCaption("generate")}
-                    disabled={isGeneratingCaption}
-                    className="bg-[#fc4c02] hover:bg-[#e04300] text-white text-xs h-9 px-4 rounded-md gap-2 font-medium cursor-pointer"
-                  >
-                    {isGeneratingCaption ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Wand2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>{images.length > 0 ? "Generate with Gemini Vision" : "Generate with AI"}</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={handleHumanize}
-                    disabled={!caption}
-                    className="text-xs h-9 px-3.5 rounded-xl gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 cursor-pointer"
-                    title="Clean AI giveaway vocabulary (delve, elevate, tapestry) and em dashes"
-                  >
-                    <Sparkles className="w-3 h-3 text-emerald-400" />
-                    <span>Humanize (Anti-Slop)</span>
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleGenerateCaption("shorten")}
-                    disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
-                  >
-                    Shorten
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleGenerateCaption("improve")}
-                    disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
-                  >
-                    Improve
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleGenerateCaption("add_cta")}
-                    disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
-                  >
-                    Add CTA
-                  </Button>
-
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleGenerateCaption("add_hashtags")}
-                    disabled={isGeneratingCaption}
-                    className="text-xs h-9 px-3 rounded-xl gap-1 bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
-                  >
-                    <Hash className="w-3 h-3 text-[#fc4c02]" />
-                    AI Hashtags
-                  </Button>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={locationId}
+                    onChange={(e) => setLocationId(e.target.value.replace(/[^\d]/g, ""))}
+                    placeholder="e.g. 7640348500 (from Facebook Place Page)"
+                    className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
+                  />
                 </div>
 
                 {/* Interactive Hashtag Manager */}

@@ -167,7 +167,7 @@ export async function GET(request: NextRequest) {
       longLivedToken = exchangeData.access_token;
       expiresIn = exchangeData.expires_in || 5184000;
 
-      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=id,name,access_token,instagram_business_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
+      const accountsUrl = `${getMetaGraphUrl("me/accounts")}?fields=id,name,access_token,instagram_business_account{id,username,profile_picture_url},connected_instagram_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
         longLivedToken
       )}`;
       const accountsRes = await fetch(accountsUrl);
@@ -175,12 +175,13 @@ export async function GET(request: NextRequest) {
 
       if (accountsData.data && Array.isArray(accountsData.data)) {
         for (const page of accountsData.data) {
-          if (page.instagram_business_account?.id) {
+          const igNode = page.instagram_business_account || page.connected_instagram_account;
+          if (igNode?.id) {
             igAccount = {
-              id: String(page.instagram_business_account.id),
-              professionalId: String(page.instagram_business_account.id),
-              username: page.instagram_business_account.username,
-              profile_picture_url: page.instagram_business_account.profile_picture_url || null,
+              id: String(igNode.id),
+              professionalId: String(igNode.id),
+              username: igNode.username,
+              profile_picture_url: igNode.profile_picture_url || null,
               pageId: page.id ? String(page.id) : null,
               pageName: page.name || null,
               pageAccessToken: page.access_token || null,
@@ -188,11 +189,50 @@ export async function GET(request: NextRequest) {
             break;
           }
         }
+
+        // If user already has an Instagram Login row and Facebook returned a Page without instagram_business_account,
+        // attach the Facebook Page credentials to their existing connected IG account.
+        if (!igAccount && accountsData.data.length > 0) {
+          const firstPage = accountsData.data[0];
+          const supabaseCheck = await createClient();
+          const { data: currentRow } = await supabaseCheck
+            .from("instagram_accounts")
+            .select("instagram_user_id, username, profile_picture_url")
+            .eq("user_id", user.id)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (currentRow?.instagram_user_id && firstPage?.id) {
+            igAccount = {
+              id: String(currentRow.instagram_user_id),
+              username: currentRow.username || undefined,
+              profile_picture_url: currentRow.profile_picture_url || null,
+              pageId: String(firstPage.id),
+              pageName: firstPage.name || null,
+              pageAccessToken: firstPage.access_token || null,
+            };
+          }
+        }
+      }
+
+      if (!igAccount) {
+        console.warn(
+          "[OAuth Callback] Facebook me/accounts returned no linked IG account:",
+          JSON.stringify({
+            pagesCount: Array.isArray(accountsData?.data) ? accountsData.data.length : 0,
+            error: accountsData?.error?.message || null,
+          })
+        );
       }
     }
 
     if (!igAccount || !isValidMetaId(igAccount.id)) {
-      return redirectWithClearedState(`${origin}/settings?error=No+connected+Instagram+Professional+account+found`);
+      return redirectWithClearedState(
+        `${origin}/settings?error=${encodeURIComponent(
+          "No Facebook Page linked to an Instagram Professional account was returned. In Facebook Login, select your Page and ensure your Instagram is linked to that Page."
+        )}`
+      );
     }
 
     // 4. Save to Database (strictly scoped to authenticated user)

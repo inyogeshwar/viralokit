@@ -12,6 +12,7 @@ const publishSchema = z.object({
   caption: z.string().max(2200).default(""),
   imageUrls: z.array(z.string().url().max(2000)).min(1).max(10),
   scheduledFor: z.string().datetime().optional(),
+  locationId: z.string().regex(/^\d+$/, "Location ID must be numeric").optional(),
 });
 
 export const dynamic = "force-dynamic";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { mediaType, caption, imageUrls, scheduledFor } = validated.data;
+    const { mediaType, caption, imageUrls, scheduledFor, locationId } = validated.data;
 
     // Security Problem #3 & #8: SSRF validation for all image URLs
     for (const url of imageUrls) {
@@ -102,7 +103,7 @@ export async function POST(request: Request) {
       if (imageUrls.length < 1) {
         return NextResponse.json({ error: "Single image post requires 1 image URL." }, { status: 400 });
       }
-      result = await publishSingleImage(imageUrls[0], caption, credentials.instagramUserId, credentials.accessToken);
+      result = await publishSingleImage(imageUrls[0], caption, credentials.instagramUserId, credentials.accessToken, locationId);
     } else if (mediaType === "CAROUSEL") {
       if (imageUrls.length < 2 || imageUrls.length > 10) {
         return NextResponse.json(
@@ -110,12 +111,12 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      result = await publishCarousel(imageUrls, caption, credentials.instagramUserId, credentials.accessToken);
+      result = await publishCarousel(imageUrls, caption, credentials.instagramUserId, credentials.accessToken, locationId);
     } else if (mediaType === "REELS") {
       if (imageUrls.length < 1) {
         return NextResponse.json({ error: "Reel requires 1 video URL." }, { status: 400 });
       }
-      result = await publishReel(imageUrls[0], caption, credentials.instagramUserId, credentials.accessToken);
+      result = await publishReel(imageUrls[0], caption, credentials.instagramUserId, credentials.accessToken, locationId);
     } else if (mediaType === "STORIES") {
       if (imageUrls.length < 1) {
         return NextResponse.json({ error: "Story requires 1 media URL." }, { status: 400 });

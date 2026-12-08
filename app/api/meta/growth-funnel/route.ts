@@ -232,6 +232,87 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, rule: data });
     }
 
+    if (action === "update_rule") {
+      const {
+        ruleId,
+        keyword,
+        excludedKeywords,
+        publicReplyTemplate,
+        publicReplyVariations,
+        requireFollow = true,
+        followGateMessage,
+        unlockedContentText,
+        buttonLabel,
+        buttonUrl,
+        attachmentType,
+        attachmentUrl,
+        targetMediaId,
+        targetMediaCaption,
+        targetMediaPermalink,
+        funnelType = "keyword",
+      } = body;
+
+      if (!ruleId || typeof ruleId !== "string") {
+        return NextResponse.json({ error: "ruleId is required." }, { status: 400 });
+      }
+      if (!keyword || !unlockedContentText) {
+        return NextResponse.json(
+          { error: "Trigger keyword and DM message are required." },
+          { status: 400 }
+        );
+      }
+      if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
+        return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
+      }
+      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
+        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      }
+      if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
+        return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      }
+
+      const cleanVariations = Array.isArray(publicReplyVariations)
+        ? publicReplyVariations.map((v: any) => String(v || "").trim()).filter(Boolean).slice(0, 3)
+        : [];
+
+      const supabase = await createClient();
+      const updateData: any = {
+        keyword: keyword.trim().toUpperCase(),
+        excluded_keywords: excludedKeywords ? String(excludedKeywords).trim() : null,
+        public_reply_template: cleanVariations[0] || publicReplyTemplate || null,
+        public_reply_variations: cleanVariations,
+        require_follow: requireFollow,
+        follow_gate_message: followGateMessage,
+        unlocked_content_text: unlockedContentText,
+        button_label: buttonLabel ? String(buttonLabel).trim().slice(0, 20) : null,
+        button_url: buttonUrl ? String(buttonUrl).trim() : null,
+        attachment_type: attachmentType || null,
+        attachment_url: attachmentUrl || null,
+        target_media_id: targetMediaId || null,
+        target_media_caption: targetMediaCaption || null,
+        target_media_permalink: targetMediaPermalink || null,
+        funnel_type: funnelType || (targetMediaId ? "wishlink" : "keyword"),
+        updated_at: new Date().toISOString(),
+      };
+
+      const { data, error } = await supabase
+        .from("growth_funnels")
+        .update(updateData)
+        .eq("id", ruleId)
+        .eq("user_id", user.id)
+        .select()
+        .single();
+
+      if (error || !data) {
+        return NextResponse.json(
+          { error: sanitizeErrorMessage(error, "Failed to update automation rule.") },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ success: true, rule: data });
+    }
+
     if (action === "toggle_rule") {
       const { ruleId, isActive } = body;
       if (!ruleId || typeof ruleId !== "string" || typeof isActive !== "boolean") {
