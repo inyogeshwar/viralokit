@@ -8,6 +8,7 @@ import {
   Sparkles,
   Layers,
   Image as ImageIcon,
+  Film,
   Trash2,
   MoveLeft,
   MoveRight,
@@ -334,6 +335,20 @@ export default function CreatePostPage() {
     if ((effectivePostType === "REELS" || effectivePostType === "STORIES" || effectivePostType === "IMAGE") && fileList.length > 1) {
       toast.error(`Only 1 file can be uploaded for ${effectivePostType}.`);
       return;
+    }
+
+    if (effectivePostType === "REELS") {
+      const f = fileList[0];
+      if (!f.type.startsWith("video/") && !/\.(mp4|mov|webm|m4v)$/i.test(f.name)) {
+        toast.error("Instagram Reels only support video files (MP4, MOV).");
+        return;
+      }
+    } else if (effectivePostType === "IMAGE" || effectivePostType === "CAROUSEL") {
+      const hasVideo = fileList.some((f) => f.type.startsWith("video/") || /\.(mp4|mov|webm|m4v)$/i.test(f.name));
+      if (hasVideo) {
+        toast.error("Feed posts & Carousels support images only. Switch to Reels or Stories for video.");
+        return;
+      }
     }
 
     // 1. INSTANT LOCAL PREVIEWS: Shows thumbnails in editor & Live Phone Preview IMMEDIATELY!
@@ -896,7 +911,7 @@ export default function CreatePostPage() {
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
-                      <ImageIcon className="w-3.5 h-3.5" />
+                      <Film className="w-3.5 h-3.5" />
                       <span>Reels (9:16)</span>
                     </button>
 
@@ -918,15 +933,15 @@ export default function CreatePostPage() {
                   </div>
                 </div>
 
-                {/* Aspect Ratio Selector Pills (hidden for Stories — always 9:16) */}
-                {postType !== "STORIES" && (
+                {/* Aspect Ratio Selector Pills (only for Feed Single & Carousel — 1:1 & 4:5) */}
+                {postType !== "STORIES" && postType !== "REELS" && (
                   <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
                     <span className="text-zinc-400 text-xs font-medium flex items-center gap-1.5">
                       <Sliders className="w-3.5 h-3.5 text-zinc-500" />
                       Preview Aspect Ratio:
                     </span>
                     <div className="flex items-center gap-2">
-                      {(["1:1", "4:5", "9:16"] as const).map((ratio) => (
+                      {(["1:1", "4:5"] as const).map((ratio) => (
                         <button
                           key={ratio}
                           onClick={() => setAspectRatio(ratio)}
@@ -938,7 +953,6 @@ export default function CreatePostPage() {
                         >
                           {ratio === "1:1" && "1:1 Square"}
                           {ratio === "4:5" && "4:5 Portrait"}
-                          {ratio === "9:16" && "9:16 Story"}
                         </button>
                       ))}
                     </div>
@@ -980,14 +994,21 @@ export default function CreatePostPage() {
                     {isUploading
                       ? "Syncing slides to Cloudinary CDN..."
                       : images.length > 0
-                      ? "Add more slides (Drag & Drop or Browse)"
+                      ? postType === "CAROUSEL"
+                        ? "Add more slides (Drag & Drop or Browse)"
+                        : "Replace media (Drag & Drop or Browse)"
+                      : postType === "REELS"
+                      ? "Drag and drop your Reel video here"
                       : "Drag and drop your media here"}
                   </p>
                   <p className="text-[11px] text-zinc-400 mt-1">
-                    Supports JPG, PNG, WEBP, MP4
-                    {postType === "CAROUSEL" && " • Select 2 to 10 images for carousel"}
-                    {postType === "REELS" && " • Select 1 video for reels"}
-                    {postType === "STORIES" && " • Select 1 image or video for stories"}
+                    {postType === "REELS"
+                      ? "Supports MP4, MOV (9:16 vertical video) • Select 1 video for Reels"
+                      : postType === "STORIES"
+                      ? "Supports JPG, PNG, WEBP, MP4 • Select 1 image or video for Stories"
+                      : postType === "CAROUSEL"
+                      ? "Supports JPG, PNG, WEBP • Select 2 to 10 images for Carousel"
+                      : "Supports JPG, PNG, WEBP • Select 1 image for Single Post"}
                   </p>
                   <Button
                     type="button"
@@ -1043,7 +1064,15 @@ export default function CreatePostPage() {
                   <div className="space-y-2 pt-2 border-t border-zinc-800/80">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-zinc-400 flex items-center gap-2">
-                        <span>{postType === "CAROUSEL" ? "Slides:" : "Selected Image:"}</span>
+                        <span>
+                          {postType === "CAROUSEL"
+                            ? "Slides:"
+                            : postType === "REELS"
+                            ? "Selected Video:"
+                            : postType === "STORIES"
+                            ? "Selected Media:"
+                            : "Selected Image:"}
+                        </span>
                         {isUploading && (
                           <span className="text-[10px] text-[#fc4c02] font-normal animate-pulse flex items-center gap-1">
                             <Loader2 className="w-2.5 h-2.5 animate-spin" />
@@ -1164,8 +1193,8 @@ export default function CreatePostPage() {
                   </div>
                 )}
 
-                {/* AI Vision Analysis Trigger Button (Feed/Carousel/Reels only) */}
-                {images.length > 0 && postType !== "STORIES" && (
+                {/* AI Vision Analysis Trigger Button (Feed & Carousel images only) */}
+                {images.length > 0 && postType !== "STORIES" && postType !== "REELS" && (
                   <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
                     <div className="text-xs text-zinc-400 flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
@@ -1762,6 +1791,8 @@ export default function CreatePostPage() {
                       ? "Syncing Slides to Cloudinary CDN..."
                       : postType === "STORIES"
                       ? scheduledFor ? "Schedule Story" : "Publish Story"
+                      : postType === "REELS"
+                      ? scheduledFor ? "Schedule Reel" : "Publish Reel"
                       : postType === "CAROUSEL"
                       ? scheduledFor ? `Schedule Carousel (${images.length} slides)` : `Publish Carousel (${images.length} slides)`
                       : scheduledFor ? "Schedule to Instagram" : "Publish to Instagram"}
