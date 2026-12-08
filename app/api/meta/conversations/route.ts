@@ -15,13 +15,23 @@ export async function GET(request: Request) {
     }
 
     const credentials = await getUserInstagramCredentials(user.id);
+    const dmToken = credentials?.pageAccessToken || credentials?.accessToken;
+    const dmPageOrIgId = credentials?.pageId || credentials?.instagramUserId;
 
-    if (!credentials || !credentials.pageAccessToken || !credentials.pageId) {
+    if (!credentials || !dmToken || !dmPageOrIgId) {
       return NextResponse.json(
-        { error: "Meta credentials or Page ID not configured." },
+        { error: "No Instagram account connected. Connect your account first." },
         { status: 400 }
       );
     }
+
+    const accountIds = Array.from(
+      new Set(
+        [credentials.instagramUserId, credentials.igProfessionalId, credentials.igScopedId].filter(
+          (id): id is string => Boolean(id)
+        )
+      )
+    );
 
     const { searchParams } = new URL(request.url);
     const conversationId = searchParams.get("conversationId");
@@ -36,26 +46,28 @@ export async function GET(request: Request) {
       const messages = await getConversationMessages({
         conversationId,
         limit,
-        accessToken: credentials.pageAccessToken,
+        accessToken: dmToken,
       });
       return NextResponse.json({
         messages,
         myId: credentials.instagramUserId,
+        accountIds,
         myUsername: credentials.username,
       });
     }
 
     const conversations = await getConversations({
       limit,
-      pageId: credentials.pageId,
-      accessToken: credentials.pageAccessToken,
+      pageId: dmPageOrIgId,
+      accessToken: dmToken,
     });
 
     return NextResponse.json({
       conversations,
       myId: credentials.instagramUserId,
+      accountIds,
       myUsername: credentials.username,
-      pageId: credentials.pageId,
+      pageId: dmPageOrIgId,
     });
   } catch (err: any) {
     console.error("[Conversations API Error]:", err);

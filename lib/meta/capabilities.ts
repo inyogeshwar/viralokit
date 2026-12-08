@@ -60,43 +60,34 @@ export async function detectAccountCapabilities(
     followersCount = typeof profileData.followers_count === "number" ? profileData.followers_count : null;
     mediaCount = typeof profileData.media_count === "number" ? profileData.media_count : null;
 
-    // 2. Check publishing capabilities & limits
-    try {
-      const limitTarget = isIg ? "me/content_publishing_limit" : `${userId}/content_publishing_limit`;
-      const limitUrl = `${getMetaGraphUrl(limitTarget, accessToken)}?fields=quota_usage,config&access_token=${encodeURIComponent(accessToken)}`;
-      const limitRes = await fetch(limitUrl);
-      const limitData = await limitRes.json();
+    // 2 & 3. Check publishing limits & insights in parallel for fast response
+    const limitTarget = isIg ? "me/content_publishing_limit" : `${userId}/content_publishing_limit`;
+    const limitUrl = `${getMetaGraphUrl(limitTarget, accessToken)}?fields=quota_usage,config&access_token=${encodeURIComponent(accessToken)}`;
+    const insightsTarget = isIg ? "me/insights" : `${userId}/insights`;
+    const insightsTestUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=day&access_token=${encodeURIComponent(accessToken)}`;
 
-      if (limitRes.ok && !limitData.error) {
-        canPublish = true;
-        canPublishCarousel = true;
-        if (limitData.data && limitData.data[0]) {
-          publishingLimit = {
-            quotaUsage: limitData.data[0].quota_usage ?? 0,
-            configType: limitData.data[0].config?.quota_total ? `Max ${limitData.data[0].config.quota_total}/day` : undefined,
-          };
-        }
-      } else {
-        // If content_publishing_limit is not available, check basic permissions
-        canPublish = true;
-        canPublishCarousel = true;
+    const [limitProbe, insightsProbe] = await Promise.allSettled([
+      fetch(limitUrl).then(async (r) => ({ ok: r.ok, data: await r.json() })),
+      fetch(insightsTestUrl).then(async (r) => ({ ok: r.ok, data: await r.json() })),
+    ]);
+
+    if (limitProbe.status === "fulfilled" && limitProbe.value.ok && !limitProbe.value.data?.error) {
+      canPublish = true;
+      canPublishCarousel = true;
+      const limitData = limitProbe.value.data;
+      if (limitData.data && limitData.data[0]) {
+        publishingLimit = {
+          quotaUsage: limitData.data[0].quota_usage ?? 0,
+          configType: limitData.data[0].config?.quota_total ? `Max ${limitData.data[0].config.quota_total}/day` : undefined,
+        };
       }
-    } catch {
+    } else {
       canPublish = true;
       canPublishCarousel = true;
     }
 
-    // 3. Check insights capability
-    try {
-      const insightsTarget = isIg ? "me/insights" : `${userId}/insights`;
-      const insightsTestUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=day&access_token=${encodeURIComponent(accessToken)}`;
-      const insightsRes = await fetch(insightsTestUrl);
-      const insightsData = await insightsRes.json();
-      if (insightsRes.ok && !insightsData.error) {
-        canFetchInsights = true;
-      }
-    } catch {
-      canFetchInsights = false;
+    if (insightsProbe.status === "fulfilled" && insightsProbe.value.ok && !insightsProbe.value.data?.error) {
+      canFetchInsights = true;
     }
 
     // 4. Deletion capability:

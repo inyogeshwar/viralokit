@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/lib/config";
-import { processWebhookComment } from "@/lib/meta/funnel";
-import { getTenantCredentialsByMetaId } from "@/lib/meta/user-account";
+import { processWebhookComment, checkUserFollowsAccount } from "@/lib/meta/funnel";
+import { sendButtonTemplate, sendInstagramDM } from "@/lib/meta/messaging";
+import { getTenantCredentialsByMetaId, UserMetaCredentials } from "@/lib/meta/user-account";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
 
@@ -53,9 +54,69 @@ function verifyMetaSignature(rawBody: string, signature: string | null): boolean
   });
 }
 
+function isSelfMetaId(id: string | undefined | null, credentials: UserMetaCredentials): boolean {
+  if (!id) return false;
+  const s = String(id);
+  return (
+    s === credentials.instagramUserId ||
+    Boolean(credentials.igProfessionalId && s === credentials.igProfessionalId) ||
+    Boolean(credentials.igScopedId && s === credentials.igScopedId)
+  );
+}
+
+function matchesTriggerText(input: string, keyword: string): boolean {
+  const cleanInput = input.trim().toLowerCase();
+  const cleanKeyword = keyword.trim().toLowerCase();
+  if (!cleanInput || !cleanKeyword) return false;
+  if (cleanInput.includes(cleanKeyword)) return true;
+  // Support payload tokens such as GET_FREE_GUIDE matching keyword GUIDE
+  const tokens = cleanInput.split(/[^a-z0-9]+/).filter(Boolean);
+  return tokens.includes(cleanKeyword);
+}
+
+async function deliverFunnelDmToUser({
+  funnel,
+  recipientId,
+  pageId,
+  accessToken,
+}: {
+  funnel: any;
+  recipientId: string;
+  pageId: string;
+  accessToken: string;
+}) {
+  const unlockedText = String(funnel.unlocked_content_text || "").replace(/\{username\}/gi, "there");
+  if (funnel.button_label && funnel.button_url) {
+    try {
+      await sendButtonTemplate({
+        recipientId,
+        text: unlockedText || "Here is your link!",
+        buttons: [{ type: "web_url", title: funnel.button_label, url: funnel.button_url }],
+        pageId,
+        accessToken,
+      });
+      return;
+    } catch {
+      const combined = unlockedText
+        ? `${unlockedText}\n\n🔗 ${funnel.button_label}: ${funnel.button_url}`
+        : `${funnel.button_label}: ${funnel.button_url}`;
+      await sendInstagramDM({ recipientId, messageText: combined, pageId, accessToken });
+      return;
+    }
+  }
+  await sendInstagramDM({
+    recipientId,
+    messageText: unlockedText,
+    attachmentType: funnel.attachment_type || undefined,
+    attachmentUrl: funnel.attachment_url || undefined,
+    pageId,
+    accessToken,
+  });
+}
+
 /**
  * Meta Webhooks Real-Time Event Receiver (POST)
- * Handles incoming Instagram comments and messages 24/7 in the cloud without needing a PC.
+ * Handles incoming Instagram comments and DM interactions 24/7.
  */
 export async function POST(request: Request) {
   try {
@@ -85,72 +146,57 @@ export async function POST(request: Request) {
         continue;
       }
 
+      // Load active creator-owned rules once per entry
+      let funnels: any[] = [];
+      let supabase: ReturnType<typeof createServiceRoleClient> | null = null;
+      try {
+        supabase = createServiceRoleClient();
+        const { data } = await supabase
+          .from("growth_funnels")
+          .select("*")
+          .eq("instagram_account_id", credentials.instagramUserId)
+          .eq("is_active", true)
+          .order("created_at", { ascending: false });
+        if (data && data.length > 0) {
+          funnels = data;
+        }
+      } catch (dbErr) {
+        console.warn("[Meta Webhook] growth_funnels query failed:", dbErr);
+      }
+
       // 1. Changes (e.g. comments on posts/reels)
       const changes = entry.changes || [];
       for (const change of changes) {
-        if (change.field === "comments") {
+        if (change.field === "comments" && funnels.length > 0) {
           const value = change.value;
           const commentId = value?.id || value?.comment_id;
           const commentText = value?.text || "";
           const commenterUsername = value?.from?.username || "creator";
           const commenterId = value?.from?.id;
-          const mediaId = value?.media?.id || commentId;
+          const mediaId = value?.media?.id ? String(value.media.id) : null;
 
           if (!commentId) continue;
 
           // Don't auto-process our own comments
           if (
             (credentials.username && commenterUsername === credentials.username) ||
-            (commenterId && String(commenterId) === credentials.instagramUserId)
+            isSelfMetaId(commenterId, credentials)
           ) {
             continue;
           }
 
-          // Check database growth_funnels via privileged service role client
-          let funnels: any[] = [];
-          let supabase: ReturnType<typeof createServiceRoleClient> | null = null;
-          try {
-            supabase = createServiceRoleClient();
-            const { data } = await supabase
-              .from("growth_funnels")
-              .select("*")
-              .eq("instagram_account_id", credentials.instagramUserId)
-              .eq("is_active", true);
-            if (data && data.length > 0) {
-              funnels = data;
-            }
-          } catch (dbErr) {
-            console.warn("[Meta Webhook] growth_funnels query failed:", dbErr);
-          }
-
-          if (funnels.length === 0) {
-            // Default built-in smart funnel if someone comments LINK, GUIDE, or SEND
-            funnels = [
-              {
-                keyword: "link",
-                publicReplyTemplate: "Sent you the link in DM! 📩 Check your inbox @{username}!",
-                requireFollow: true,
-                followGateMessage: "Hey @{username}! 👋 Follow our account first to unlock this link! Once followed, reply DONE 🚀",
-                unlockedContentText: `Here is your exclusive link: ${config.app.url} 🚀 Enjoy!`,
-              },
-              {
-                keyword: "guide",
-                publicReplyTemplate: "I just sent the guide to your DM @{username}! 🎁",
-                requireFollow: true,
-                followGateMessage: "Hey @{username}! 👋 Follow our account first to unlock the free guide! Once followed, reply DONE 🎁",
-                unlockedContentText: `Here is your guide: ${config.app.url} 🚀 Enjoy!`,
-              },
-            ];
-          }
-
           for (const funnel of funnels) {
-            // Wishlink specific post matching:
-            // If the rule has target_media_id, only trigger if comment is on THAT post
-            if (funnel.target_media_id && funnel.target_media_id !== "NEXT_POST" && mediaId && String(funnel.target_media_id) !== String(mediaId)) {
+            // Specific post matching when target_media_id is bound to a specific media ID
+            if (
+              funnel.target_media_id &&
+              funnel.target_media_id !== "NEXT_POST" &&
+              mediaId &&
+              String(funnel.target_media_id) !== mediaId
+            ) {
               continue;
             }
 
-            if (commentText.toLowerCase().includes(funnel.keyword.toLowerCase())) {
+            if (commentText.toLowerCase().includes(String(funnel.keyword || "").toLowerCase())) {
               // Skip if Meta retried a webhook we already logged for this funnel + comment
               if (supabase && funnel.id && !String(funnel.id).startsWith("default-")) {
                 const { data: alreadyLogged } = await supabase
@@ -211,6 +257,137 @@ export async function POST(request: Request) {
               break; // Only trigger one matching funnel per comment
             }
           }
+        }
+      }
+
+      // 2. Direct Messaging Events (Ice Breaker taps, Postbacks & Follow-Gate "DONE" replies)
+      const messagingEvents = entry.messaging || [];
+      for (const event of messagingEvents) {
+        if (!event || event.message?.is_echo) continue;
+        const senderId = event.sender?.id ? String(event.sender.id) : "";
+        if (!senderId || isSelfMetaId(senderId, credentials)) continue;
+
+        const postbackPayload = event.postback?.payload ? String(event.postback.payload) : "";
+        const quickReplyPayload = event.message?.quick_reply?.payload ? String(event.message.quick_reply.payload) : "";
+        const dmText = event.message?.text ? String(event.message.text) : "";
+        const eventKey = event.message?.mid
+          ? `dm_${event.message.mid}`
+          : postbackPayload
+          ? `pb_${senderId}_${postbackPayload}_${event.timestamp || ""}`
+          : "";
+
+        if (funnels.length === 0) continue;
+
+        const normalizedDm = dmText.trim().toLowerCase();
+        const isFollowDoneConfirmation =
+          !postbackPayload &&
+          ["done", "followed", "following", "i followed", "checked"].includes(normalizedDm);
+
+        if (isFollowDoneConfirmation) {
+          const check = await checkUserFollowsAccount(senderId, tokenForDm);
+          // Match the most recent active rule (or previously gated rule for this commenter)
+          let targetFunnel = funnels.find((f) => f.require_follow) || funnels[0];
+          if (supabase) {
+            const { data: lastGateLog } = await supabase
+              .from("funnel_logs")
+              .select("funnel_id")
+              .eq("commenter_id", senderId)
+              .eq("status", "FOLLOW_GATE_SENT")
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .maybeSingle();
+            if (lastGateLog?.funnel_id) {
+              const matchedRule = funnels.find((f) => f.id === lastGateLog.funnel_id);
+              if (matchedRule) targetFunnel = matchedRule;
+            }
+          }
+
+          if (!check.isFollowing) {
+            const gatePrompt =
+              targetFunnel.follow_gate_message ||
+              "Please make sure you're following our account first, then reply DONE to unlock your link! 🎁";
+            await sendInstagramDM({
+              recipientId: senderId,
+              messageText: gatePrompt.replace(/\{username\}/gi, "there"),
+              pageId: targetPageOrIgId,
+              accessToken: tokenForDm,
+            });
+            continue;
+          }
+
+          await deliverFunnelDmToUser({
+            funnel: targetFunnel,
+            recipientId: senderId,
+            pageId: targetPageOrIgId,
+            accessToken: tokenForDm,
+          });
+          if (supabase && targetFunnel.id && eventKey) {
+            await supabase.from("funnel_logs").insert({
+              funnel_id: targetFunnel.id,
+              comment_id: eventKey,
+              commenter_username: check.username || null,
+              commenter_id: senderId,
+              status: "UNLOCKED_CONTENT_SENT",
+              is_follower: true,
+            });
+          }
+          continue;
+        }
+
+        const triggerCandidate = postbackPayload || quickReplyPayload || dmText;
+        if (!triggerCandidate) continue;
+
+        const matchingFunnel = funnels.find((f) => matchesTriggerText(triggerCandidate, String(f.keyword || "")));
+        if (!matchingFunnel) continue;
+
+        if (supabase && eventKey) {
+          const { data: alreadyHandled } = await supabase
+            .from("funnel_logs")
+            .select("id")
+            .eq("funnel_id", matchingFunnel.id)
+            .eq("comment_id", eventKey)
+            .limit(1)
+            .maybeSingle();
+          if (alreadyHandled) continue;
+        }
+
+        const needsFollowCheck = Boolean(matchingFunnel.require_follow);
+        let isFollowing = !needsFollowCheck;
+        let senderUsername: string | null = null;
+        if (needsFollowCheck) {
+          const check = await checkUserFollowsAccount(senderId, tokenForDm);
+          isFollowing = check.isFollowing;
+          senderUsername = check.username || null;
+        }
+
+        if (!isFollowing) {
+          const gatePrompt =
+            matchingFunnel.follow_gate_message ||
+            "Hey! 👋 Follow our account first to unlock this resource! Once followed, reply DONE here 🎁";
+          await sendInstagramDM({
+            recipientId: senderId,
+            messageText: gatePrompt.replace(/\{username\}/gi, senderUsername || "there"),
+            pageId: targetPageOrIgId,
+            accessToken: tokenForDm,
+          });
+        } else {
+          await deliverFunnelDmToUser({
+            funnel: matchingFunnel,
+            recipientId: senderId,
+            pageId: targetPageOrIgId,
+            accessToken: tokenForDm,
+          });
+        }
+
+        if (supabase && matchingFunnel.id && eventKey) {
+          await supabase.from("funnel_logs").insert({
+            funnel_id: matchingFunnel.id,
+            comment_id: eventKey,
+            commenter_username: senderUsername,
+            commenter_id: senderId,
+            status: isFollowing ? "UNLOCKED_CONTENT_SENT" : "FOLLOW_GATE_SENT",
+            is_follower: isFollowing,
+          });
         }
       }
     }

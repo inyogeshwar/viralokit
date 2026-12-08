@@ -85,6 +85,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const protectedRoutes = [
+    "/connect",
     "/dashboard",
     "/create",
     "/posts",
@@ -126,6 +127,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/connect/:path*",
     "/dashboard/:path*",
     "/create/:path*",
     "/posts/:path*",

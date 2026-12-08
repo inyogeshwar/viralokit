@@ -38,31 +38,17 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const includeTags = searchParams.get("tags") === "true";
 
-  let iceBreakers: any[] = [];
-  let persistentMenu: any[] = [];
-  let tags: any[] = [];
+  const [ibRes, pmRes, tagsRes] = await Promise.all([
+    manageIceBreakers({ action: "get", pageId, accessToken: token }).catch(() => null),
+    managePersistentMenu({ action: "get", pageId, accessToken: token }).catch(() => null),
+    includeTags
+      ? getTagsAndMentions(credentials.instagramUserId, credentials.accessToken, 12).catch(() => [])
+      : Promise.resolve([]),
+  ]);
 
-  try {
-    const ibRes = await manageIceBreakers({ action: "get", pageId, accessToken: token });
-    iceBreakers = ibRes?.data?.[0]?.ice_breakers || [];
-  } catch {
-    iceBreakers = [];
-  }
-
-  try {
-    const pmRes = await managePersistentMenu({ action: "get", pageId, accessToken: token });
-    persistentMenu = pmRes?.data?.[0]?.persistent_menu?.[0]?.call_to_actions || [];
-  } catch {
-    persistentMenu = [];
-  }
-
-  if (includeTags) {
-    try {
-      tags = await getTagsAndMentions(credentials.instagramUserId, credentials.accessToken, 12);
-    } catch {
-      tags = [];
-    }
-  }
+  const iceBreakers: any[] = ibRes?.data?.[0]?.ice_breakers || [];
+  const persistentMenu: any[] = pmRes?.data?.[0]?.persistent_menu?.[0]?.call_to_actions || [];
+  const tags: any[] = Array.isArray(tagsRes) ? tagsRes : [];
 
   return NextResponse.json({
     connected: true,

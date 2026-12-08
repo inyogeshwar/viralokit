@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       undefined,
       {
         apiKey,
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         maxOutputTokens: 10,
         temperature: 0.1,
       }
@@ -37,8 +37,8 @@ export async function POST(request: Request) {
     if (testReply) {
       return NextResponse.json({
         success: true,
-        message: "Google Gemini API key verified successfully! (Free Tier 15 RPM active)",
-        model: "gemini-3.5-flash",
+        message: "Google Gemini API key verified and active!",
+        model: "gemini-4-hydrogen",
       });
     }
 

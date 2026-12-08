@@ -11,6 +11,23 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        const { data: igAccount } = await supabase
+          .from("instagram_accounts")
+          .select("id")
+          .eq("user_id", user.id)
+          .limit(1)
+          .maybeSingle();
+
+        if (!igAccount) {
+          return NextResponse.redirect(new URL("/connect", requestUrl.origin));
+        }
+      }
+
       return NextResponse.redirect(new URL(next, requestUrl.origin));
     } else {
       console.error("Supabase Auth Callback Error:", error.message);

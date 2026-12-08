@@ -89,7 +89,7 @@ export default function DocsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -99,8 +99,8 @@ export default function DocsPage() {
       {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-pink-500/40 text-pink-400 bg-pink-500/10 gap-1.5 py-1 px-2.5">
-            <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+          <Badge variant="outline" className="border-[#fc4c02]/40 text-[#fc4c02] bg-[#fc4c02]/10 gap-1.5 py-1 px-2.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
             Offline Documentation Archive
           </Badge>
           <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 bg-emerald-500/10 py-1 px-2.5">
@@ -121,7 +121,7 @@ export default function DocsPage() {
               variant="outline"
               size="sm"
               onClick={() => setSelectedDoc(null)}
-              className="border-zinc-800 text-zinc-300 hover:bg-zinc-900 gap-1.5"
+              className="border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-zinc-300 hover:bg-zinc-900 gap-1.5"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>Back to Library</span>
@@ -132,7 +132,7 @@ export default function DocsPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleCopyContent}
-                className="border-zinc-800 text-zinc-300 hover:bg-zinc-900 gap-1.5"
+                className="border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-zinc-300 hover:bg-zinc-900 gap-1.5"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                 <span>{copied ? "Copied" : "Copy Markdown"}</span>
@@ -142,7 +142,7 @@ export default function DocsPage() {
                 href={selectedDoc.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-700 text-white transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#fc4c02] hover:bg-[#e04300] text-white transition-colors"
               >
                 <span>Meta Official Docs</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -150,13 +150,13 @@ export default function DocsPage() {
             </div>
           </div>
 
-          <Card className="bg-zinc-900 border-zinc-800 overflow-hidden">
-            <div className="p-4 border-b border-zinc-800 bg-zinc-950/40 flex items-center justify-between flex-wrap gap-2">
+          <Card className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623] overflow-hidden">
+            <div className="p-4 border-b border-[#e4e4e0] dark:border-[#262623] bg-zinc-950/40 flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h2 className="text-base md:text-lg font-bold text-white">{selectedDoc.title}</h2>
+                <h2 className="text-base md:text-lg font-bold text-[#0f0f0e] dark:text-white">{selectedDoc.title}</h2>
                 <p className="text-[11px] font-mono text-zinc-400 mt-0.5">{selectedDoc.file}</p>
               </div>
-              <Badge variant="outline" className="border-pink-500/30 text-pink-300">
+              <Badge variant="outline" className="border-[#fc4c02]/30 text-[#fc4c02]">
                 {selectedDoc.category}
               </Badge>
             </div>
@@ -164,11 +164,11 @@ export default function DocsPage() {
             <CardContent className="p-4 md:p-6">
               {docLoading ? (
                 <div className="py-12 text-center text-zinc-500 text-xs">
-                  <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-pink-400" />
+                  <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[#fc4c02]" />
                   Loading guide contents...
                 </div>
               ) : (
-                <div className="bg-zinc-950 p-4 md:p-6 rounded-md border border-zinc-800 overflow-x-auto text-xs md:text-sm font-mono text-zinc-300 whitespace-pre-wrap leading-relaxed max-h-[75vh] overflow-y-auto">
+                <div className="bg-[#fafaf9] dark:bg-[#111110] p-4 md:p-6 rounded-md border border-[#e4e4e0] dark:border-[#262623] overflow-x-auto text-xs md:text-sm font-mono text-[#3a3a37] dark:text-zinc-300 whitespace-pre-wrap leading-relaxed max-h-[75vh] overflow-y-auto">
                   {docContent}
                 </div>
               )}
@@ -185,7 +185,7 @@ export default function DocsPage() {
                 placeholder="Search all 70 Meta official guides (e.g. webhooks, carousel, comments, hashtags, limits)..."
                 value={search}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value)}
-                className="pl-9 bg-zinc-900 border-zinc-800 text-zinc-100 placeholder:text-zinc-500"
+                className="pl-9 bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500"
               />
             </div>
 
@@ -196,8 +196,8 @@ export default function DocsPage() {
                   onClick={() => setSelectedCategory(cat)}
                   className={`text-xs py-1.5 px-3 rounded-lg font-medium whitespace-nowrap transition-all shrink-0 ${
                     selectedCategory === cat
-                      ? "bg-pink-600 text-white font-semibold shadow-md shadow-pink-500/20"
-                      : "bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                      ? "bg-[#fc4c02] text-white font-semibold shadow-md shadow-[#fc4c02]/20"
+                      : "bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
                   }`}
                 >
                   {cat}
@@ -209,7 +209,7 @@ export default function DocsPage() {
           {/* Docs Grid */}
           {loading ? (
             <div className="py-12 text-center text-zinc-500 text-xs">
-              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-pink-400" />
+              <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-[#fc4c02]" />
               Indexing official Meta guides...
             </div>
           ) : (
@@ -218,20 +218,20 @@ export default function DocsPage() {
                 <Card
                   key={idx}
                   onClick={() => handleSelectDoc(doc)}
-                  className="bg-zinc-900 border-zinc-800 hover:border-pink-500/50 hover:bg-zinc-900 transition-all cursor-pointer group"
+                  className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02]/50 hover:bg-zinc-900 transition-all cursor-pointer group"
                 >
                   <CardContent className="p-4 flex items-center justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-pink-500/10 border border-pink-500/20 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                        <FileText className="w-4 h-4 text-pink-400" />
+                      <div className="w-8 h-8 rounded-lg bg-[#fc4c02]/10 border border-[#fc4c02]/20 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                        <FileText className="w-4 h-4 text-[#fc4c02]" />
                       </div>
                       <div className="min-w-0 space-y-1">
-                        <h3 className="text-xs md:text-sm font-bold text-white truncate group-hover:text-pink-300 transition-colors">
+                        <h3 className="text-xs md:text-sm font-bold text-[#0f0f0e] dark:text-white truncate group-hover:text-[#fc4c02] transition-colors">
                           {doc.title}
                         </h3>
                         <p className="text-[11px] font-mono text-zinc-400 truncate">{doc.file}</p>
                         <div className="flex items-center gap-2 pt-1">
-                          <Badge variant="outline" className="border-zinc-800 text-[10px] text-zinc-400 px-1.5 py-0">
+                          <Badge variant="outline" className="border-[#e4e4e0] dark:border-[#262623] text-[10px] text-zinc-400 px-1.5 py-0">
                             {doc.category}
                           </Badge>
                           <span className="text-[10px] text-zinc-500">{(doc.size / 1024).toFixed(1)} KB</span>
@@ -239,7 +239,7 @@ export default function DocsPage() {
                       </div>
                     </div>
 
-                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-pink-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-zinc-500 group-hover:text-[#fc4c02] group-hover:translate-x-0.5 transition-all shrink-0" />
                   </CardContent>
                 </Card>
               ))}

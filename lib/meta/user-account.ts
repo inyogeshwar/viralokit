@@ -11,6 +11,8 @@ export interface UserMetaCredentials {
   pageId?: string | null;
   pageName?: string | null;
   pageAccessToken?: string | null;
+  igScopedId?: string | null;
+  igProfessionalId?: string | null;
   threadsUserId?: string | null;
   threadsUsername?: string | null;
   threadsAccessToken?: string | null;
@@ -40,6 +42,8 @@ function mapDbAccountToCredentials(account: any): UserMetaCredentials {
     pageId: caps.page_id || null,
     pageName: caps.page_name || null,
     pageAccessToken: safeDecrypt(caps.page_access_token),
+    igScopedId: caps.ig_scoped_id || null,
+    igProfessionalId: caps.ig_professional_id || null,
     threadsUserId: caps.threads_user_id || null,
     threadsUsername: caps.threads_username || null,
     threadsAccessToken: safeDecrypt(caps.threads_access_token),

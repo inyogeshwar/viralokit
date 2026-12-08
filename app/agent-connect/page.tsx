@@ -104,7 +104,7 @@ export default function AgentConnectPage() {
       : INSTAGRAM_DATA_FIELDS.filter((f) => f.scope === fieldScopeFilter);
 
   return (
-    <div className="flex min-h-screen bg-[#111110] text-[#f5f5f3] font-sans overflow-x-hidden">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -115,28 +115,28 @@ export default function AgentConnectPage() {
         />
 
         <main className="flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full space-y-6">
-          <div className="border-b border-[#262623] pb-5 space-y-1.5">
+          <div className="border-b border-[#e4e4e0] dark:border-[#262623] pb-5 space-y-1.5">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono text-[#fc4c02] uppercase tracking-wider">
               <Plug className="w-3.5 h-3.5" />
               <span>Model Context Protocol · Streamable HTTP</span>
             </div>
-            <h1 className="text-3xl font-normal tracking-[-0.025em] text-[#f5f5f3] font-headline">
+            <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-[#f5f5f3] font-headline">
               Connect ViraloKit to any AI Agent
             </h1>
-            <p className="text-sm text-[#8e8e88] max-w-2xl">
+            <p className="text-sm text-[#6b6b66] dark:text-[#8e8e88] max-w-2xl">
               Use your personal MCP key to connect Claude Code, Cursor, Antigravity, Codex, Dify, or ChatGPT directly to your own Instagram, Threads, Facebook Page, Auto-DM funnels, and Windsor-style metrics.
             </p>
           </div>
 
           {/* 1. API KEY CARD */}
-          <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+          <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-medium text-white flex items-center gap-2">
+                <h2 className="text-base font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <Key className="w-4 h-4 text-[#fc4c02]" />
                   <span>1. Your Personal ViraloKit MCP Key</span>
                 </h2>
-                <p className="text-xs text-[#8e8e88] mt-0.5">
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
                   Scoped strictly to your account ({capabilities?.username ? `@${capabilities.username}` : "connect Instagram first"}). SHA-256 hashed at rest.
                 </p>
               </div>
@@ -176,12 +176,12 @@ export default function AgentConnectPage() {
             </div>
 
             {newlyGeneratedKey && (
-              <div className="p-3.5 rounded-[10px] bg-[#111110] border border-[#1f9d55]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="p-3.5 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#1f9d55]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-[11px] font-mono text-[#34d399] block">
                     Copy this key now — it won&apos;t be displayed again:
                   </span>
-                  <code className="text-xs font-mono text-white break-all">{newlyGeneratedKey}</code>
+                  <code className="text-xs font-mono text-[#0f0f0e] dark:text-white break-all">{newlyGeneratedKey}</code>
                 </div>
                 <Button
                   type="button"
@@ -199,9 +199,9 @@ export default function AgentConnectPage() {
 
           {/* 2. CONFIG SNIPPETS */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-3">
+            <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-white flex items-center gap-2">
+                <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <Terminal className="w-4 h-4 text-[#fc4c02]" />
                   <span>2. MCP Client JSON (Claude Code / Cursor / Antigravity / Codex)</span>
                 </h2>
@@ -221,9 +221,9 @@ export default function AgentConnectPage() {
               </pre>
             </div>
 
-            <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-3">
+            <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-medium text-white flex items-center gap-2">
+                <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#34d399]" />
                   <span>Endpoint &amp; Supported Capabilities (24 Tools)</span>
                 </h2>
@@ -238,24 +238,24 @@ export default function AgentConnectPage() {
                   <span>Copy URL</span>
                 </Button>
               </div>
-              <div className="p-3 rounded-[10px] bg-[#111110] border border-[#262623] font-mono text-xs text-[#fc4c02] break-all">
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] font-mono text-xs text-[#fc4c02] break-all">
                 POST {mcpEndpoint}
               </div>
               <div className="grid grid-cols-2 gap-2 text-[11px] text-[#c9c9c4] pt-1">
-                <div className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623]">
-                  <strong className="text-white block">Publish &amp; Cross-Post</strong>
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Publish &amp; Cross-Post</strong>
                   Photos, Carousels, Reels, Stories, Threads, Facebook Pages
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623]">
-                  <strong className="text-white block">Auto-DM &amp; Basics</strong>
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Auto-DM &amp; Basics</strong>
                   Create/Run Funnels, Button DMs, Ice Breakers, DM Menu
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623]">
-                  <strong className="text-white block">Analytics &amp; Schema</strong>
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Analytics &amp; Schema</strong>
                   Windsor Instagram Fields, Post Insights, Quota Check
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623]">
-                  <strong className="text-white block">Discovery &amp; Comments</strong>
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Discovery &amp; Comments</strong>
                   Competitor Profiles, Hashtags, Hide/Delete Comments
                 </div>
               </div>
@@ -263,18 +263,18 @@ export default function AgentConnectPage() {
           </div>
 
           {/* 3. WINDSOR-STYLE INSTAGRAM DATA FIELDS EXPLORER */}
-          <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+          <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-medium text-white flex items-center gap-2">
+                <h2 className="text-base font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <Database className="w-4 h-4 text-[#fc4c02]" />
                   <span>Instagram Data Fields &amp; Metrics Catalog</span>
                 </h2>
-                <p className="text-xs text-[#8e8e88] mt-0.5">
-                  Normalized Windsor-compatible metrics and dimensions queryable via <code className="font-mono text-white">get_instagram_data_fields</code> and insights tools.
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                  Normalized Windsor-compatible metrics and dimensions queryable via <code className="font-mono text-[#0f0f0e] dark:text-white">get_instagram_data_fields</code> and insights tools.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1 p-1 rounded-full bg-[#111110] border border-[#262623] text-[11px]">
+              <div className="flex flex-wrap gap-1 p-1 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] text-[11px]">
                 {[
                   { id: "all", label: "All" },
                   { id: "account_insights", label: "Account Insights" },
@@ -300,7 +300,7 @@ export default function AgentConnectPage() {
 
             <div className="overflow-x-auto border border-[#262623] rounded-[10px]">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#111110] text-[#8e8e88] font-mono text-[11px] uppercase border-b border-[#262623]">
+                <thead className="bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] font-mono text-[11px] uppercase border-b border-[#e4e4e0] dark:border-[#262623]">
                   <tr>
                     <th className="py-2.5 px-3.5">Field ID</th>
                     <th className="py-2.5 px-3.5">Name</th>
@@ -315,7 +315,7 @@ export default function AgentConnectPage() {
                       <td className="py-2.5 px-3.5 font-mono text-[#fc4c02] whitespace-nowrap">
                         {field.id}
                       </td>
-                      <td className="py-2.5 px-3.5 font-medium text-white whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 font-medium text-[#0f0f0e] dark:text-white whitespace-nowrap">
                         {field.name}
                       </td>
                       <td className="py-2.5 px-3.5">

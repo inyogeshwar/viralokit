@@ -33,7 +33,7 @@ export default function SettingsPage() {
   const [showKey, setShowKey] = useState(false);
   const [isTestingKey, setIsTestingKey] = useState(false);
   const [keyTestedStatus, setKeyTestedStatus] = useState<"idle" | "valid" | "invalid">("idle");
-  const [selectedModel, setSelectedModel] = useState("gemini-2.5-flash");
+  const [selectedModel, setSelectedModel] = useState("gemini-4-hydrogen");
   const [creatorTheme, setCreatorTheme] = useState("Creator Content, Product Storytelling & Reels");
   const [isRefreshingToken, setIsRefreshingToken] = useState(false);
 
@@ -46,11 +46,11 @@ export default function SettingsPage() {
       if (savedTheme) setCreatorTheme(savedTheme);
 
       const savedModel = localStorage.getItem("viralokit_gemini_model");
-      if (savedModel && !["gemini-1.5-flash", "gemini-3.5-flash", "openrouter/free"].includes(savedModel)) {
+      if (savedModel && !["gemini-1.5-flash", "openrouter/free"].includes(savedModel)) {
         setSelectedModel(savedModel);
       } else {
-        setSelectedModel("gemini-2.5-flash");
-        localStorage.setItem("viralokit_gemini_model", "gemini-2.5-flash");
+        setSelectedModel("gemini-4-hydrogen");
+        localStorage.setItem("viralokit_gemini_model", "gemini-4-hydrogen");
       }
 
       const params = new URLSearchParams(window.location.search);
@@ -214,7 +214,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans selection:bg-pink-500 selection:text-white">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -224,34 +224,31 @@ export default function SettingsPage() {
           isConnected={capabilities?.connected}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full space-y-8">
-          <div className="border-b border-zinc-800 pb-6">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-4xl mx-auto w-full space-y-6">
+          <div className="border-b border-[#e4e4e0] dark:border-[#262623] pb-5">
             <div className="flex items-center gap-2 mb-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-pink-400 bg-pink-500/10 border border-pink-500/25 px-2.5 py-0.5 rounded-full">
-                Creator Settings
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#fc4c02]">
+                Workspace Settings
               </span>
-              <span className="text-[11px] text-zinc-500">• Google Gemini & Account</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-headline flex items-center gap-2">
-              Settings & Account
+            <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline">
+              Settings &amp; Connections
             </h1>
-            <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-              Configure your personal Google Gemini API key (Free Tier), Instagram publishing token, and default creator theme.
+            <p className="text-xs sm:text-sm text-[#6b6b66] dark:text-[#8e8e88] mt-1">
+              Manage your Instagram connection, personal Google Gemini key, and default creator style.
             </p>
           </div>
 
           {/* BYOK: Google Gemini API Key Card */}
-          <div className="bg-zinc-900 border border-pink-500/20 rounded-lg p-6 sm:p-7 space-y-5 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-pink-500/5 rounded-full blur-3xl pointer-events-none" />
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
+          <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0] dark:border-[#262623]">
               <div className="space-y-1">
-                <h3 className="text-base font-bold flex items-center gap-2 text-white font-headline">
-                  <Key className="w-5 h-5 text-pink-400" />
+                <h3 className="text-base font-medium flex items-center gap-2 text-[#0f0f0e] dark:text-white font-headline">
+                  <Key className="w-5 h-5 text-[#fc4c02]" />
                   <span>Google Gemini API Key (Bring Your Own Key)</span>
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  Enter your free Gemini API key from Google AI Studio. Stored privately in your browser.
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88]">
+                  Enter your free Gemini API key from Google AI Studio for captions, audits, and auto-replies.
                 </p>
               </div>
               <Badge
@@ -263,39 +260,38 @@ export default function SettingsPage() {
             </div>
 
             <div className="space-y-4 text-xs">
-              <div className="p-3.5 rounded-lg bg-pink-500/5 border border-pink-500/20 text-zinc-300 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-pink-300 flex items-center gap-1.5">
+              <div className="p-3.5 rounded-[10px] bg-[#fc4c02]/5 border border-[#fc4c02]/20 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[#fc4c02] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
-                    100% Free Forever (15 Requests/Min)
+                    Free Tier Supported (Gemini 4 / 3.5 / 2.5)
                   </span>
                   <a
                     href="https://aistudio.google.com/app/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] text-pink-400 hover:text-pink-300 font-semibold underline underline-offset-2"
+                    className="inline-flex items-center gap-1 text-[11px] text-[#fc4c02] hover:underline font-semibold"
                   >
                     <span>Get Free Key at aistudio.google.com</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  Google AI Studio gives every user a free API key with no billing required. Using your own key ensures your requests never run out of credits or get throttled!
+                <p className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88] leading-relaxed">
+                  Using your own key keeps your AI requests isolated and never shares rate limits with other creators.
                 </p>
               </div>
 
-              {/* Key Input Field */}
               <div className="space-y-2">
-                <label className="text-xs text-zinc-200 font-bold flex items-center justify-between">
+                <label className="text-xs text-[#0f0f0e] dark:text-zinc-200 font-semibold flex items-center justify-between">
                   <span>Your Gemini API Key:</span>
                   {keyTestedStatus === "valid" && (
-                    <span className="text-[11px] text-emerald-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-[#1f9d55] dark:text-emerald-400 flex items-center gap-1 font-medium">
                       <CheckCircle2 className="w-3 h-3" />
-                      Key verified & working
+                      Key verified &amp; working
                     </span>
                   )}
                   {keyTestedStatus === "invalid" && (
-                    <span className="text-[11px] text-red-400 flex items-center gap-1 font-medium">
+                    <span className="text-[11px] text-[#e5484d] flex items-center gap-1 font-medium">
                       <AlertCircle className="w-3 h-3" />
                       Verification failed
                     </span>
@@ -310,12 +306,12 @@ export default function SettingsPage() {
                       setKeyTestedStatus("idle");
                     }}
                     placeholder="AIzaSy..."
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3.5 pr-11 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-pink-500 font-mono transition-colors"
+                    className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3.5 pr-11 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder-[#8e8e88] focus:outline-none focus:border-[#fc4c02] font-mono transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowKey(!showKey)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer transition-colors"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#6b6b66] hover:text-[#0f0f0e] dark:hover:text-white cursor-pointer"
                     title={showKey ? "Hide key" : "Show key"}
                   >
                     {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -323,18 +319,17 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Action Buttons for Key */}
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={handleTestKey}
                     disabled={isTestingKey || !geminiApiKey.trim()}
-                    className="text-xs h-9 px-3.5 rounded-md border-zinc-800 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 cursor-pointer gap-1.5"
+                    className="text-xs h-9 px-3.5 gap-1.5"
                   >
-                    {isTestingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5 text-pink-400" />}
+                    {isTestingKey ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5 text-[#fc4c02]" />}
                     <span>{isTestingKey ? "Testing..." : "Test Key"}</span>
                   </Button>
 
@@ -351,7 +346,7 @@ export default function SettingsPage() {
                         setKeyTestedStatus("idle");
                         toast.info("Key cleared.");
                       }}
-                      className="text-xs h-9 px-3 text-zinc-400 hover:text-red-400 cursor-pointer"
+                      className="text-xs h-9 px-3 text-[#6b6b66] hover:text-[#e5484d]"
                     >
                       Clear
                     </Button>
@@ -360,9 +355,10 @@ export default function SettingsPage() {
 
                 <Button
                   size="sm"
+                  variant="accent"
                   onClick={handleSaveGeminiKey}
                   disabled={!geminiApiKey.trim()}
-                  className="text-xs h-9 px-4 rounded-md bg-pink-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold cursor-pointer"
+                  className="text-xs h-9 px-5 font-semibold"
                 >
                   Save Key
                 </Button>
@@ -371,19 +367,19 @@ export default function SettingsPage() {
           </div>
 
           {/* Instagram Account Integration */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 sm:p-7 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+          <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-[#e4e4e0] dark:border-[#262623]">
               <div className="space-y-1">
-                <h3 className="text-base font-bold flex items-center gap-2 text-white font-headline">
-                  <Instagram className="w-5 h-5 text-pink-400" />
-                  <span>Instagram Professional Account</span>
+                <h3 className="text-base font-medium flex items-center gap-2 text-[#0f0f0e] dark:text-white font-headline">
+                  <Instagram className="w-5 h-5 text-[#fc4c02]" />
+                  <span>Instagram Account</span>
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  Connected directly to Meta Graph API v27.0 for publishing and insights.
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88]">
+                  Manage your connected Instagram Creator/Business profile.
                 </p>
               </div>
               <Badge variant={capabilities?.connected ? "success" : "warning"} className="text-[10px] py-1 px-3">
-                {capabilities?.connected ? "Active & Connected" : "Not Connected"}
+                {capabilities?.connected ? "Connected" : "Not Connected"}
               </Badge>
             </div>
 
@@ -394,54 +390,51 @@ export default function SettingsPage() {
             />
 
             {capabilities?.connected ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-950 rounded-lg border border-zinc-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#fafaf9] dark:bg-[#111110] rounded-[12px] border border-[#e4e4e0] dark:border-[#262623]">
                 <div className="text-xs">
-                  <p className="text-zinc-200 font-bold font-headline">Connection Actions</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">Extend your 60-day token or disconnect your account.</p>
+                  <p className="text-[#0f0f0e] dark:text-zinc-200 font-semibold">Connection Actions</p>
+                  <p className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">Extend your token validity or disconnect anytime.</p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={handleRefreshToken}
                     disabled={isRefreshingToken}
-                    className="h-9 px-4 rounded-md text-xs gap-2 border-zinc-800 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="h-9 px-4 text-xs gap-2"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingToken ? "animate-spin text-pink-400" : ""}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingToken ? "animate-spin text-[#fc4c02]" : ""}`} />
                     <span>{isRefreshingToken ? "Extending..." : "Extend Token"}</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={handleDisconnect}
-                    className="h-9 px-4 rounded-md text-xs gap-2 border-red-500/20 bg-red-500/5 hover:bg-red-500/10 text-red-400 cursor-pointer"
+                    className="h-9 px-4 text-xs border-[#e5484d]/30 text-[#e5484d] hover:bg-[#e5484d]/10"
                   >
                     Disconnect
                   </Button>
                 </div>
               </div>
             ) : (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-zinc-950 rounded-lg border border-zinc-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-[#fafaf9] dark:bg-[#111110] rounded-[12px] border border-[#e4e4e0] dark:border-[#262623]">
                 <div className="text-xs">
-                  <p className="text-zinc-200 font-bold font-headline">Connect Instagram Professional Account</p>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Authenticate securely with Meta OAuth to connect your own Instagram Business or Creator account.
+                  <p className="text-[#0f0f0e] dark:text-zinc-200 font-semibold">Connect Instagram Account</p>
+                  <p className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                    Sign in via official Meta OAuth to connect your account.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    onClick={handleConnect}
-                    className="h-9 px-4 rounded-md text-xs gap-2 bg-pink-600 hover:bg-pink-700 text-white cursor-pointer font-bold"
-                  >
+                  <Button variant="accent" onClick={handleConnect} className="h-9 px-4 text-xs gap-2 font-semibold">
                     <Instagram className="w-4 h-4" />
                     Connect Instagram
                   </Button>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => {
-                      window.location.href = "/api/meta/oauth/start?provider=facebook";
+                      window.location.href = "/api/meta/oauth/start?provider=facebook&next=settings";
                     }}
-                    className="h-9 px-4 rounded-md text-xs gap-2 border-zinc-800 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="h-9 px-4 text-xs"
                   >
                     Connect via Facebook + Page
                   </Button>
@@ -451,107 +444,110 @@ export default function SettingsPage() {
           </div>
 
           {/* Creator Theme & Gemini Model Preferences */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 sm:p-7 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+          <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 space-y-5">
+            <div className="flex items-center justify-between pb-4 border-b border-[#e4e4e0] dark:border-[#262623]">
               <div>
-                <h3 className="text-base font-bold flex items-center gap-2 text-white font-headline">
-                  <Palette className="w-5 h-5 text-purple-400" />
-                  <span>Default Page Theme & Gemini Model</span>
+                <h3 className="text-base font-medium flex items-center gap-2 text-[#0f0f0e] dark:text-white font-headline">
+                  <Palette className="w-5 h-5 text-[#fc4c02]" />
+                  <span>Default Niche &amp; AI Model</span>
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Set your page&apos;s primary theme so AI captions automatically match your visual aesthetic.
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                  Personalize AI caption hooks and select your Gemini model.
                 </p>
               </div>
             </div>
 
             <div className="space-y-4 text-xs">
-              {/* Custom Theme Prompt */}
               <div className="space-y-2">
-                <label className="text-xs text-zinc-200 font-bold">Your Account Content Theme / Niche:</label>
+                <label className="text-xs text-[#0f0f0e] dark:text-zinc-200 font-semibold">Your Content Theme / Niche:</label>
                 <input
                   type="text"
                   value={creatorTheme}
                   onChange={(e) => setCreatorTheme(e.target.value)}
-                  placeholder="e.g. Aesthetic DPs, Matching PFPs, Vector Art, Wallpapers"
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-pink-500 font-sans"
+                  placeholder="e.g. Aesthetic DPs, Matching PFPs, Vector Art"
+                  className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3.5 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
                 />
-                <p className="text-[11px] text-zinc-500">
-                  When you generate captions in Studio, Google Gemini will tailor hooks and hashtags to this exact niche.
-                </p>
               </div>
 
-              {/* Active Gemini Model */}
               <div className="space-y-2">
-                <label className="text-xs text-zinc-300 font-medium">Google Gemini Model:</label>
+                <label className="text-xs text-[#0f0f0e] dark:text-zinc-200 font-semibold">Google Gemini Model:</label>
                 <select
                   value={selectedModel}
                   onChange={(e) => setSelectedModel(e.target.value)}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3.5 text-xs text-zinc-200 focus:outline-none focus:border-pink-500 cursor-pointer"
+                  className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3.5 text-xs text-[#0f0f0e] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
                 >
                   {modelsData?.freeTextModels?.map((m: any) => (
-                    <option key={m.id} value={m.id} className="bg-zinc-950">
+                    <option key={m.id} value={m.id}>
                       {m.name}
                     </option>
                   )) || (
                     <>
-                      <option value="gemini-2.5-flash">Gemini 2.5 Flash (Fast & Free — Recommended)</option>
-                      <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite (Ultra-Fast, High Quota)</option>
-                      <option value="gemini-flash-latest">Gemini Flash Latest (Active Release)</option>
+                      <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Fastest — Recommended)</option>
+                      <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                      <option value="gemini-flash-latest">Gemini Flash Latest</option>
                     </>
                   )}
                 </select>
               </div>
 
               <div className="flex justify-end pt-2">
-                <Button size="sm" onClick={handleSavePreferences} className="text-xs h-9 px-5 rounded-md bg-pink-500 hover:bg-pink-600 text-white font-bold cursor-pointer">
-                  Save All Preferences
+                <Button variant="accent" size="sm" onClick={handleSavePreferences} className="text-xs h-9 px-5 font-semibold">
+                  Save Preferences
                 </Button>
               </div>
             </div>
           </div>
 
-          {/* Current User Session Profile */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 sm:p-7 space-y-4 shadow-xl">
-            <div className="pb-3 border-b border-zinc-800">
-              <h3 className="text-base font-bold flex items-center gap-2 text-white font-headline">
-                <User className="w-5 h-5 text-blue-400" />
+          {/* Account Profile & Optional Developer Tools */}
+          <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 space-y-4">
+            <div className="pb-3 border-b border-[#e4e4e0] dark:border-[#262623]">
+              <h3 className="text-base font-medium flex items-center gap-2 text-[#0f0f0e] dark:text-white font-headline">
+                <User className="w-5 h-5 text-[#fc4c02]" />
                 <span>Account Profile</span>
               </h3>
             </div>
 
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
               {authData?.user ? (
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-lg bg-pink-500/20 border border-pink-500/30 flex items-center justify-center font-extrabold text-sm text-pink-400 font-headline">
+                  <div className="w-11 h-11 rounded-full bg-[#fc4c02]/15 border border-[#fc4c02]/30 flex items-center justify-center font-semibold text-sm text-[#fc4c02]">
                     {authData.user.name?.charAt(0).toUpperCase() || "C"}
                   </div>
                   <div>
-                    <p className="font-bold text-sm text-white font-headline">{authData.user.name}</p>
-                    <p className="text-zinc-400 text-xs">{authData.user.email}</p>
+                    <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">{authData.user.name}</p>
+                    <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">{authData.user.email}</p>
                   </div>
                 </div>
               ) : (
                 <div>
-                  <p className="font-bold text-sm text-white font-headline">Creator Session Active</p>
-                  <p className="text-zinc-400 text-xs">Server-side authenticated for Instagram Creator Studio.</p>
+                  <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">Creator Workspace</p>
+                  <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">Authenticated session</p>
                 </div>
               )}
 
-              {authData?.user ? (
-                <form action="/api/auth/logout" method="POST">
-                  <Button type="submit" variant="outline" size="sm" className="text-xs h-9 px-3.5 rounded-md gap-2 border-zinc-800 text-zinc-300 hover:text-white cursor-pointer">
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </Button>
-                </form>
-              ) : (
-                <a href="/login">
-                  <Button size="sm" className="text-xs h-9 px-4 rounded-md gap-2 bg-pink-600 text-white font-medium cursor-pointer">
-                    <User className="w-3.5 h-3.5" />
-                    <span>Sign In</span>
-                  </Button>
+              <div className="flex items-center gap-2">
+                <a
+                  href="/agent-connect"
+                  className="text-xs text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#fc4c02] px-3 py-2"
+                >
+                  Agent MCP
                 </a>
-              )}
+                {authData?.user ? (
+                  <form action="/api/auth/logout" method="POST">
+                    <Button type="submit" variant="secondary" size="sm" className="text-xs h-9 px-3.5 gap-2">
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
+                    </Button>
+                  </form>
+                ) : (
+                  <a href="/login">
+                    <Button variant="accent" size="sm" className="text-xs h-9 px-4 gap-2">
+                      <User className="w-3.5 h-3.5" />
+                      <span>Sign In</span>
+                    </Button>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </main>

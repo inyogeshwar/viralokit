@@ -3,19 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc4c02] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97]",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-full text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#fc4c02] focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "bg-[#f5f5f3] text-[#0f0f0e] hover:bg-white shadow-sm",
+          "bg-[#0f0f0e] text-[#fafaf9] hover:bg-[#272724] dark:bg-[#f5f5f3] dark:text-[#0f0f0e] dark:hover:bg-white shadow-sm",
         accent:
           "bg-[#fc4c02] text-white hover:bg-[#e04300] shadow-sm",
         secondary:
-          "bg-[#1c1c1a] border border-[#2c2c28] text-[#f5f5f3] hover:bg-[#252522]",
+          "bg-[#f2f2f0] border border-[#e4e4e0] text-[#0f0f0e] hover:bg-[#e9e9e6] dark:bg-[#1c1c1a] dark:border-[#2c2c28] dark:text-[#f5f5f3] dark:hover:bg-[#252522]",
         outline:
-          "border border-zinc-700 bg-transparent text-zinc-200 hover:bg-zinc-800/70 hover:text-white",
-        ghost: "hover:bg-zinc-800/70 hover:text-white text-zinc-300",
+          "border border-[#d4d4cf] dark:border-[#2e2e2a] bg-transparent text-[#0f0f0e] dark:text-zinc-200 hover:bg-[#f2f2f0] dark:hover:bg-zinc-800/70",
+        ghost:
+          "hover:bg-[#f2f2f0] dark:hover:bg-zinc-800/70 text-[#3a3a37] dark:text-zinc-300",
         destructive:
           "bg-[#b4232a] text-white hover:bg-[#991b1b]",
         link: "text-[#fc4c02] underline-offset-4 hover:underline",

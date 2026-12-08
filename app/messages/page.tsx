@@ -1,23 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   MessageSquare,
   Send,
-  Heart,
-  Flame,
-  ThumbsUp,
   Volume2,
   FileText,
-  User,
   RefreshCw,
   Loader2,
-  CheckCheck,
   Eye,
   CornerUpLeft,
   AlertCircle,
-  Music,
+  ChevronLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -28,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 
 export default function MessagesPage() {
   const [selectedConversation, setSelectedConversation] = useState<any | null>(null);
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const [recipientId, setRecipientId] = useState("");
   const [recipientUsername, setRecipientUsername] = useState("");
   const [inputText, setInputText] = useState("");
@@ -35,64 +32,78 @@ export default function MessagesPage() {
   const [attachmentMode, setAttachmentMode] = useState<"none" | "audio" | "file">("none");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
+  const [activeMessageMenu, setActiveMessageMenu] = useState<string | null>(null);
 
-  // Fetch conversations (also returns myId and myUsername from server)
   const {
     data: convData,
     isLoading: isConvLoading,
+    error: convError,
     refetch: refetchConversations,
   } = useQuery({
     queryKey: ["conversations"],
     queryFn: async () => {
       const res = await fetch("/api/meta/conversations");
-      return res.json();
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to load direct conversations.");
+      }
+      return json;
     },
-    refetchInterval: 12000, // Poll every 12s
+    refetchInterval: 12000,
   });
 
-  const myId = convData?.myId || "";
-  const myUsername = convData?.myUsername || "";
+  const myIds = new Set<string>(
+    (Array.isArray(convData?.accountIds) ? convData.accountIds : [convData?.myId])
+      .filter(Boolean)
+      .map(String)
+  );
+  const myUsername = String(convData?.myUsername || "").toLowerCase();
 
-  // Helper to extract the REAL other participant (not our own creator account)
   const getOtherParticipant = (conv: any) => {
     const list = conv?.participants?.data || [];
     const other = list.find(
       (p: any) =>
-        String(p.id) !== String(myId) &&
-        p.username?.toLowerCase() !== myUsername?.toLowerCase()
+        !myIds.has(String(p.id)) &&
+        String(p.username || "").toLowerCase() !== myUsername
     );
     return (
       other ||
-      list.find((p: any) => String(p.id) !== String(myId)) ||
+      list.find((p: any) => !myIds.has(String(p.id))) ||
       list[1] ||
       list[0] || { username: "Instagram User", id: conv?.id }
     );
   };
 
-  // Fetch messages if a conversation is selected
   const {
     data: msgData,
     isLoading: isMsgLoading,
+    error: msgError,
     refetch: refetchMessages,
   } = useQuery({
     queryKey: ["conversation-messages", selectedConversation?.id],
     queryFn: async () => {
       if (!selectedConversation?.id) return { messages: [] };
-      const res = await fetch(`/api/meta/conversations?conversationId=${selectedConversation.id}`);
-      return res.json();
+      const res = await fetch(`/api/meta/conversations?conversationId=${encodeURIComponent(selectedConversation.id)}`);
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.error || "Failed to load conversation messages.");
+      }
+      return json;
     },
     enabled: !!selectedConversation?.id,
-    refetchInterval: 6000, // Poll every 6s for active chat
+    refetchInterval: 6000,
   });
 
   const handleSelectConversation = (conv: any) => {
     setSelectedConversation(conv);
+    setMobileShowChat(true);
     const other = getOtherParticipant(conv);
     if (other?.id) {
       setRecipientId(String(other.id));
       setRecipientUsername(other.username || "Instagram User");
     }
     setReplyToId(null);
+    setActiveMessageMenu(null);
   };
 
   const handleSendDM = async (e: React.FormEvent) => {
@@ -106,13 +117,12 @@ export default function MessagesPage() {
     }
 
     if (!recipientId.trim()) {
-      toast.error("Please specify a Recipient IGSID or select a conversation.");
+      toast.error("Please select a conversation or enter a Recipient ID.");
       return;
     }
 
-    // Safety check: ensure recipient is not our own account
-    if (recipientId.trim() === String(myId)) {
-      toast.error("Cannot send direct message to your own account ID. Please select a client chat.");
+    if (myIds.has(recipientId.trim())) {
+      toast.error("Cannot send a message to your own account.");
       return;
     }
 
@@ -122,16 +132,13 @@ export default function MessagesPage() {
       let finalAttachmentType: "audio" | "file" | undefined = undefined;
       let finalAttachmentUrl: string | undefined = undefined;
 
-      // Meta Graph API audio requirement: Meta rejects .mp3 for voice notes. Only AAC in .m4a or .wav is supported.
       if (attachmentMode === "audio" && attachUrl) {
-        const isM4aOrWav = /\.(m4a|wav)(\?.*)?$/i.test(attachUrl);
-        if (isM4aOrWav) {
+        if (/\.(m4a|wav)(\?.*)?$/i.test(attachUrl)) {
           finalAttachmentType = "audio";
           finalAttachmentUrl = attachUrl;
         } else {
-          // If user gave MP3 or stream link, deliver as rich stream text link so Meta doesn't throw #100 error
           finalMessageText = (finalMessageText ? `${finalMessageText}\n\n` : "") + `🎵 Audio Note: ${attachUrl}`;
-          toast.info("Delivering audio as stream link (Meta native voice notes require .m4a/.wav).");
+          toast.info("Delivering audio as link (native voice notes require .m4a or .wav).");
         }
       } else if (attachmentMode === "file" && attachUrl) {
         finalAttachmentType = "file";
@@ -171,6 +178,7 @@ export default function MessagesPage() {
 
   const handleReact = async (messageId: string, emoji: string) => {
     if (!recipientId) return;
+    setActiveMessageMenu(null);
     try {
       const res = await fetch("/api/meta/dm", {
         method: "POST",
@@ -184,7 +192,7 @@ export default function MessagesPage() {
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success(`Reacted with ${emoji}!`);
+        toast.success(`Reacted with ${emoji}`);
       } else {
         toast.error(data.error || "Failed to react.");
       }
@@ -196,7 +204,7 @@ export default function MessagesPage() {
   const handleMarkSeen = async () => {
     if (!recipientId) return;
     try {
-      await fetch("/api/meta/dm", {
+      const res = await fetch("/api/meta/dm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -205,9 +213,13 @@ export default function MessagesPage() {
           senderAction: "mark_seen",
         }),
       });
-      toast.success("Marked conversation as seen!");
-    } catch (err: any) {
-      toast.error("Failed to mark as seen.");
+      if (res.ok) {
+        toast.success("Marked as seen.");
+      } else {
+        toast.error("Could not mark as seen.");
+      }
+    } catch {
+      toast.error("Network error marking as seen.");
     }
   };
 
@@ -215,61 +227,88 @@ export default function MessagesPage() {
   const messages = msgData?.messages || [];
 
   return (
-    <div className="flex h-screen bg-zinc-950 text-zinc-100 antialiased overflow-hidden selection:bg-pink-500/20 selection:text-pink-300">
+    <div className="flex h-dvh bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-hidden">
       <Sidebar />
 
-      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 pb-14 md:pb-0 overflow-hidden">
         <Header />
 
         <main className="flex-1 flex flex-col p-3 sm:p-6 overflow-hidden max-w-7xl mx-auto w-full">
           {/* Header Bar */}
-          <div className="flex items-center justify-between pb-3 shrink-0">
-            <div>
+          <div className="flex items-center justify-between pb-3 shrink-0 gap-2">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-pink-500/10 text-pink-400 border border-pink-500/20">
-                  <MessageSquare className="w-3 h-3 text-pink-400" />
-                  Instagram Direct
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[#fc4c02]">
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  Live Sync Inbox
                 </span>
-                <span className="text-[10px] text-zinc-500">• Voice Notes & Attachments</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white mt-1">
-                Direct Messaging Studio
+              <h1 className="text-xl sm:text-2xl font-normal font-headline tracking-tight text-[#0f0f0e] dark:text-white mt-0.5 truncate">
+                Direct Messages
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetchConversations()}
-                disabled={isConvLoading}
-                className="text-xs border-white/[0.08]"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isConvLoading ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                refetchConversations();
+                if (selectedConversation?.id) refetchMessages();
+              }}
+              disabled={isConvLoading}
+              className="text-xs h-9 px-3 gap-1.5 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isConvLoading ? "animate-spin text-[#fc4c02]" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </Button>
           </div>
 
-          {/* Main Messaging Interface: Split View */}
-          <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-0 min-h-0 bg-zinc-900 border border-zinc-800 rounded-lg overflow-hidden">
+          {/* Main Messaging Interface: Responsive Split on Desktop, Switcher on Mobile */}
+          <div className="flex-1 grid grid-cols-1 md:grid-cols-3 min-h-0 bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] overflow-hidden">
             {/* Left Column: Conversations List */}
-            <div className="border-r border-white/[0.08] flex flex-col min-h-0">
-              <div className="p-3.5 border-b border-white/[0.08] flex items-center justify-between">
-                <span className="text-xs font-semibold text-zinc-300">Chats ({conversations.length})</span>
-                <span className="text-[10px] text-zinc-500">Live Sync</span>
+            <div
+              className={`border-r border-[#e4e4e0] dark:border-[#262623] flex-col min-h-0 ${
+                mobileShowChat ? "hidden md:flex" : "flex"
+              }`}
+            >
+              <div className="p-3.5 border-b border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between">
+                <span className="text-xs font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
+                  Chats ({conversations.length})
+                </span>
+                <span className="text-[11px] font-mono text-[#1f9d55] dark:text-[#34d399] flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1f9d55] dark:bg-[#34d399]" />
+                  Live Sync
+                </span>
               </div>
 
-              <div className="flex-1 overflow-y-auto divide-y divide-white/[0.04]">
+              <div className="flex-1 overflow-y-auto divide-y divide-[#e4e4e0] dark:divide-[#262623]">
                 {isConvLoading ? (
-                  <div className="p-8 text-center text-zinc-500 text-xs flex flex-col items-center gap-2">
-                    <Loader2 className="w-5 h-5 animate-spin text-pink-400" />
-                    <span>Loading Instagram chats...</span>
+                  <div className="p-8 text-center text-[#6b6b66] dark:text-[#8e8e88] text-xs flex flex-col items-center gap-2">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#fc4c02]" />
+                    <span>Loading Instagram DMs...</span>
+                  </div>
+                ) : convError ? (
+                  <div className="p-6 text-center space-y-2.5 text-xs">
+                    <AlertCircle className="w-5 h-5 text-[#e5484d] mx-auto" />
+                    <p className="text-[#0f0f0e] dark:text-white font-medium">
+                      {(convError as Error).message}
+                    </p>
+                    <div className="flex justify-center gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => refetchConversations()}>
+                        Retry
+                      </Button>
+                      <Link href="/connect">
+                        <Button size="sm" variant="accent">
+                          Connect Account
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 ) : conversations.length === 0 ? (
-                  <div className="p-6 text-center text-zinc-500 text-xs">
-                    <p>No active direct conversations found.</p>
-                    <p className="text-[11px] text-zinc-600 mt-1">
-                      New messages sent by followers will appear here in real-time.
+                  <div className="p-6 text-center text-[#6b6b66] dark:text-[#8e8e88] text-xs space-y-1.5">
+                    <p className="font-medium text-[#0f0f0e] dark:text-white">No conversations yet</p>
+                    <p className="leading-relaxed">
+                      DMs sent to your Instagram account will sync right here automatically.
                     </p>
                   </div>
                 ) : (
@@ -281,27 +320,28 @@ export default function MessagesPage() {
                     return (
                       <button
                         key={c.id}
+                        type="button"
                         onClick={() => handleSelectConversation(c)}
-                        className={`w-full text-left p-3.5 hover:bg-zinc-900/60 transition-all flex items-center justify-between gap-3 ${
-                          isSelected ? "bg-pink-500/10 border-l-2 border-pink-500" : ""
+                        className={`w-full text-left p-3.5 min-h-[58px] hover:bg-[#fafaf9] dark:hover:bg-[#1f1f1c] transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                          isSelected ? "bg-[#fc4c02]/10 border-l-2 border-[#fc4c02]" : ""
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                          <div className="w-9 h-9 rounded-full bg-[#fc4c02] flex items-center justify-center text-white text-xs font-semibold shrink-0">
                             {initial}
                           </div>
                           <div className="min-w-0">
-                            <span className="text-xs font-bold text-white block truncate">
+                            <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block truncate">
                               @{participant?.username || "Instagram User"}
                             </span>
-                            <span className="text-[10px] text-zinc-500 block truncate">
-                              ID: {participant?.id || c.id}
+                            <span className="text-[11px] font-mono text-[#6b6b66] dark:text-[#8e8e88] block truncate">
+                              {c.updated_time ? new Date(c.updated_time).toLocaleDateString() : `ID: ${participant?.id || c.id}`}
                             </span>
                           </div>
                         </div>
 
                         {c.unread_count > 0 && (
-                          <Badge className="bg-pink-500 text-white text-[9px] px-1.5 py-0 h-4">
+                          <Badge variant="default" className="text-[10px] px-1.5 py-0">
                             {c.unread_count}
                           </Badge>
                         )}
@@ -313,18 +353,34 @@ export default function MessagesPage() {
             </div>
 
             {/* Right Column: Chat Window & Composer */}
-            <div className="md:col-span-2 flex flex-col min-h-0">
+            <div
+              className={`md:col-span-2 flex-col min-h-0 ${
+                mobileShowChat ? "flex" : "hidden md:flex"
+              }`}
+            >
               {/* Chat Header */}
-              <div className="p-3.5 border-b border-white/[0.08] flex items-center justify-between bg-zinc-950/40">
+              <div className="p-3 sm:p-3.5 border-b border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between bg-[#fafaf9] dark:bg-[#141413] gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-bold text-white truncate">
-                    {selectedConversation
-                      ? `@${getOtherParticipant(selectedConversation)?.username || "Chat"}`
-                      : "Direct Messenger"}
-                  </span>
-                  {recipientId && (
-                    <span className="text-[10px] text-zinc-500 font-mono truncate">({recipientId})</span>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowChat(false)}
+                    className="md:hidden min-w-[36px] min-h-[36px] rounded-full border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-center text-[#0f0f0e] dark:text-white cursor-pointer"
+                    aria-label="Back to chats"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block truncate">
+                      {selectedConversation
+                        ? `@${getOtherParticipant(selectedConversation)?.username || "Chat"}`
+                        : "Select a conversation"}
+                    </span>
+                    {recipientId && (
+                      <span className="text-[10px] text-[#6b6b66] dark:text-[#8e8e88] font-mono block truncate">
+                        {recipientId}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {recipientId && (
@@ -332,82 +388,90 @@ export default function MessagesPage() {
                     variant="ghost"
                     size="sm"
                     onClick={handleMarkSeen}
-                    className="text-[10px] text-zinc-400 hover:text-white h-7 px-2"
+                    className="text-[11px] h-8 px-2.5 shrink-0"
                   >
-                    <Eye className="w-3 h-3 mr-1" />
+                    <Eye className="w-3.5 h-3.5 mr-1 text-[#fc4c02]" />
                     Mark Seen
                   </Button>
                 )}
               </div>
 
               {/* Chat Message Bubble Stream */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 flex flex-col-reverse">
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 flex flex-col-reverse">
                 {isMsgLoading ? (
-                  <div className="p-8 text-center text-zinc-500 text-xs flex flex-col items-center gap-2 m-auto">
-                    <Loader2 className="w-5 h-5 animate-spin text-pink-400" />
+                  <div className="p-8 text-center text-[#6b6b66] dark:text-[#8e8e88] text-xs flex flex-col items-center gap-2 m-auto">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#fc4c02]" />
                     <span>Loading messages...</span>
                   </div>
+                ) : msgError ? (
+                  <div className="text-center text-xs m-auto p-4 space-y-2">
+                    <AlertCircle className="w-5 h-5 text-[#e5484d] mx-auto" />
+                    <p className="text-[#0f0f0e] dark:text-white">{(msgError as Error).message}</p>
+                    <Button size="sm" variant="secondary" onClick={() => refetchMessages()}>
+                      Retry
+                    </Button>
+                  </div>
                 ) : messages.length === 0 ? (
-                  <div className="text-center text-zinc-500 text-xs m-auto p-4">
-                    <p>Select a chat on the left or enter an Instagram Scoped User ID below to send a message.</p>
+                  <div className="text-center text-[#6b6b66] dark:text-[#8e8e88] text-xs m-auto p-4">
+                    <p>
+                      {selectedConversation
+                        ? "No messages found in this thread."
+                        : "Choose a chat on the left or enter a Recipient ID below to send a DM."}
+                    </p>
                   </div>
                 ) : (
                   messages.map((m: any) => {
-                    const isFromMe =
-                      String(m.from?.id) === String(myId) ||
-                      m.from?.username?.toLowerCase() === myUsername.toLowerCase();
+                    const fromId = String(m.from?.id || "");
+                    const fromName = String(m.from?.username || "").toLowerCase();
+                    const isFromMe = myIds.has(fromId) || (myUsername !== "" && fromName === myUsername);
+                    const showActions = activeMessageMenu === m.id;
 
                     return (
                       <div
                         key={m.id}
-                        className={`flex flex-col group ${isFromMe ? "items-end" : "items-start"}`}
+                        className={`flex flex-col ${isFromMe ? "items-end" : "items-start"}`}
                       >
-                        <div
-                          className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-xs relative ${
+                        <button
+                          type="button"
+                          onClick={() => setActiveMessageMenu(showActions ? null : m.id)}
+                          className={`text-left max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
                             isFromMe
-                              ? "bg-pink-600 text-white rounded-br-none"
-                              : "bg-zinc-800/90 text-zinc-100 rounded-bl-none border border-white/[0.06]"
+                              ? "bg-[#fc4c02] text-white rounded-br-sm"
+                              : "bg-[#f2f2f0] dark:bg-[#232320] text-[#0f0f0e] dark:text-[#f5f5f3] rounded-bl-sm border border-[#e4e4e0] dark:border-[#2e2e2a]"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap break-words">{m.message}</p>
+                          <p className="whitespace-pre-wrap break-words leading-relaxed">
+                            {m.message || "(Media / Attachment)"}
+                          </p>
+                        </button>
 
-                          {/* Quick Emoji Reaction Pill */}
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3 right-0 flex items-center gap-0.5 bg-zinc-900 border border-zinc-700 rounded-full px-1 py-0.5 shadow-md">
+                        {showActions && (
+                          <div className="mt-1 flex items-center gap-1 bg-white dark:bg-[#1f1f1c] border border-[#e4e4e0] dark:border-[#2e2e2a] rounded-full px-1.5 py-0.5 shadow-sm">
+                            {["❤️", "🔥", "👍"].map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                onClick={() => handleReact(m.id, emoji)}
+                                className="w-8 h-8 flex items-center justify-center hover:bg-[#f2f2f0] dark:hover:bg-[#2c2c28] rounded-full text-sm cursor-pointer"
+                              >
+                                {emoji}
+                              </button>
+                            ))}
                             <button
-                              onClick={() => handleReact(m.id, "❤️")}
-                              className="w-8 h-8 flex items-center justify-center hover:bg-zinc-800 rounded-full transition-colors text-sm"
-                              title="Double-Tap Heart"
                               type="button"
-                            >
-                              ❤️
-                            </button>
-                            <button
-                              onClick={() => handleReact(m.id, "🔥")}
-                              className="w-8 h-8 flex items-center justify-center hover:bg-zinc-800 rounded-full transition-colors text-sm"
-                              title="Fire"
-                              type="button"
-                            >
-                              🔥
-                            </button>
-                            <button
-                              onClick={() => handleReact(m.id, "👍")}
-                              className="w-8 h-8 flex items-center justify-center hover:bg-zinc-800 rounded-full transition-colors text-sm"
-                              title="Thumbs Up"
-                              type="button"
-                            >
-                              👍
-                            </button>
-                            <button
-                              onClick={() => setReplyToId(m.id)}
-                              className="w-8 h-8 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 rounded-full transition-colors"
-                              title="Quote Reply"
-                              type="button"
+                              onClick={() => {
+                                setReplyToId(m.id);
+                                setActiveMessageMenu(null);
+                              }}
+                              className="w-8 h-8 flex items-center justify-center text-[#6b6b66] hover:text-[#fc4c02] rounded-full cursor-pointer"
+                              title="Reply"
                             >
                               <CornerUpLeft className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                        </div>
-                        <span className="text-[9px] text-zinc-500 mt-1 px-1">
+                        )}
+
+                        <span className="text-[10px] text-[#8e8e88] mt-1 px-1">
                           {new Date(m.created_time).toLocaleTimeString([], {
                             hour: "2-digit",
                             minute: "2-digit",
@@ -421,29 +485,34 @@ export default function MessagesPage() {
 
               {/* Reply To Banner */}
               {replyToId && (
-                <div className="bg-zinc-900 px-3 py-1.5 border-t border-white/[0.08] text-[10px] text-zinc-400 flex items-center justify-between">
-                  <span className="flex items-center gap-1">
-                    <CornerUpLeft className="w-3 h-3 text-pink-400" />
-                    Replying to message ID: <span className="font-mono text-pink-300">{replyToId}</span>
+                <div className="bg-[#fafaf9] dark:bg-[#141413] px-3 py-1.5 border-t border-[#e4e4e0] dark:border-[#262623] text-[11px] text-[#6b6b66] dark:text-[#8e8e88] flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 truncate">
+                    <CornerUpLeft className="w-3 h-3 text-[#fc4c02] shrink-0" />
+                    Replying to <span className="font-mono text-[#fc4c02] truncate">{replyToId}</span>
                   </span>
-                  <button onClick={() => setReplyToId(null)} className="text-zinc-500 hover:text-white">
+                  <button
+                    type="button"
+                    onClick={() => setReplyToId(null)}
+                    className="px-2 text-[#6b6b66] hover:text-[#0f0f0e] dark:hover:text-white"
+                  >
                     ✕
                   </button>
                 </div>
               )}
 
               {/* Message Composer */}
-              <form onSubmit={handleSendDM} className="p-3 border-t border-white/[0.08] bg-zinc-950/80 space-y-2">
+              <form
+                onSubmit={handleSendDM}
+                className="p-3 border-t border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#141413] space-y-2"
+              >
                 {!selectedConversation && (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={recipientId}
-                      onChange={(e) => setRecipientId(e.target.value)}
-                      placeholder="Recipient IGSID (Instagram Scoped User ID)"
-                      className="w-full bg-zinc-900 border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={recipientId}
+                    onChange={(e) => setRecipientId(e.target.value)}
+                    placeholder="Recipient Instagram ID (or select a chat)"
+                    className="w-full bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
+                  />
                 )}
 
                 {attachmentMode !== "none" && (
@@ -455,10 +524,10 @@ export default function MessagesPage() {
                         onChange={(e) => setAttachmentUrl(e.target.value)}
                         placeholder={
                           attachmentMode === "audio"
-                            ? "Direct audio URL (.m4a, .wav, or .mp3 link)"
-                            : "Direct URL to document (.pdf)"
+                            ? "Public audio URL (.m4a, .wav, or .mp3 link)"
+                            : "Public file URL (.pdf)"
                         }
-                        className="w-full bg-zinc-900 border border-white/[0.1] rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500"
+                        className="w-full bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
                       />
                       <button
                         type="button"
@@ -466,47 +535,40 @@ export default function MessagesPage() {
                           setAttachmentMode("none");
                           setAttachmentUrl("");
                         }}
-                        className="text-xs text-zinc-500 hover:text-white px-2"
+                        className="text-xs text-[#6b6b66] hover:text-[#0f0f0e] dark:hover:text-white px-2"
                       >
                         Cancel
                       </button>
                     </div>
-                    {attachmentMode === "audio" && (
-                      <p className="text-[10px] text-zinc-500 px-1">
-                        💡 Native voice notes require <code className="text-pink-400">.m4a</code> or <code className="text-pink-400">.wav</code>. MP3 links will be sent as a direct playable link.
-                      </p>
-                    )}
                   </div>
                 )}
 
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setAttachmentMode(attachmentMode === "audio" ? "none" : "audio")}
-                      className={`min-w-\[44px\] min-h-\[44px\] flex items-center justify-center rounded-md border transition-colors ${
-                        attachmentMode === "audio"
-                          ? "bg-pink-500/20 border-pink-500 text-pink-400"
-                          : "border-white/[0.08] hover:bg-zinc-900 text-zinc-400"
-                      }`}
-                      title="Attach Voice Note (.m4a/.wav)"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => setAttachmentMode(attachmentMode === "audio" ? "none" : "audio")}
+                    className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] border transition-colors cursor-pointer ${
+                      attachmentMode === "audio"
+                        ? "bg-[#fc4c02]/15 border-[#fc4c02] text-[#fc4c02]"
+                        : "border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88]"
+                    }`}
+                    title="Attach Voice Note"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setAttachmentMode(attachmentMode === "file" ? "none" : "file")}
-                      className={`min-w-\[44px\] min-h-\[44px\] flex items-center justify-center rounded-md border transition-colors ${
-                        attachmentMode === "file"
-                          ? "bg-pink-500/20 border-pink-500 text-pink-400"
-                          : "border-white/[0.08] hover:bg-zinc-900 text-zinc-400"
-                      }`}
-                      title="Attach Document (.pdf)"
-                    >
-                      <FileText className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAttachmentMode(attachmentMode === "file" ? "none" : "file")}
+                    className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] border transition-colors cursor-pointer ${
+                      attachmentMode === "file"
+                        ? "bg-[#fc4c02]/15 border-[#fc4c02] text-[#fc4c02]"
+                        : "border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88]"
+                    }`}
+                    title="Attach File (.pdf)"
+                  >
+                    <FileText className="w-4 h-4" />
+                  </button>
 
                   <input
                     type="text"
@@ -515,15 +577,17 @@ export default function MessagesPage() {
                     placeholder={
                       selectedConversation
                         ? `Message @${recipientUsername || "user"}...`
-                        : "Type an Instagram direct message..."
+                        : "Write a message..."
                     }
-                    className="flex-1 bg-zinc-900 border border-white/[0.1] rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-pink-500"
+                    className="flex-1 min-w-0 h-[44px] bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3.5 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
                   />
 
                   <Button
                     type="submit"
+                    variant="accent"
                     disabled={isSending}
-                    className="bg-pink-600 hover:bg-pink-700 text-white text-xs min-w-\[44px\] min-h-\[44px\] rounded-md shrink-0"
+                    className="min-w-[44px] min-h-[44px] px-3.5 rounded-[10px] shrink-0"
+                    aria-label="Send message"
                   >
                     {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   </Button>

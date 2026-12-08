@@ -204,42 +204,42 @@ export function DateTimePicker({
           <button
             type="button"
             onClick={() => handlePreset("15m")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             +15m
           </button>
           <button
             type="button"
             onClick={() => handlePreset("30m")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             +30m
           </button>
           <button
             type="button"
             onClick={() => handlePreset("1h")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             +1 Hour
           </button>
           <button
             type="button"
             onClick={() => handlePreset("tonight")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             🌙 9 PM
           </button>
           <button
             type="button"
             onClick={() => handlePreset("tmrw_9am")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             🌅 Tmrw 9 AM
           </button>
           <button
             type="button"
             onClick={() => handlePreset("tmrw_7pm")}
-            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
+            className="py-1.5 px-1 bg-white/5 hover:bg-purple-600/25 border border-white/10 hover:border-purple-500/50 rounded-xl text-[#3a3a37] dark:text-zinc-300 hover:text-white transition-all text-center cursor-pointer active:scale-95"
           >
             🌇 Tmrw 7 PM
           </button>
@@ -247,9 +247,9 @@ export function DateTimePicker({
       </div>
 
       {/* Date Selector Tabs */}
-      <div className="space-y-1.5 pt-1 border-t border-white/[0.08]">
+      <div className="space-y-1.5 pt-1 border-t border-[#e4e4e0] dark:border-white/[0.08]">
         <label className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
-          <CalendarIcon className="w-3.5 h-3.5 text-pink-400" />
+          <CalendarIcon className="w-3.5 h-3.5 text-[#fc4c02]" />
           <span>Pick Date:</span>
         </label>
         <div className="grid grid-cols-3 gap-1.5">
@@ -261,8 +261,8 @@ export function DateTimePicker({
             }}
             className={`py-2 px-2 text-xs rounded-xl font-medium border transition-all cursor-pointer text-center ${
               selectedDate === todayDate
-                ? "bg-pink-600 text-white border-pink-500 shadow-md shadow-pink-500/20"
-                : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"
+                ? "bg-[#fc4c02] text-white border-[#fc4c02] shadow-md shadow-[#fc4c02]/20"
+                : "bg-white/5 text-[#3a3a37] dark:text-zinc-300 border-white/10 hover:bg-white/10"
             }`}
           >
             Today
@@ -275,8 +275,8 @@ export function DateTimePicker({
             }}
             className={`py-2 px-2 text-xs rounded-xl font-medium border transition-all cursor-pointer text-center ${
               selectedDate === tomorrowDate
-                ? "bg-pink-600 text-white border-pink-500 shadow-md shadow-pink-500/20"
-                : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"
+                ? "bg-[#fc4c02] text-white border-[#fc4c02] shadow-md shadow-[#fc4c02]/20"
+                : "bg-white/5 text-[#3a3a37] dark:text-zinc-300 border-white/10 hover:bg-white/10"
             }`}
           >
             Tomorrow
@@ -289,8 +289,8 @@ export function DateTimePicker({
             }}
             className={`py-2 px-2 text-xs rounded-xl font-medium border transition-all cursor-pointer text-center ${
               selectedDate === dayAfterDate
-                ? "bg-pink-600 text-white border-pink-500 shadow-md shadow-pink-500/20"
-                : "bg-white/5 text-zinc-300 border-white/10 hover:bg-white/10"
+                ? "bg-[#fc4c02] text-white border-[#fc4c02] shadow-md shadow-[#fc4c02]/20"
+                : "bg-white/5 text-[#3a3a37] dark:text-zinc-300 border-white/10 hover:bg-white/10"
             }`}
           >
             Day After
@@ -309,13 +309,13 @@ export function DateTimePicker({
                 applyChange(e.target.value, selectedHour, selectedMinute, selectedPeriod);
               }
             }}
-            className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-pink-500 cursor-pointer"
+            className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
           />
         </div>
       </div>
 
       {/* Visual Time Selector (12-Hour AM/PM) */}
-      <div className="space-y-2 pt-1 border-t border-white/[0.08]">
+      <div className="space-y-2 pt-1 border-t border-[#e4e4e0] dark:border-white/[0.08]">
         <div className="flex items-center justify-between">
           <label className="text-[11px] font-medium text-zinc-400 flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-purple-400" />
@@ -367,10 +367,10 @@ export function DateTimePicker({
                 setSelectedHour(h);
                 applyChange(selectedDate, h, selectedMinute, selectedPeriod);
               }}
-              className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+              className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-[#0f0f0e] dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
             >
               {hoursList.map((h) => (
-                <option key={h} value={h} className="bg-zinc-900 text-white">
+                <option key={h} value={h} className="bg-white dark:bg-[#181816] text-[#0f0f0e] dark:text-white">
                   {PAD(h)} : 00
                 </option>
               ))}
@@ -391,10 +391,10 @@ export function DateTimePicker({
                 setSelectedMinute(m);
                 applyChange(selectedDate, selectedHour, m, selectedPeriod);
               }}
-              className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-purple-500 cursor-pointer"
+              className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs font-semibold text-[#0f0f0e] dark:text-white focus:outline-none focus:border-purple-500 cursor-pointer"
             >
               {minutesList.map((m) => (
-                <option key={m} value={m} className="bg-zinc-900 text-white">
+                <option key={m} value={m} className="bg-white dark:bg-[#181816] text-[#0f0f0e] dark:text-white">
                   : {PAD(m)} min
                 </option>
               ))}
@@ -404,11 +404,11 @@ export function DateTimePicker({
       </div>
 
       {/* Live Indian Standard Time Preview Banner */}
-      <div className="p-3 bg-gradient-to-r from-purple-950/40 via-pink-950/30 to-purple-950/40 border border-purple-500/40 rounded-xl space-y-1">
+      <div className="p-3 bg-gradient-to-r bg-[#fc4c02]/10 border border-purple-500/40 rounded-xl space-y-1">
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-purple-200 flex items-center gap-1.5">
             <span>🇮🇳 Scheduled for:</span>
-            <span className="text-white font-bold text-xs sm:text-sm">
+            <span className="text-[#0f0f0e] dark:text-white font-bold text-xs sm:text-sm">
               {formatIndianDateTimeDisplay(value)} (IST)
             </span>
           </span>

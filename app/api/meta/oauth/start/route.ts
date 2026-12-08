@@ -26,11 +26,12 @@ export async function GET(request: Request) {
 
   const origin = process.env.NODE_ENV === "production" ? config.app.url : reqUrl.origin;
   const providerTag = useFacebookLogin ? "facebook" : "instagram";
+  const nextTarget = reqUrl.searchParams.get("next") === "settings" ? "settings" : "dashboard";
 
   // Bind the CSRF state to the authenticated user & OAuth provider so a state
   // cannot be replayed across users or providers.
   const nonce = crypto.randomBytes(16).toString("hex");
-  const state = `${nonce}:${user.id}:${providerTag}`;
+  const state = `${nonce}:${user.id}:${providerTag}:${nextTarget}`;
 
   const redirectUri = `${origin}/api/meta/oauth/callback`;
   const authUrl = useFacebookLogin

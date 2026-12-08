@@ -36,9 +36,10 @@ export async function GET(request: NextRequest) {
   }
 
   const cookieState = request.cookies.get("oauth_state")?.value;
-  const [nonce, stateUserId, stateProvider] = (state || "").split(":");
+  const [nonce, stateUserId, stateProvider, stateNext] = (state || "").split(":");
+  const successDest = stateNext === "settings" ? "/settings" : "/dashboard";
   if (!nonce || stateUserId !== user.id || state !== cookieState) {
-    return redirectWithClearedState(`${origin}/settings?error=Invalid+state+parameter`);
+    return redirectWithClearedState(`${origin}/connect?error=Invalid+state+parameter`);
   }
 
   try {
@@ -266,8 +267,8 @@ export async function GET(request: NextRequest) {
       throw new Error(persistError.message);
     }
 
-    // Success: clear cookie and redirect
-    return redirectWithClearedState(`${origin}/settings?success=Account+connected`);
+    // Success: clear cookie and redirect straight into studio or settings
+    return redirectWithClearedState(`${origin}${successDest}?success=Account+connected`);
   } catch (err: any) {
     console.error("Meta OAuth Callback Error:", err);
     return redirectWithClearedState(

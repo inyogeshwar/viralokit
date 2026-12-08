@@ -723,7 +723,7 @@ export default function CreatePostPage() {
   const suggestedTags = ["#growth", "#creatorlife", "#instatips", "#aesthetic", "#reelstrending", "#foryou"];
 
   return (
-    <div className="flex min-h-screen bg-zinc-950 overflow-x-hidden text-zinc-100 font-sans">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] overflow-x-hidden text-[#0f0f0e] dark:text-zinc-100 font-sans">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -737,18 +737,18 @@ export default function CreatePostPage() {
           
           
           {/* Top Bar: Title & Primary Actions */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e4e4e0] dark:border-white/[0.08] pb-6">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-pink-400 bg-pink-500/10 border border-pink-500/25 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2.5 py-0.5 rounded-full">
                   Post Studio
                 </span>
                 <span className="text-[11px] text-zinc-500">• Meta Graph v23.0 Verified</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-headline flex items-center gap-2">
+              <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline flex items-center gap-2">
                 Create & Publish
               </h1>
-              <p className="text-xs sm:text-sm text-zinc-400 mt-1">
+              <p className="text-xs sm:text-sm text-[#6b6b66] dark:text-[#8e8e88] mt-1">
                 Craft, analyze, and publish high-definition carousels and posts to @{accountData?.username || "Instagram"}.
               </p>
             </div>
@@ -759,7 +759,7 @@ export default function CreatePostPage() {
                 variant="outline"
                 size="sm"
                 onClick={handleSaveDraft}
-                className="glass-panel text-xs gap-1.5 text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700"
+                className="glass-panel text-xs gap-1.5 text-[#3a3a37] dark:text-zinc-300 hover:text-white border-[#e4e4e0] dark:border-[#262623] hover:border-zinc-700"
               >
                 <Bookmark className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Save Draft</span>
@@ -791,7 +791,7 @@ export default function CreatePostPage() {
                       const pad = (n: number) => String(n).padStart(2, "0");
                       setScheduledFor(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`);
                     }}
-                    className="glass-panel text-xs gap-1.5 text-zinc-300 hover:text-white border-zinc-800 hover:border-zinc-700 h-8 cursor-pointer"
+                    className="glass-panel text-xs gap-1.5 text-[#3a3a37] dark:text-zinc-300 hover:text-white border-[#e4e4e0] dark:border-[#262623] hover:border-zinc-700 h-8 cursor-pointer"
                   >
                     <Calendar className="w-3.5 h-3.5 text-purple-400" />
                     <span>Schedule Post</span>
@@ -836,14 +836,14 @@ export default function CreatePostPage() {
             {/* Left Column: Media Upload & AI Studio (7 Cols) */}
             <div className="lg:col-span-7 space-y-6">
               {/* Media Assets Section */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 sm:p-6 space-y-5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 sm:p-6 space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#e4e4e0] dark:border-white/[0.08]">
                   <div>
-                    <h2 className="text-base font-bold text-white font-headline flex items-center gap-2">
-                      <UploadCloud className="w-4 h-4 text-pink-400" />
+                    <h2 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline flex items-center gap-2">
+                      <UploadCloud className="w-4 h-4 text-[#fc4c02]" />
                       <span>Media Assets</span>
                       {images.length > 0 && (
-                        <Badge variant="secondary" className="text-[10px] py-0.5 px-2 bg-pink-500/10 text-pink-300 border-pink-500/20">
+                        <Badge variant="secondary" className="text-[10px] py-0.5 px-2 bg-[#fc4c02]/10 text-[#fc4c02] border-[#fc4c02]/20">
                           {images.length} {postType === "CAROUSEL" ? "/ 10 slides" : "selected"}
                         </Badge>
                       )}
@@ -861,7 +861,7 @@ export default function CreatePostPage() {
                       }}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
                         postType === "IMAGE"
-                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-pink-500"
+                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -876,7 +876,7 @@ export default function CreatePostPage() {
                       }}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
                         postType === "CAROUSEL"
-                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-pink-500"
+                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -892,7 +892,7 @@ export default function CreatePostPage() {
                       }}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
                         postType === "REELS"
-                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-pink-500"
+                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -908,7 +908,7 @@ export default function CreatePostPage() {
                       }}
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
                         postType === "STORIES"
-                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-pink-500"
+                          ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
@@ -931,8 +931,8 @@ export default function CreatePostPage() {
                         onClick={() => setAspectRatio(ratio)}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium cursor-pointer transition-all ${
                           aspectRatio === ratio
-                            ? "bg-pink-500/20 text-pink-300 border border-pink-500/50 shadow-sm font-semibold"
-                            : "bg-[#141414] border border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/20"
+                            ? "bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/50 shadow-sm font-semibold"
+                            : "bg-[#141414] border border-[#e4e4e0] dark:border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/20"
                         }`}
                       >
                         {ratio === "1:1" && "1:1 Square"}
@@ -957,7 +957,7 @@ export default function CreatePostPage() {
                       processAndUploadFiles(e.dataTransfer.files);
                     }
                   }}
-                  className="border-2 border-dashed border-zinc-700 hover:border-pink-500/50 bg-zinc-900/30 hover:bg-zinc-900/50 rounded-lg p-7 text-center cursor-pointer transition-colors group"
+                  className="border-2 border-dashed border-zinc-700 hover:border-[#fc4c02]/50 bg-zinc-900/30 hover:bg-zinc-900/50 rounded-lg p-7 text-center cursor-pointer transition-colors group"
                 >
                   <input
                     ref={fileInputRef}
@@ -967,14 +967,14 @@ export default function CreatePostPage() {
                     className="hidden"
                     onChange={handleFileUpload}
                   />
-                  <div className="w-12 h-12 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center mx-auto mb-3 text-pink-400">
+                  <div className="w-12 h-12 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center mx-auto mb-3 text-[#fc4c02]">
                     {isUploading ? (
-                      <Loader2 className="w-6 h-6 animate-spin text-pink-400" />
+                      <Loader2 className="w-6 h-6 animate-spin text-[#fc4c02]" />
                     ) : (
                       <UploadCloud className="w-6 h-6" />
                     )}
                   </div>
-                  <p className="text-xs sm:text-sm font-semibold text-zinc-200">
+                  <p className="text-xs sm:text-sm font-semibold text-[#3a3a37] dark:text-zinc-200">
                     {isUploading
                       ? "Syncing slides to Cloudinary CDN..."
                       : images.length > 0
@@ -991,7 +991,7 @@ export default function CreatePostPage() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="mt-3.5 bg-zinc-900/80 border-zinc-700/80 hover:border-pink-500/50 text-xs text-zinc-200 pointer-events-none group-hover:border-pink-500/60"
+                    className="mt-3.5 bg-zinc-900/80 border-zinc-700/80 hover:border-[#fc4c02]/50 text-xs text-[#3a3a37] dark:text-zinc-200 pointer-events-none group-hover:border-[#fc4c02]/60"
                   >
                     Browse Files
                   </Button>
@@ -1003,7 +1003,7 @@ export default function CreatePostPage() {
                     <button
                       type="button"
                       onClick={() => setShowUrlInput(!showUrlInput)}
-                      className="text-xs text-pink-400 hover:text-pink-300 flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
+                      className="text-xs text-[#fc4c02] hover:text-[#fc4c02] flex items-center gap-1.5 font-medium cursor-pointer transition-colors"
                     >
                       <LinkIcon className="w-3.5 h-3.5" />
                       <span>{showUrlInput ? "Hide Direct URL Input" : "Or paste image/video URL directly"}</span>
@@ -1022,13 +1022,13 @@ export default function CreatePostPage() {
                             handleAddMediaUrl();
                           }
                         }}
-                        className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-pink-500"
+                        className="flex-1 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-[#3a3a37] dark:text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
                       />
                       <Button
                         type="button"
                         size="sm"
                         onClick={handleAddMediaUrl}
-                        className="bg-pink-600 hover:bg-pink-500 text-white text-xs h-9 px-3.5 rounded-xl cursor-pointer"
+                        className="bg-[#fc4c02] hover:bg-[#fc4c02] text-white text-xs h-9 px-3.5 rounded-xl cursor-pointer"
                       >
                         Add URL
                       </Button>
@@ -1043,7 +1043,7 @@ export default function CreatePostPage() {
                       <span className="font-medium text-zinc-400 flex items-center gap-2">
                         <span>{postType === "CAROUSEL" ? "Slides:" : "Selected Image:"}</span>
                         {isUploading && (
-                          <span className="text-[10px] text-pink-400 font-normal animate-pulse flex items-center gap-1">
+                          <span className="text-[10px] text-[#fc4c02] font-normal animate-pulse flex items-center gap-1">
                             <Loader2 className="w-2.5 h-2.5 animate-spin" />
                             Syncing to CDN...
                           </span>
@@ -1054,7 +1054,7 @@ export default function CreatePostPage() {
                           variant="outline"
                           size="sm"
                           onClick={handlePurgeFromCloudinary}
-                          className="text-[11px] text-zinc-400 hover:text-red-400 border-zinc-800 hover:border-red-500/40 h-6 px-2 gap-1"
+                          className="text-[11px] text-zinc-400 hover:text-red-400 border-[#e4e4e0] dark:border-[#262623] hover:border-red-500/40 h-6 px-2 gap-1"
                           title="Permanently delete uploaded images from Cloudinary to keep 25 GB CDN storage free"
                         >
                           <Trash2 className="w-3 h-3 text-zinc-500 hover:text-red-400" />
@@ -1077,10 +1077,10 @@ export default function CreatePostPage() {
                           key={idx}
                           className={`relative group rounded-xl overflow-hidden border aspect-square shadow-md transition-all ${
                             uploadProgress[img] === "uploading" || img.startsWith("blob:")
-                              ? "border-pink-500/80 shadow-[0_0_12px_rgba(236,72,153,0.3)] bg-pink-950/20"
+                              ? "border-[#fc4c02] shadow-[0_0_12px_rgba(236,72,153,0.3)] bg-[#fc4c02]/10"
                               : uploadProgress[img] === "error"
                               ? "border-red-500/80 bg-red-950/20"
-                              : "border-zinc-700 hover:border-zinc-500 bg-zinc-900"
+                              : "border-zinc-700 hover:border-zinc-500 bg-white dark:bg-[#181816]"
                           }`}
                         >
                           {img.toLowerCase().endsWith(".mp4") || img.toLowerCase().endsWith(".mov") ? (
@@ -1096,10 +1096,10 @@ export default function CreatePostPage() {
                           {/* CDN Upload Status Indicator Badge */}
                           {uploadProgress[img] === "uploading" || img.startsWith("blob:") ? (
                             <div
-                              className="absolute top-1 right-1 bg-black/80 backdrop-blur-sm rounded-full p-1 border border-pink-500/60 z-10 flex items-center justify-center"
+                              className="absolute top-1 right-1 bg-black/80 backdrop-blur-sm rounded-full p-1 border border-[#fc4c02]/60 z-10 flex items-center justify-center"
                               title="Syncing to Cloudinary CDN..."
                             >
-                              <Loader2 className="w-3 h-3 text-pink-400 animate-spin" />
+                              <Loader2 className="w-3 h-3 text-[#fc4c02] animate-spin" />
                             </div>
                           ) : uploadProgress[img] === "error" ? (
                             <div
@@ -1125,7 +1125,7 @@ export default function CreatePostPage() {
                                   e.stopPropagation();
                                   moveImage(idx, "left");
                                 }}
-                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-white"
+                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[#0f0f0e] dark:text-white"
                                 title="Move Left"
                               >
                                 <MoveLeft className="w-3 h-3" />
@@ -1149,7 +1149,7 @@ export default function CreatePostPage() {
                                   e.stopPropagation();
                                   moveImage(idx, "right");
                                 }}
-                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-white"
+                                className="p-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[#0f0f0e] dark:text-white"
                                 title="Move Right"
                               >
                                 <MoveRight className="w-3 h-3" />
@@ -1166,7 +1166,7 @@ export default function CreatePostPage() {
                 {images.length > 0 && (
                   <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
                     <div className="text-xs text-zinc-400 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
                       <span>Deep visual analysis with Google Gemini Multimodal Vision</span>
                     </div>
                     <Button
@@ -1174,12 +1174,12 @@ export default function CreatePostPage() {
                       variant="outline"
                       onClick={handleAnalyzeImage}
                       disabled={isAnalyzing}
-                      className="text-xs gap-1.5 text-pink-300 border-pink-500/30 hover:bg-pink-500/10"
+                      className="text-xs gap-1.5 text-[#fc4c02] border-[#fc4c02]/30 hover:bg-[#fc4c02]/10"
                     >
                       {isAnalyzing ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
                       ) : (
-                        <Wand2 className="w-3.5 h-3.5 text-pink-400" />
+                        <Wand2 className="w-3.5 h-3.5 text-[#fc4c02]" />
                       )}
                       <span>{isAnalyzing ? "Analyzing..." : "Analyze Image"}</span>
                     </Button>
@@ -1189,12 +1189,12 @@ export default function CreatePostPage() {
 
               {/* AI Image Analysis Breakdown Results */}
               {analysisResult && (
-                <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-3">
+                <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-zinc-800/80">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-pink-400" />
-                      <h3 className="text-sm font-semibold text-white">AI Visual Analysis</h3>
-                      <Badge variant="default" className="text-[10px] py-0 px-1.5 bg-gradient-to-r from-pink-500 to-purple-600">
+                      <Sparkles className="w-4 h-4 text-[#fc4c02]" />
+                      <h3 className="text-sm font-semibold text-[#0f0f0e] dark:text-white">AI Visual Analysis</h3>
+                      <Badge variant="default" className="text-[10px] py-0 px-1.5 bg-gradient-to-r bg-[#fc4c02]">
                         Multimodal Verified
                       </Badge>
                     </div>
@@ -1207,11 +1207,11 @@ export default function CreatePostPage() {
                     <div className="grid grid-cols-2 gap-2.5">
                       <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                         <span className="text-zinc-500 text-[10px] uppercase font-bold block mb-0.5">Subject</span>
-                        <span className="text-zinc-200 font-medium">{analysisResult.subject}</span>
+                        <span className="text-[#3a3a37] dark:text-zinc-200 font-medium">{analysisResult.subject}</span>
                       </div>
                       <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                         <span className="text-zinc-500 text-[10px] uppercase font-bold block mb-0.5">Style & Mood</span>
-                        <span className="text-zinc-200 font-medium">
+                        <span className="text-[#3a3a37] dark:text-zinc-200 font-medium">
                           {analysisResult.style} • {analysisResult.mood}
                         </span>
                       </div>
@@ -1221,7 +1221,7 @@ export default function CreatePostPage() {
                       <span className="text-zinc-500 text-[10px] uppercase font-bold block">Keywords</span>
                       <div className="flex flex-wrap gap-1.5">
                         {analysisResult.keywords.map((kw, i) => (
-                          <span key={i} className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 text-[10px]">
+                          <span key={i} className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-zinc-300 text-[10px]">
                             {kw}
                           </span>
                         ))}
@@ -1230,7 +1230,7 @@ export default function CreatePostPage() {
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-zinc-400">
-                        Alt Text: <span className="text-zinc-300 italic">{analysisResult.altText}</span>
+                        Alt Text: <span className="text-[#3a3a37] dark:text-zinc-300 italic">{analysisResult.altText}</span>
                       </span>
                       <Button
                         size="sm"
@@ -1250,11 +1250,11 @@ export default function CreatePostPage() {
               )}
 
               {/* AI Caption & Details Studio */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-white/[0.08]">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#e4e4e0] dark:border-white/[0.08]">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-purple-400" />
-                    <h2 className="text-base font-bold text-white font-headline">Google Gemini AI Engine</h2>
+                    <h2 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Google Gemini AI Engine</h2>
                     {userGeminiKey ? (
                       <span className="text-[10px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full font-medium">
                         Custom Key Active
@@ -1262,7 +1262,7 @@ export default function CreatePostPage() {
                     ) : (
                       <a
                         href="/settings"
-                        className="text-[10px] text-pink-400 hover:text-pink-300 bg-pink-500/10 border border-pink-500/25 px-2 py-0.5 rounded-full font-medium hover:underline"
+                        className="text-[10px] text-[#fc4c02] hover:text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2 py-0.5 rounded-full font-medium hover:underline"
                         title="Add your 100% Free Gemini API key in Settings"
                       >
                         + Add Free Key in Settings
@@ -1276,10 +1276,10 @@ export default function CreatePostPage() {
                     <select
                       value={selectedModel}
                       onChange={(e) => setSelectedModel(e.target.value)}
-                      className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl px-3 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-pink-500 cursor-pointer"
+                      className="bg-white/5 backdrop-blur-md border border-white/10 rounded-xl px-3 py-1.5 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
                     >
                       {modelsData?.freeTextModels?.map((m: any) => (
-                        <option key={m.id} value={m.id} className="bg-zinc-950">
+                        <option key={m.id} value={m.id} className="bg-[#fafaf9] dark:bg-[#111110]">
                           {m.name}
                         </option>
                       )) || (
@@ -1294,10 +1294,10 @@ export default function CreatePostPage() {
                 </div>
 
                 {/* Page Theme / Custom Prompt for 1-Click Gemini Vision */}
-                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-zinc-800">
+                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623]">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
-                      <Wand2 className="w-3.5 h-3.5 text-pink-400" />
+                    <label className="text-xs font-semibold text-[#3a3a37] dark:text-zinc-200 flex items-center gap-1.5">
+                      <Wand2 className="w-3.5 h-3.5 text-[#fc4c02]" />
                       <span>Page Theme / Custom Prompt:</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 font-mono">
@@ -1309,7 +1309,7 @@ export default function CreatePostPage() {
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
                     placeholder="e.g. Aesthetic anime DP / matching PFP, minimal shayari, luxury travel..."
-                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-pink-500 transition-colors"
+                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600 focus:outline-none focus:border-[#fc4c02] transition-colors"
                   />
                   <p className="text-[10px] text-zinc-500">
                     Gemini Vision directly scans your image + uses this theme to generate natural, relevant captions (no robotic boilerplate).
@@ -1317,10 +1317,10 @@ export default function CreatePostPage() {
                 </div>
 
                 {/* 26 Proven Hook Formulas (Jake Schincariol Creator Architecture) */}
-                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-zinc-800">
+                <div className="space-y-2 p-4 rounded-md bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+                    <label className="text-xs font-semibold text-[#3a3a37] dark:text-zinc-300 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
                       <span>26 Proven Hook Formulas:</span>
                     </label>
                     <span className="text-[10px] text-zinc-500 font-mono">
@@ -1332,7 +1332,7 @@ export default function CreatePostPage() {
                   <select
                     value={selectedHookFormulaId || ""}
                     onChange={(e) => setSelectedHookFormulaId(e.target.value ? Number(e.target.value) : null)}
-                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-pink-500 cursor-pointer"
+                    className="w-full bg-[#121214] border border-white/10 rounded-xl px-3 py-2 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
                   >
                     <option value="">Auto Hook (AI chooses best formula)</option>
                     {HOOK_FORMULAS.map((f) => (
@@ -1355,8 +1355,8 @@ export default function CreatePostPage() {
                           onClick={() => setSelectedHookFormulaId(isSelected ? null : f.id)}
                           className={`text-[11px] px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
                             isSelected
-                              ? "bg-pink-500/20 border-pink-500/60 text-pink-200 font-semibold shadow-sm"
-                              : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
+                              ? "bg-[#fc4c02]/15 border-[#fc4c02]/60 text-pink-200 font-semibold shadow-sm"
+                              : "bg-zinc-900/60 border-[#e4e4e0] dark:border-[#262623] text-zinc-400 hover:text-zinc-200 hover:border-zinc-700"
                           }`}
                           title={f.example}
                         >
@@ -1367,14 +1367,14 @@ export default function CreatePostPage() {
                   </div>
 
                   {selectedHookFormulaId && (
-                    <div className="p-2.5 rounded-xl bg-pink-500/5 border border-pink-500/20 text-[11px] space-y-1">
-                      <div className="flex items-center justify-between text-pink-300 font-semibold">
+                    <div className="p-2.5 rounded-xl bg-[#fc4c02]/5 border border-[#fc4c02]/20 text-[11px] space-y-1">
+                      <div className="flex items-center justify-between text-[#fc4c02] font-semibold">
                         <span>Formula: {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.name}</span>
-                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-pink-500/20 text-pink-200">
+                        <span className="text-[10px] uppercase font-mono px-1.5 py-0.2 rounded bg-[#fc4c02]/15 text-pink-200">
                           {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.category}
                         </span>
                       </div>
-                      <p className="text-zinc-300 font-mono text-[11px]">
+                      <p className="text-[#3a3a37] dark:text-zinc-300 font-mono text-[11px]">
                         Template: {HOOK_FORMULAS.find((f) => f.id === selectedHookFormulaId)?.template}
                       </p>
                       <p className="text-zinc-400 text-[10px]">
@@ -1397,16 +1397,16 @@ export default function CreatePostPage() {
                     onChange={(e) => setCaption(e.target.value)}
                     placeholder="Write your Instagram caption here or click Generate with AI..."
                     rows={5}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md p-4 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-pink-500 resize-y leading-relaxed"
+                    className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md p-4 text-xs sm:text-sm text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02] resize-y leading-relaxed"
                   />
                 </div>
 
                 {/* Real-Time 125-Character Feed Window & Hook Scorer */}
                 {caption.trim().length > 0 && (
-                  <div className="rounded-md p-4 bg-zinc-900/80 border border-zinc-800 space-y-3">
+                  <div className="rounded-md p-4 bg-zinc-900/80 border border-[#e4e4e0] dark:border-[#262623] space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-white">
-                        <Eye className="w-3.5 h-3.5 text-pink-400" />
+                      <div className="flex items-center gap-1.5 font-bold text-[#0f0f0e] dark:text-white">
+                        <Eye className="w-3.5 h-3.5 text-[#fc4c02]" />
                         <span>Feed Preview (Before "... more" cutoff):</span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1429,8 +1429,8 @@ export default function CreatePostPage() {
                     </div>
 
                     {/* The exact box representation */}
-                    <div className="p-3 rounded-xl bg-zinc-950 border border-zinc-800/90 text-xs text-zinc-200 leading-relaxed font-sans">
-                      <span className="text-white font-medium">{hookScore.feedCutoffText}</span>
+                    <div className="p-3 rounded-xl bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]/90 text-xs text-[#3a3a37] dark:text-zinc-200 leading-relaxed font-sans">
+                      <span className="text-[#0f0f0e] dark:text-white font-medium">{hookScore.feedCutoffText}</span>
                       <span className="text-zinc-500 font-normal"> ... more</span>
                     </div>
 
@@ -1460,7 +1460,7 @@ export default function CreatePostPage() {
                     size="sm"
                     onClick={() => handleGenerateCaption("generate")}
                     disabled={isGeneratingCaption}
-                    className="bg-pink-600 hover:bg-pink-700 text-white text-xs h-9 px-4 rounded-md gap-2 font-medium cursor-pointer"
+                    className="bg-[#fc4c02] hover:bg-[#e04300] text-white text-xs h-9 px-4 rounded-md gap-2 font-medium cursor-pointer"
                   >
                     {isGeneratingCaption ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1487,7 +1487,7 @@ export default function CreatePostPage() {
                     variant="secondary"
                     onClick={() => handleGenerateCaption("shorten")}
                     disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
                   >
                     Shorten
                   </Button>
@@ -1497,7 +1497,7 @@ export default function CreatePostPage() {
                     variant="secondary"
                     onClick={() => handleGenerateCaption("improve")}
                     disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
                   >
                     Improve
                   </Button>
@@ -1507,7 +1507,7 @@ export default function CreatePostPage() {
                     variant="secondary"
                     onClick={() => handleGenerateCaption("add_cta")}
                     disabled={isGeneratingCaption || !caption}
-                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="text-xs h-9 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
                   >
                     Add CTA
                   </Button>
@@ -1517,18 +1517,18 @@ export default function CreatePostPage() {
                     variant="secondary"
                     onClick={() => handleGenerateCaption("add_hashtags")}
                     disabled={isGeneratingCaption}
-                    className="text-xs h-9 px-3 rounded-xl gap-1 bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 cursor-pointer"
+                    className="text-xs h-9 px-3 rounded-xl gap-1 bg-white/[0.06] hover:bg-white/[0.12] border border-[#e4e4e0] dark:border-white/[0.08] text-[#3a3a37] dark:text-zinc-200 cursor-pointer"
                   >
-                    <Hash className="w-3 h-3 text-pink-400" />
+                    <Hash className="w-3 h-3 text-[#fc4c02]" />
                     AI Hashtags
                   </Button>
                 </div>
 
                 {/* Interactive Hashtag Manager */}
-                <div className="space-y-3 pt-4 border-t border-white/[0.08]">
+                <div className="space-y-3 pt-4 border-t border-[#e4e4e0] dark:border-white/[0.08]">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-zinc-300 flex items-center gap-1.5">
-                      <Hash className="w-3.5 h-3.5 text-pink-400" />
+                    <span className="font-medium text-[#3a3a37] dark:text-zinc-300 flex items-center gap-1.5">
+                      <Hash className="w-3.5 h-3.5 text-[#fc4c02]" />
                       Hashtag Manager ({hashtags.length})
                     </span>
                     {hashtags.length > 0 && (
@@ -1546,7 +1546,7 @@ export default function CreatePostPage() {
                     {hashtags.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141414] border border-white/[0.1] text-xs text-pink-300 group hover:border-pink-500/40 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141414] border border-white/[0.1] text-xs text-[#fc4c02] group hover:border-[#fc4c02]/40 transition-colors"
                       >
                         <span>{tag}</span>
                         <button
@@ -1573,13 +1573,13 @@ export default function CreatePostPage() {
                           }
                         }}
                         placeholder="+ Add tag..."
-                        className="bg-white/5 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1 text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-pink-500 w-32"
+                        className="bg-white/5 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-1 text-xs text-[#3a3a37] dark:text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02] w-32"
                       />
                       {customTagInput.trim() && (
                         <button
                           type="button"
                           onClick={() => addHashtag(customTagInput)}
-                          className="p-1 rounded-full bg-pink-600 hover:bg-pink-500 text-white cursor-pointer"
+                          className="p-1 rounded-full bg-[#fc4c02] hover:bg-[#fc4c02] text-white cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
@@ -1595,7 +1595,7 @@ export default function CreatePostPage() {
                         key={t}
                         type="button"
                         onClick={() => addHashtag(t)}
-                        className="hover:text-pink-400 transition-colors cursor-pointer"
+                        className="hover:text-[#fc4c02] transition-colors cursor-pointer"
                       >
                         {t}
                       </button>
@@ -1608,11 +1608,11 @@ export default function CreatePostPage() {
             {/* Right Column: Live Instagram Preview & Publishing (5 Cols) */}
             <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-20">
               {/* Device Preview Card */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#e4e4e0] dark:border-white/[0.08]">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <h3 className="text-sm font-bold text-white font-headline">Live Phone Preview</h3>
+                    <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white font-headline">Live Phone Preview</h3>
                   </div>
                   <Badge variant="secondary" className="text-[10px] py-0.5 px-2 bg-black/60 text-zinc-400 border border-white/[0.1]">
                     {aspectRatio}
@@ -1633,18 +1633,18 @@ export default function CreatePostPage() {
               </div>
 
               {/* Publish Control Card */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
                 {publishStatus !== "idle" && (
-                  <div className="p-4 bg-zinc-900/80 rounded-md border border-zinc-800 text-xs space-y-2">
+                  <div className="p-4 bg-zinc-900/80 rounded-md border border-[#e4e4e0] dark:border-[#262623] text-xs space-y-2">
                     <div className="flex items-center gap-2 font-medium">
                       {publishStatus === "published" ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                       ) : publishStatus === "failed" ? (
                         <AlertCircle className="w-4 h-4 text-red-400" />
                       ) : (
-                        <Loader2 className="w-4 h-4 animate-spin text-pink-400" />
+                        <Loader2 className="w-4 h-4 animate-spin text-[#fc4c02]" />
                       )}
-                      <span className="capitalize text-zinc-200">
+                      <span className="capitalize text-[#3a3a37] dark:text-zinc-200">
                         {publishStatus === "creating_container"
                           ? "Creating Meta Media Container..."
                           : publishStatus === "processing"
@@ -1662,7 +1662,7 @@ export default function CreatePostPage() {
                     {/* Step Progress Bar */}
                     <div className="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
                       <div
-                        className="bg-pink-600 h-full transition-all rounded-full"
+                        className="bg-[#fc4c02] h-full transition-all rounded-full"
                         style={{
                           width:
                             publishStatus === "uploading"
@@ -1683,11 +1683,11 @@ export default function CreatePostPage() {
                 )}
 
                 {/* Post Scheduling Controls */}
-                <div className="p-4 bg-zinc-900/80 rounded-md border border-zinc-800 space-y-3">
+                <div className="p-4 bg-zinc-900/80 rounded-md border border-[#e4e4e0] dark:border-[#262623] space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-purple-400" />
-                      <span className="text-xs font-semibold text-white">Schedule for Later (Indian Time IST)</span>
+                      <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white">Schedule for Later (Indian Time IST)</span>
                     </div>
                     <button
                       type="button"
@@ -1729,10 +1729,10 @@ export default function CreatePostPage() {
                     (postType === "CAROUSEL" && images.length < 2) ||
                     (publishStatus !== "idle" && publishStatus !== "failed")
                   }
-                  className="w-full bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm gap-2 h-12 rounded-md cursor-pointer"
+                  className="w-full bg-[#fc4c02] hover:bg-[#e04300] text-white font-bold text-sm gap-2 h-12 rounded-md cursor-pointer"
                 >
                   {isUploading ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                    <Loader2 className="w-4 h-4 animate-spin text-[#0f0f0e] dark:text-white" />
                   ) : publishStatus === "creating_container" ||
                   publishStatus === "processing" ||
                   publishStatus === "publishing" ? (

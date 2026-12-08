@@ -115,6 +115,23 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
       }
 
+      const supabase = await createClient();
+      const skipCommentIds = new Set<string>();
+      const { data: userFunnels } = await supabase
+        .from("growth_funnels")
+        .select("id")
+        .eq("user_id", user.id);
+      const funnelIds = (userFunnels || []).map((f: any) => f.id);
+      if (funnelIds.length > 0) {
+        const { data: loggedComments } = await supabase
+          .from("funnel_logs")
+          .select("comment_id")
+          .in("funnel_id", funnelIds);
+        for (const row of loggedComments || []) {
+          if (row?.comment_id) skipCommentIds.add(String(row.comment_id));
+        }
+      }
+
       const results = await runCommentGrowthFunnel({
         mediaId,
         keyword,
@@ -129,6 +146,7 @@ export async function POST(request: Request) {
         buttonUrl,
         attachmentType,
         attachmentUrl,
+        skipCommentIds,
         pageId: targetPageOrIgId,
         instagramId: credentials.instagramUserId,
         accessToken: token,

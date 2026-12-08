@@ -105,7 +105,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
       {/* Top Left Close Button */}
       <button
         onClick={onClose}
-        className="absolute top-4 left-4 z-50 p-2.5 rounded-full text-white/80 hover:text-white hover:bg-white/10 transition-colors focus:outline-none"
+        className="absolute top-4 left-4 z-50 p-2.5 rounded-full text-[#0f0f0e] dark:text-white/80 hover:text-white hover:bg-white/10 transition-colors focus:outline-none"
         title="Close Insights"
       >
         <X className="w-6 h-6" />
@@ -124,7 +124,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             />
 
             {/* Right side floating action buttons (Instagram UI) */}
-            <div className="absolute right-3 bottom-6 flex flex-col items-center gap-4 text-white drop-shadow-md">
+            <div className="absolute right-3 bottom-6 flex flex-col items-center gap-4 text-[#0f0f0e] dark:text-white drop-shadow-md">
               {/* Like */}
               <div className="flex flex-col items-center">
                 <button className="p-2 rounded-full hover:bg-white/20 transition-all active:scale-90">
@@ -165,7 +165,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
           {/* Header */}
           <div className="p-5 border-b border-zinc-800/60 sticky top-0 bg-[#0c0c0e]/95 backdrop-blur-md z-10 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+              <h2 className="text-lg font-bold text-[#0f0f0e] dark:text-white tracking-tight flex items-center gap-2">
                 Post Insights
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-500" />}
               </h2>
@@ -185,18 +185,18 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             )}
           </div>
 
-          <div className="p-5 space-y-6 text-zinc-100">
+          <div className="p-5 space-y-6 text-[#0f0f0e] dark:text-zinc-100">
             
             {/* 1. Views Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-white">Views</span>
+                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Views</span>
                 <Info className="w-3.5 h-3.5 text-zinc-500" />
               </div>
 
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-zinc-400 font-medium">Views</span>
-                <span className="text-sm font-semibold text-white">
+                <span className="text-sm font-semibold text-[#0f0f0e] dark:text-white">
                   {formatNumber(insights.views.total)}
                 </span>
               </div>
@@ -205,7 +205,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-zinc-400">Followers</span>
-                  <span className="font-medium text-white">{insights.views.followersPercent}%</span>
+                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.views.followersPercent}%</span>
                 </div>
                 <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
                   <div
@@ -216,7 +216,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
 
                 <div className="flex items-center justify-between text-xs pt-1">
                   <span className="text-zinc-400">Non-followers</span>
-                  <span className="font-medium text-white">{insights.views.nonFollowersPercent}%</span>
+                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.views.nonFollowersPercent}%</span>
                 </div>
                 <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
                   <div
@@ -228,15 +228,15 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
 
               {/* Sub Breakdown */}
               <div className="pt-2 space-y-2 text-xs">
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">From Home</span>
                   <span>{formatNumber(insights.views.fromHome)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">From Profile</span>
                   <span>{formatNumber(insights.views.fromProfile)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">From Other</span>
                   <span>{formatNumber(insights.views.fromOther)}</span>
                 </div>
@@ -245,7 +245,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
               {/* Viewers */}
               <div className="pt-2 flex items-center justify-between text-xs border-t border-zinc-800/40">
                 <span className="text-zinc-400 font-medium">Viewers</span>
-                <span className="font-semibold text-white">{formatNumber(insights.views.viewers)}</span>
+                <span className="font-semibold text-[#0f0f0e] dark:text-white">{formatNumber(insights.views.viewers)}</span>
               </div>
             </div>
 
@@ -254,13 +254,13 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             {/* 2. Interactions Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-white">Interactions</span>
+                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Interactions</span>
                 <Info className="w-3.5 h-3.5 text-zinc-500" />
               </div>
 
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-zinc-400 font-medium">Interactions</span>
-                <span className="text-sm font-semibold text-white">
+                <span className="text-sm font-semibold text-[#0f0f0e] dark:text-white">
                   {formatNumber(insights.interactions.total)}
                 </span>
               </div>
@@ -269,7 +269,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
               <div className="space-y-1.5 pt-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-zinc-400">Followers</span>
-                  <span className="font-medium text-white">{insights.interactions.followersPercent}%</span>
+                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.interactions.followersPercent}%</span>
                 </div>
                 <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
                   <div
@@ -280,7 +280,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
 
                 <div className="flex items-center justify-between text-xs pt-1">
                   <span className="text-zinc-400">Non-followers</span>
-                  <span className="font-medium text-white">{insights.interactions.nonFollowersPercent}%</span>
+                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.interactions.nonFollowersPercent}%</span>
                 </div>
                 <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
                   <div
@@ -292,23 +292,23 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
 
               {/* Sub Breakdown */}
               <div className="pt-2 space-y-2 text-xs">
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Post interactions</span>
                   <span>{formatNumber(insights.interactions.postInteractions)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Likes</span>
                   <span>{formatNumber(insights.interactions.likes)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Shares</span>
                   <span>{formatNumber(insights.interactions.shares)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Saves</span>
                   <span>{formatNumber(insights.interactions.saves)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Comments</span>
                   <span>{formatNumber(insights.interactions.comments)}</span>
                 </div>
@@ -317,7 +317,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
               {/* Accounts engaged */}
               <div className="pt-2 flex items-center justify-between text-xs border-t border-zinc-800/40">
                 <span className="text-zinc-400 font-medium">Accounts engaged</span>
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-[#0f0f0e] dark:text-white">
                   {formatNumber(insights.interactions.accountsEngaged)}
                 </span>
               </div>
@@ -328,27 +328,27 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             {/* 3. Profile Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-white">Profile</span>
+                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Profile</span>
               </div>
 
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Profile activity</span>
                   <span>{formatNumber(insights.profile.activity)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Profile visits</span>
                   <span>{formatNumber(insights.profile.visits)}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">External link taps</span>
                   <span>{insights.profile.externalLinkTaps}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Business address taps</span>
                   <span>{insights.profile.businessAddressTaps}</span>
                 </div>
-                <div className="flex items-center justify-between text-zinc-300">
+                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
                   <span className="text-zinc-400">Follows</span>
                   <span>{insights.profile.follows}</span>
                 </div>
@@ -360,7 +360,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             {/* 4. Ad Section */}
             <div className="space-y-3 pt-1 pb-4">
               <div className="flex items-center justify-between">
-                <span className="text-base font-semibold text-white">Ad</span>
+                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Ad</span>
                 <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Promotion</span>
               </div>
 
@@ -368,7 +368,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
                 href={insights.boostUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] hover:opacity-95 text-white text-xs font-semibold transition-all shadow-lg shadow-pink-500/10 active:scale-[0.98]"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] hover:opacity-95 text-white text-xs font-semibold transition-all shadow-lg shadow-[#fc4c02]/10 active:scale-[0.98]"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Boost this post</span>

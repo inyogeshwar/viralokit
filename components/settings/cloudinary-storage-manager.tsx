@@ -127,14 +127,14 @@ export function CloudinaryStorageManager() {
   );
 
   return (
-    <Card className="bg-zinc-900/50 border-zinc-800 relative overflow-hidden">
+    <Card className="bg-zinc-900/50 border-[#e4e4e0] dark:border-[#262623] relative overflow-hidden">
       {/* Subtle top accent gradient */}
       <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-pink-500" />
 
       <CardHeader className="pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
-            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-white">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2 text-[#0f0f0e] dark:text-white">
               <Cloud className="w-4 h-4 text-blue-400" />
               <span>Cloudinary CDN & Storage Manager</span>
             </CardTitle>
@@ -149,7 +149,7 @@ export function CloudinaryStorageManager() {
               size="sm"
               onClick={() => refetch()}
               disabled={isFetching}
-              className="h-8 text-xs gap-1.5 border-zinc-800 text-zinc-300 hover:text-white bg-zinc-950/50"
+              className="h-8 text-xs gap-1.5 border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-zinc-300 hover:text-white bg-zinc-950/50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
               <span>Refresh</span>
@@ -166,10 +166,10 @@ export function CloudinaryStorageManager() {
         {/* User Isolation Directory Card */}
         <div className="p-4 rounded-xl bg-zinc-950/70 border border-zinc-800/90 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-white">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#0f0f0e] dark:text-white">
               <FolderLock className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>Dedicated User Directory:</span>
-              <code className="px-2 py-0.5 bg-zinc-900 border border-zinc-700/80 rounded text-[11px] font-mono text-emerald-300">
+              <code className="px-2 py-0.5 bg-white dark:bg-[#181816] border border-zinc-700/80 rounded text-[11px] font-mono text-emerald-300">
                 {storageData?.folder || "viralokit/users/..."}
               </code>
             </div>
@@ -196,7 +196,7 @@ export function CloudinaryStorageManager() {
                 <HardDrive className="w-3.5 h-3.5 text-blue-400" />
                 25 GB Free Tier CDN
               </span>
-              <span className="font-semibold text-white text-xs font-mono">
+              <span className="font-semibold text-[#0f0f0e] dark:text-white text-xs font-mono">
                 {usedPercent.toFixed(2)}%
               </span>
             </div>
@@ -224,12 +224,12 @@ export function CloudinaryStorageManager() {
           {/* Card 2: Your Uploaded Files */}
           <div className="p-3.5 rounded-xl bg-zinc-950/50 border border-zinc-800/80 space-y-1">
             <span className="text-[11px] text-zinc-400 font-medium">Your Uploaded Media</span>
-            <p className="text-lg font-bold text-white font-mono">
+            <p className="text-lg font-bold text-[#0f0f0e] dark:text-white font-mono">
               {storageData?.assetCount ?? (isLoading ? "..." : 0)}{" "}
               <span className="text-xs font-normal text-zinc-400">files</span>
             </p>
             <p className="text-[11px] text-zinc-400">
-              Total folder size: <strong className="text-zinc-200">{storageData?.totalMB ?? 0} MB</strong>
+              Total folder size: <strong className="text-[#3a3a37] dark:text-zinc-200">{storageData?.totalMB ?? 0} MB</strong>
             </p>
           </div>
 
@@ -288,7 +288,7 @@ export function CloudinaryStorageManager() {
             <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
             <div className="space-y-1">
               <p className="font-semibold text-red-200">Are you sure you want to delete all uploaded images?</p>
-              <p className="text-[11px] text-zinc-300 leading-relaxed">
+              <p className="text-[11px] text-[#3a3a37] dark:text-zinc-300 leading-relaxed">
                 This will delete all media inside <code className="text-red-300 font-mono">{storageData?.folder}</code>{" "}
                 from Cloudinary to free your CDN storage. Any posts already published to Instagram will remain live.
               </p>
@@ -299,7 +299,7 @@ export function CloudinaryStorageManager() {
         {/* Uploaded Images Gallery */}
         <div className="space-y-3 pt-2 border-t border-zinc-800/80">
           <div className="flex items-center justify-between text-xs">
-            <h4 className="font-semibold text-white flex items-center gap-1.5">
+            <h4 className="font-semibold text-[#0f0f0e] dark:text-white flex items-center gap-1.5">
               <span>Media Assets in Your Folder</span>
               <span className="text-[11px] text-zinc-400 font-normal">
                 ({storageData?.resources?.length || 0})
@@ -314,11 +314,11 @@ export function CloudinaryStorageManager() {
               <span>Scanning Cloudinary directory...</span>
             </div>
           ) : !storageData?.resources || storageData.resources.length === 0 ? (
-            <div className="py-8 rounded-xl bg-zinc-950/40 border border-dashed border-zinc-800 text-center space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mx-auto text-zinc-500">
+            <div className="py-8 rounded-xl bg-zinc-950/40 border border-dashed border-[#e4e4e0] dark:border-[#262623] text-center space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-center mx-auto text-zinc-500">
                 <Cloud className="w-5 h-5" />
               </div>
-              <p className="text-xs font-medium text-zinc-300">Your Cloudinary folder is completely empty</p>
+              <p className="text-xs font-medium text-[#3a3a37] dark:text-zinc-300">Your Cloudinary folder is completely empty</p>
               <p className="text-[11px] text-zinc-400">
                 No active images are consuming your 25 GB CDN storage.
               </p>
@@ -332,7 +332,7 @@ export function CloudinaryStorageManager() {
                 return (
                   <div
                     key={item.publicId}
-                    className="group relative rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition-all aspect-square shadow-sm flex flex-col justify-end"
+                    className="group relative rounded-xl overflow-hidden bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] hover:border-zinc-700 transition-all aspect-square shadow-sm flex flex-col justify-end"
                   >
                     {/* Image Thumbnail */}
                     <img
@@ -346,7 +346,7 @@ export function CloudinaryStorageManager() {
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 opacity-80 group-hover:opacity-100 transition-opacity" />
 
                     {/* Format & Size Badge */}
-                    <div className="relative z-10 p-2 flex items-center justify-between text-[10px] text-white">
+                    <div className="relative z-10 p-2 flex items-center justify-between text-[10px] text-[#0f0f0e] dark:text-white">
                       <span className="font-mono bg-black/60 backdrop-blur-md px-1.5 py-0.5 rounded uppercase font-semibold">
                         {item.format} • {sizeKb} KB
                       </span>
@@ -357,7 +357,7 @@ export function CloudinaryStorageManager() {
                           href={item.secureUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1 rounded bg-zinc-800/80 hover:bg-zinc-700 text-white"
+                          className="p-1 rounded bg-zinc-800/80 hover:bg-zinc-700 text-[#0f0f0e] dark:text-white"
                           title="Open Full Image"
                         >
                           <ExternalLink className="w-3 h-3" />

@@ -28,9 +28,9 @@ export function ViraloKitLogo({
     <div className={`flex items-center gap-2.5 group select-none ${className}`}>
       {/* App Icon Mark */}
       <div className="relative shrink-0">
-        <div className="absolute -inset-0.5 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 rounded-xl opacity-75 blur-sm group-hover:opacity-100 transition duration-300" />
+        <div className="absolute -inset-0.5 bg-gradient-to-r bg-[#fc4c02] rounded-xl opacity-75 blur-sm group-hover:opacity-100 transition duration-300" />
         <div
-          className="relative rounded-xl overflow-hidden bg-zinc-950 border border-pink-500/40 shadow-md group-hover:scale-105 transition-transform flex items-center justify-center"
+          className="relative rounded-xl overflow-hidden bg-zinc-950 border border-[#fc4c02]/40 shadow-md group-hover:scale-105 transition-transform flex items-center justify-center"
           style={{ width: iconSize, height: iconSize }}
         >
           <Image
@@ -48,10 +48,10 @@ export function ViraloKitLogo({
       {!compact && (
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
-            <span className={`font-extrabold tracking-tight text-white ${textSize}`}>
-              Viralo<span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-purple-300 to-pink-500">Kit</span>
+            <span className={`font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white ${textSize}`}>
+              Viralo<span className="text-transparent bg-clip-text bg-gradient-to-r text-[#fc4c02]">Kit</span>
             </span>
-            <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-pink-500/15 text-pink-300 border border-pink-500/30">
+            <span className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9px] font-semibold bg-[#fc4c02]/15 text-[#fc4c02] border border-[#fc4c02]/30">
               <Sparkles className="w-2.5 h-2.5 mr-0.5" />
               v23.0
             </span>

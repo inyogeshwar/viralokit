@@ -162,7 +162,7 @@ export default function PostsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans selection:bg-pink-500 selection:text-white">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans selection:bg-[#fc4c02] selection:text-white">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -170,25 +170,25 @@ export default function PostsPage() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-8">
           {/* Header & Controls */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#e4e4e0] dark:border-white/[0.08] pb-6">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-pink-400 bg-pink-500/10 border border-pink-500/25 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2.5 py-0.5 rounded-full">
                   Content Manager
                 </span>
                 <span className="text-[11px] text-zinc-500">• Live Feed & Scheduling</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-headline">
+              <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline">
                 Manage Posts
               </h1>
-              <p className="text-xs sm:text-sm text-zinc-400">
+              <p className="text-xs sm:text-sm text-[#6b6b66] dark:text-[#8e8e88]">
                 Track live published media on Instagram or monitor your upcoming scheduled queue.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
               <Link href="/create">
-                <Button size="sm" className="text-xs gap-2 h-9 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-medium shadow-md shadow-pink-500/20 cursor-pointer">
+                <Button size="sm" className="text-xs gap-2 h-9 px-4 rounded-xl bg-gradient-to-r bg-[#fc4c02] hover:bg-[#e04300] text-white font-medium shadow-md shadow-[#fc4c02]/20 cursor-pointer">
                   <Plus className="w-4 h-4" />
                   <span>Create Post</span>
                 </Button>
@@ -197,14 +197,14 @@ export default function PostsPage() {
           </div>
 
           {/* Tab Switcher: Published vs Scheduled */}
-          <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+          <div className="flex items-center justify-between border-b border-[#e4e4e0] dark:border-white/[0.08] pb-3">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setActiveTab("published")}
                 className={`text-xs px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeTab === "published"
                     ? "bg-white text-black shadow-md"
-                    : "bg-black/60 text-zinc-400 hover:text-white border border-white/[0.08]"
+                    : "bg-black/60 text-zinc-400 hover:text-white border border-[#e4e4e0] dark:border-white/[0.08]"
                 }`}
               >
                 <span>Published Media</span>
@@ -217,14 +217,14 @@ export default function PostsPage() {
                 onClick={() => setActiveTab("scheduled")}
                 className={`text-xs px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   activeTab === "scheduled"
-                    ? "bg-pink-500 text-white shadow-md shadow-pink-500/20"
-                    : "bg-black/60 text-zinc-400 hover:text-white border border-white/[0.08]"
+                    ? "bg-[#fc4c02] text-white shadow-md shadow-[#fc4c02]/20"
+                    : "bg-black/60 text-zinc-400 hover:text-white border border-[#e4e4e0] dark:border-white/[0.08]"
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>Scheduled Queue</span>
                 {scheduledPosts.length > 0 && (
-                  <Badge variant="secondary" className="text-[9px] py-0 px-1.5 bg-white/20 text-white">
+                  <Badge variant="secondary" className="text-[9px] py-0 px-1.5 bg-white/20 text-[#0f0f0e] dark:text-white">
                     {scheduledPosts.length}
                   </Badge>
                 )}
@@ -264,18 +264,18 @@ export default function PostsPage() {
                   {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                     <div
                       key={i}
-                      className="aspect-square bg-[#0C0C0C] rounded-2xl border border-white/[0.08] animate-pulse"
+                      className="aspect-square bg-[#0C0C0C] rounded-2xl border border-[#e4e4e0] dark:border-white/[0.08] animate-pulse"
                     />
                   ))}
                 </div>
               ) : posts.length === 0 ? (
                 <div className="p-12 text-center bg-[#0C0C0C] rounded-3xl border border-dashed border-white/[0.1] space-y-4">
-                  <p className="text-zinc-300 font-semibold text-base font-headline">No published posts found on this Instagram account.</p>
+                  <p className="text-[#3a3a37] dark:text-zinc-300 font-semibold text-base font-headline">No published posts found on this Instagram account.</p>
                   <p className="text-xs text-zinc-500 max-w-sm mx-auto">
                     Publish your first post through ViraloKit Creator Studio to see it appear here.
                   </p>
                   <Link href="/create">
-                    <Button size="sm" className="text-xs bg-pink-500 hover:bg-pink-600 text-white cursor-pointer">
+                    <Button size="sm" className="text-xs bg-[#fc4c02] hover:bg-[#fc4c02] text-white cursor-pointer">
                       Create Post
                     </Button>
                   </Link>
@@ -287,7 +287,7 @@ export default function PostsPage() {
                     <div
                       key={post.id}
                       onClick={() => setSelectedPostForInsights(post)}
-                      className="group relative rounded-3xl overflow-hidden bg-[#0C0C0C] border border-white/[0.08] hover:border-pink-500/50 hover:shadow-2xl transition-all duration-300 flex flex-col cursor-pointer"
+                      className="group relative rounded-3xl overflow-hidden bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02]/50 hover:shadow-2xl transition-all duration-300 flex flex-col cursor-pointer"
                     >
                       {/* Media Thumbnail */}
                       <div className="relative aspect-square bg-[#050505] overflow-hidden">
@@ -319,7 +319,7 @@ export default function PostsPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center text-white hover:bg-pink-600 transition-colors opacity-0 group-hover:opacity-100"
+                            className="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center text-white hover:bg-[#fc4c02] transition-colors opacity-0 group-hover:opacity-100"
                             title="View on Instagram"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -329,7 +329,7 @@ export default function PostsPage() {
 
                       {/* Post Info & Metrics */}
                       <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3">
-                        <p className="text-xs text-zinc-300 line-clamp-2 leading-relaxed font-normal">
+                        <p className="text-xs text-[#3a3a37] dark:text-zinc-300 line-clamp-2 leading-relaxed font-normal">
                           {post.caption || <span className="text-zinc-500 italic">No caption provided</span>}
                         </p>
 
@@ -337,7 +337,7 @@ export default function PostsPage() {
                           <div className="flex items-center justify-between text-xs text-zinc-400">
                             <div className="flex items-center gap-3">
                               <span className="flex items-center gap-1">
-                                <Heart className="w-3.5 h-3.5 text-pink-400" />
+                                <Heart className="w-3.5 h-3.5 text-[#fc4c02]" />
                                 <span>{formatNumber(post.like_count)}</span>
                               </span>
                               <span className="flex items-center gap-1">
@@ -356,7 +356,7 @@ export default function PostsPage() {
                                 e.stopPropagation();
                                 setSelectedPostForInsights(post);
                               }}
-                              className="text-[11px] h-7 px-2 text-zinc-300 hover:text-white hover:bg-white/[0.08] gap-1"
+                              className="text-[11px] h-7 px-2 text-[#3a3a37] dark:text-zinc-300 hover:text-white hover:bg-white/[0.08] gap-1"
                             >
                               <BarChart3 className="w-3 h-3 text-purple-400" />
                               <span>Insights</span>
@@ -386,13 +386,13 @@ export default function PostsPage() {
                   {posts.map((post) => (
                     <div
                       key={post.id}
-                      className="p-3 rounded-2xl bg-[#0C0C0C] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-zinc-700 transition-colors"
+                      className="p-3 rounded-2xl bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-zinc-700 transition-colors"
                     >
                       <div
                         onClick={() => setSelectedPostForInsights(post)}
                         className="flex items-center gap-3 min-w-0 cursor-pointer flex-1 group"
                       >
-                        <div className="w-14 h-14 rounded-xl bg-zinc-950 overflow-hidden shrink-0 border border-zinc-800 group-hover:border-purple-500 transition-colors">
+                        <div className="w-14 h-14 rounded-xl bg-[#fafaf9] dark:bg-[#111110] overflow-hidden shrink-0 border border-[#e4e4e0] dark:border-[#262623] group-hover:border-purple-500 transition-colors">
                           <img
                             src={
                               post.media_type === "VIDEO" || post.media_type === "REELS"
@@ -415,7 +415,7 @@ export default function PostsPage() {
                             </Badge>
                             <span className="text-[10px] text-zinc-500">{formatDate(post.timestamp)}</span>
                           </div>
-                          <p className="text-xs text-zinc-200 truncate group-hover:text-purple-300 transition-colors">
+                          <p className="text-xs text-[#3a3a37] dark:text-zinc-200 truncate group-hover:text-purple-300 transition-colors">
                             {post.caption || "No caption"}
                           </p>
                         </div>
@@ -424,7 +424,7 @@ export default function PostsPage() {
                       <div className="flex items-center gap-4 shrink-0">
                         <div className="flex items-center gap-3 text-xs text-zinc-400">
                           <span className="flex items-center gap-1">
-                            <Heart className="w-3.5 h-3.5 text-pink-400" />
+                            <Heart className="w-3.5 h-3.5 text-[#fc4c02]" />
                             <span>{formatNumber(post.like_count)}</span>
                           </span>
                           <span className="flex items-center gap-1">
@@ -455,22 +455,22 @@ export default function PostsPage() {
               {isScheduledLoading ? (
                 <div className="space-y-3">
                   {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-24 bg-[#0C0C0C] rounded-2xl border border-white/[0.08] animate-pulse" />
+                    <div key={i} className="h-24 bg-[#0C0C0C] rounded-2xl border border-[#e4e4e0] dark:border-white/[0.08] animate-pulse" />
                   ))}
                 </div>
               ) : scheduledPosts.length === 0 ? (
                 <div className="p-12 text-center bg-[#0C0C0C] rounded-3xl border border-dashed border-white/[0.1] space-y-4">
-                  <div className="w-12 h-12 rounded-2xl bg-pink-500/10 border border-pink-500/20 text-pink-400 flex items-center justify-center mx-auto">
+                  <div className="w-12 h-12 rounded-2xl bg-[#fc4c02]/10 border border-[#fc4c02]/20 text-[#fc4c02] flex items-center justify-center mx-auto">
                     <Calendar className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="font-bold text-base text-zinc-200 font-headline">No Scheduled Posts in Queue</h3>
+                    <h3 className="font-bold text-base text-[#3a3a37] dark:text-zinc-200 font-headline">No Scheduled Posts in Queue</h3>
                     <p className="text-xs text-zinc-400 max-w-sm mx-auto">
                       Schedule posts in advance using ViraloKit Studio. When scheduling a post, pick a future date & time.
                     </p>
                   </div>
                   <Link href="/create">
-                    <Button size="sm" className="text-xs bg-pink-500 hover:bg-pink-600 text-white cursor-pointer">
+                    <Button size="sm" className="text-xs bg-[#fc4c02] hover:bg-[#fc4c02] text-white cursor-pointer">
                       Schedule a Post
                     </Button>
                   </Link>
@@ -480,11 +480,11 @@ export default function PostsPage() {
                   {scheduledPosts.map((post: any) => (
                     <div
                       key={post.id}
-                      className="p-4 rounded-3xl bg-[#0C0C0C] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg hover:border-pink-500/30 transition-colors"
+                      className="p-4 rounded-3xl bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg hover:border-[#fc4c02]/30 transition-colors"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         {/* Media preview */}
-                        <div className="w-16 h-16 rounded-2xl bg-zinc-950 overflow-hidden shrink-0 border border-white/[0.1]">
+                        <div className="w-16 h-16 rounded-2xl bg-[#fafaf9] dark:bg-[#111110] overflow-hidden shrink-0 border border-white/[0.1]">
                           {post.imageUrls?.[0] ? (
                             post.media_type === "REELS" ||
                             /\.(mp4|mov)(\?|$)/i.test(post.imageUrls[0]) ? (
@@ -531,7 +531,7 @@ export default function PostsPage() {
                             </Badge>
                           </div>
 
-                          <p className="text-xs text-zinc-300 line-clamp-2 leading-relaxed">
+                          <p className="text-xs text-[#3a3a37] dark:text-zinc-300 line-clamp-2 leading-relaxed">
                             {post.caption || <span className="text-zinc-500 italic">No caption provided</span>}
                           </p>
                         </div>
@@ -543,7 +543,7 @@ export default function PostsPage() {
                           size="sm"
                           onClick={() => handlePublishNow(post.id)}
                           disabled={publishingScheduledId === post.id}
-                          className="text-xs h-8 px-3 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-medium cursor-pointer"
+                          className="text-xs h-8 px-3 rounded-xl bg-[#fc4c02] hover:bg-[#fc4c02] text-white font-medium cursor-pointer"
                         >
                           {publishingScheduledId === post.id || post.isDue || new Date(post.scheduled_for) <= new Date() ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
@@ -584,9 +584,9 @@ export default function PostsPage() {
           <div className="bg-[#0C0C0C] border border-white/[0.1] rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
             <div className="flex items-center gap-3 text-red-400">
               <AlertTriangle className="w-6 h-6" />
-              <h3 className="text-base font-bold text-white font-headline">Delete Instagram Post</h3>
+              <h3 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Delete Instagram Post</h3>
             </div>
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-xs text-[#3a3a37] dark:text-zinc-300 leading-relaxed">
               Are you sure you want to delete this post from Instagram? This permanently removes the post from Meta servers.
             </p>
             <div className="flex justify-end gap-2.5 pt-2">

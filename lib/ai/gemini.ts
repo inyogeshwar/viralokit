@@ -7,17 +7,18 @@ export function getGeminiClient(customApiKey?: string): GoogleGenerativeAI | nul
   return new GoogleGenerativeAI(activeKey);
 }
 
-// Recommended active models in Google AI Studio v1beta
+// Active Google Gemini models (v1beta) ordered from fast modern defaults to broad compatibility
 const DEFAULT_CANDIDATE_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-4-neon",
+  "gemini-4-argon",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
   "gemini-flash-latest",
+  "gemini-2.5-flash-lite",
 ];
 
 const MODEL_ALIASES: Record<string, string> = {
-  "gemini-3.5-flash": "gemini-2.5-flash",
-  "gemini-3.5-flash-lite": "gemini-2.5-flash-lite",
-  "gemini-1.5-flash": "gemini-2.5-flash",
+  "gemini-1.5-flash": "gemini-flash-latest",
   "gemini-1.5-pro": "gemini-2.5-pro",
 };
 

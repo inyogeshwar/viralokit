@@ -133,6 +133,14 @@ function LoginForm() {
         if (error) {
           setMessage({ type: "error", text: error.message });
         } else if (data.session) {
+          try {
+            const accRes = await fetch("/api/meta/account?fast=1");
+            const accData = await accRes.json();
+            if (!accData?.connected) {
+              router.push("/connect");
+              return;
+            }
+          } catch {}
           router.push(nextUrl);
         } else {
           setMessage({
@@ -149,6 +157,14 @@ function LoginForm() {
         if (error) {
           setMessage({ type: "error", text: error.message });
         } else {
+          try {
+            const accRes = await fetch("/api/meta/account?fast=1");
+            const accData = await accRes.json();
+            if (!accData?.connected) {
+              router.push("/connect");
+              return;
+            }
+          } catch {}
           router.push(nextUrl);
         }
       }
@@ -170,16 +186,16 @@ function LoginForm() {
             viralokit
           </span>
         </Link>
-        <h1 className="font-headline font-normal text-3xl text-[#0f0f0e] tracking-[-0.025em]">
+        <h1 className="font-headline font-normal text-3xl text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.025em]">
           Sign in to your workspace
         </h1>
-        <p className="text-[14px] text-[#6b6b66] mt-1.5">
-          Isolated creator publishing on official Meta Graph API v27.0
+        <p className="text-[14px] text-[#6b6b66] dark:text-[#8e8e88] mt-1.5">
+          Private creator workspace for Auto-DM, Scheduling &amp; Live Inbox
         </p>
       </div>
 
-      {/* Editorial Paper Card */}
-      <div className="rounded-[14px] border border-[#e4e4e0] bg-[#ffffff] p-6 sm:p-8 shadow-[0_18px_40px_-24px_rgba(15,15,14,0.18)]">
+      {/* Editorial Card */}
+      <div className="rounded-[14px] border border-[#e4e4e0] dark:border-[#262623] bg-[#ffffff] dark:bg-[#181816] p-6 sm:p-8 shadow-[0_18px_40px_-24px_rgba(15,15,14,0.18)]">
 
         {/* Notifications & Status */}
         <AnimatePresence mode="wait">
@@ -396,8 +412,8 @@ function LoginForm() {
 
         {/* Security badge */}
         <div className="mt-7 pt-5 border-t border-[#e4e4e0] flex items-center justify-center gap-2 text-[12px] text-[#6b6b66] font-mono">
-          <ShieldCheck className="w-4 h-4 text-[#1f9d55]" />
-          <span>Supabase Auth · Official Meta v27.0</span>
+          <ShieldCheck className="w-4 h-4 text-[#1f9d55] dark:text-[#34d399]" />
+          <span>Encrypted Creator Session · Official Meta Connect</span>
         </div>
       </div>
 
@@ -417,7 +433,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="min-h-screen editorial-grid-bg text-[#0f0f0e] flex flex-col justify-center items-center px-4 py-12 font-sans">
+    <div className="min-h-screen editorial-grid-bg text-[#0f0f0e] dark:text-[#f5f5f3] flex flex-col justify-center items-center px-4 py-12 font-sans">
       <div className="w-full max-w-md">
         <Suspense
           fallback={

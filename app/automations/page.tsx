@@ -93,6 +93,7 @@ function AutomationsWorkspace() {
     initialTab && ["create", "flows", "basics", "rewind"].includes(initialTab) ? initialTab : "create"
   );
   const [previewScreen, setPreviewScreen] = useState<"post" | "comment" | "follow" | "dm">("dm");
+  const [showMobilePreview, setShowMobilePreview] = useState(false);
 
   // Flow Builder State
   const [postScope, setPostScope] = useState<"specific" | "next" | "all">("specific");
@@ -418,7 +419,7 @@ function AutomationsWorkspace() {
   const accountHandle = capabilities?.username || "youraccount";
 
   return (
-    <div className="flex min-h-screen bg-[#111110] text-[#f5f5f3] font-sans overflow-x-hidden">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -430,36 +431,36 @@ function AutomationsWorkspace() {
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-6">
           {/* Header + Outcome KPIs */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#262623] pb-5">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#e4e4e0] dark:border-[#262623] pb-5">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-2 text-[11px] font-mono text-[#fc4c02] uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
                 <span>Instagram Auto-DM Studio</span>
               </div>
-              <h1 className="text-3xl font-normal tracking-[-0.025em] text-[#f5f5f3] font-headline">
+              <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-[#f5f5f3] font-headline">
                 Turn comments into DMs &amp; clicks
               </h1>
-              <p className="text-sm text-[#8e8e88]">
+              <p className="text-sm text-[#6b6b66] dark:text-[#8e8e88]">
                 Pick a reel or post, choose a keyword, optionally ask for a follow, and send your link automatically.
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 shrink-0">
-              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">DMs Sent</span>
-                <span className="text-lg font-mono font-medium text-[#f5f5f3] tabular-nums">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">DMs Sent</span>
+                <span className="text-base sm:text-lg font-mono font-medium text-[#0f0f0e] dark:text-[#f5f5f3] tabular-nums">
                   {funnelStats.dmsSent}
                 </span>
               </div>
-              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">Follow-Verified</span>
-                <span className="text-lg font-mono font-medium text-[#34d399] tabular-nums">
+              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">Followers</span>
+                <span className="text-base sm:text-lg font-mono font-medium text-[#1f9d55] dark:text-[#34d399] tabular-nums">
                   {funnelStats.followersGained}
                 </span>
               </div>
-              <div className="px-4 py-2.5 rounded-[12px] bg-[#181816] border border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#8e8e88] block">Active Flows</span>
-                <span className="text-lg font-mono font-medium text-[#fc4c02] tabular-nums">
+              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
+                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">Active</span>
+                <span className="text-base sm:text-lg font-mono font-medium text-[#fc4c02] tabular-nums">
                   {activeFunnels.filter((f: any) => f.is_active).length}
                 </span>
               </div>
@@ -468,12 +469,12 @@ function AutomationsWorkspace() {
 
           {/* Navigation Pill Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap gap-1 p-1 rounded-full bg-[#181816] border border-[#262623]">
+            <div className="flex w-full sm:w-auto overflow-x-auto no-scrollbar gap-1 p-1 rounded-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
               {[
                 { id: "create", label: "New Auto-DM", icon: Plus },
                 { id: "flows", label: `My Flows (${activeFunnels.length})`, icon: Zap },
                 { id: "basics", label: "DM Basics & Starters", icon: MessageCircle },
-                { id: "rewind", label: "Rewind Comments", icon: RotateCcw },
+                { id: "rewind", label: "Rewind", icon: RotateCcw },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
@@ -482,10 +483,10 @@ function AutomationsWorkspace() {
                     key={t.id}
                     type="button"
                     onClick={() => setActiveTab(t.id as any)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                       active
-                        ? "bg-[#fafaf9] text-[#0f0f0e]"
-                        : "text-[#8e8e88] hover:text-[#f5f5f3]"
+                        ? "bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e]"
+                        : "text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#0f0f0e] dark:hover:text-[#f5f5f3]"
                     }`}
                   >
                     <Icon className={`w-3.5 h-3.5 ${active ? "text-[#fc4c02]" : ""}`} />
@@ -494,6 +495,17 @@ function AutomationsWorkspace() {
                 );
               })}
             </div>
+
+            {activeTab === "create" && (
+              <button
+                type="button"
+                onClick={() => setShowMobilePreview((v) => !v)}
+                className="lg:hidden w-full py-2.5 px-4 rounded-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] text-xs font-medium flex items-center justify-between cursor-pointer"
+              >
+                <span>{showMobilePreview ? "Hide Phone Preview" : "Show Live Phone Preview"}</span>
+                <span className="font-mono text-[#fc4c02]">{showMobilePreview ? "▲" : "▼"}</span>
+              </button>
+            )}
           </div>
 
           {/* ================================================================= */}
@@ -502,7 +514,11 @@ function AutomationsWorkspace() {
           {activeTab === "create" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* LEFT PANE: LIVE INTERACTIVE IPHONE PREVIEW */}
-              <div className="lg:col-span-5 lg:sticky lg:top-20 rounded-[14px] border border-[#262623] bg-[#141413] p-5 bg-[radial-gradient(#272724_1px,transparent_1px)] [background-size:18px_18px] space-y-4">
+              <div
+                className={`lg:col-span-5 lg:sticky lg:top-20 rounded-[14px] border border-[#e4e4e0] dark:border-[#262623] bg-[#f2f2f0] dark:bg-[#141413] p-5 space-y-4 ${
+                  showMobilePreview ? "block" : "hidden lg:block"
+                }`}
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono text-[#8e8e88] uppercase">
                     Live Preview
@@ -512,8 +528,8 @@ function AutomationsWorkspace() {
                   </span>
                 </div>
 
-                {/* Phone Frame */}
-                <div className="max-w-[310px] mx-auto rounded-[28px] border-[4px] border-[#262623] bg-[#0b0b0a] overflow-hidden shadow-2xl">
+                {/* Phone Frame (always dark Instagram screen inside) */}
+                <div className="max-w-[310px] mx-auto rounded-[28px] border-[4px] border-[#262623] bg-[#0b0b0a] text-[#f5f5f3] overflow-hidden shadow-2xl">
                   {/* Notch Header */}
                   <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] bg-[#121211]">
                     <span className="font-semibold text-white">@{accountHandle}</span>
@@ -521,7 +537,7 @@ function AutomationsWorkspace() {
                   </div>
 
                   {/* Screen Content by Preview Tab */}
-                  <div className="p-3.5 min-h-[340px] flex flex-col justify-between bg-[#0f0f0e]">
+                  <div className="p-3.5 min-h-[340px] flex flex-col justify-between bg-[#0f0f0e] text-[#f5f5f3]">
                     {previewScreen === "post" && (
                       <div className="space-y-3">
                         <div className="aspect-square rounded-[10px] bg-[#1c1c1a] border border-white/10 overflow-hidden flex items-center justify-center">
@@ -681,9 +697,9 @@ function AutomationsWorkspace() {
               {/* RIGHT PANE: NUMBERED 1-4 CREATOR STEPS */}
               <form onSubmit={handleActivateFlow} className="lg:col-span-7 space-y-5">
                 {/* Quick-Start Creator Templates */}
-                <div className="p-4 rounded-[14px] bg-[#181816] border border-[#262623] space-y-2.5">
+                <div className="p-4 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#c9c9c4] flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-[#3a3a37] dark:text-[#c9c9c4] flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
                       Starter Templates
                     </span>
@@ -695,9 +711,9 @@ function AutomationsWorkspace() {
                         key={t.id}
                         type="button"
                         onClick={() => applyTemplate(t)}
-                        className="text-left p-2.5 rounded-[10px] bg-[#111110] hover:bg-[#1c1c1a] border border-[#262623] text-xs transition-colors cursor-pointer"
+                        className="text-left p-2.5 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] hover:bg-[#f2f2f0] dark:hover:bg-[#1c1c1a] border border-[#e4e4e0] dark:border-[#262623] text-xs transition-colors cursor-pointer"
                       >
-                        <span className="font-medium text-[#f5f5f3] block truncate">{t.name}</span>
+                        <span className="font-medium text-[#0f0f0e] dark:text-[#f5f5f3] block truncate">{t.name}</span>
                         <span className="font-mono text-[10px] text-[#fc4c02]">
                           Keyword: {t.keyword}
                         </span>
@@ -707,13 +723,13 @@ function AutomationsWorkspace() {
                 </div>
 
                 {/* STEP 1: WHEN SOMEONE COMMENTS ON */}
-                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
                         1
                       </span>
-                      <h2 className="text-sm font-medium text-[#f5f5f3]">
+                      <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
                         When someone comments on
                       </h2>
                     </div>
@@ -721,7 +737,7 @@ function AutomationsWorkspace() {
                     <button
                       type="button"
                       onClick={() => refetchPosts()}
-                      className="text-[11px] text-[#8e8e88] hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] text-[#8e8e88] hover:text-[#0f0f0e] dark:text-white inline-flex items-center gap-1 cursor-pointer"
                     >
                       <RefreshCw className={`w-3 h-3 ${isPostsLoading ? "animate-spin" : ""}`} />
                       Refresh posts
@@ -743,8 +759,8 @@ function AutomationsWorkspace() {
                         }}
                         className={`py-2 px-3 rounded-[10px] border text-center font-medium transition-colors cursor-pointer ${
                           postScope === opt.id
-                            ? "bg-[#fafaf9] text-[#0f0f0e] border-[#fafaf9]"
-                            : "bg-[#111110] text-[#8e8e88] border-[#262623] hover:text-white"
+                            ? "bg-[#0f0f0e] text-white border-[#0f0f0e] dark:bg-[#fafaf9] dark:text-[#0f0f0e] dark:border-[#fafaf9]"
+                            : "bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] border-[#e4e4e0] dark:border-[#262623] hover:text-[#0f0f0e] dark:text-white"
                         }`}
                       >
                         {opt.label}
@@ -776,7 +792,7 @@ function AutomationsWorkspace() {
                               className={`relative aspect-square rounded-[10px] overflow-hidden border-2 transition-all cursor-pointer ${
                                 isSel
                                   ? "border-[#fc4c02] ring-2 ring-[#fc4c02]/30"
-                                  : "border-[#262623] opacity-75 hover:opacity-100"
+                                  : "border-[#e4e4e0] dark:border-[#262623] opacity-75 hover:opacity-100"
                               }`}
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -799,19 +815,19 @@ function AutomationsWorkspace() {
                 </div>
 
                 {/* STEP 2: AND THEIR COMMENT INCLUDES */}
-                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
                       2
                     </span>
-                    <h2 className="text-sm font-medium text-[#f5f5f3]">
+                    <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
                       And their comment includes
                     </h2>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="space-y-1.5">
-                      <label className="text-[#c9c9c4] font-medium block">
+                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
                         Trigger word (case-insensitive)
                       </label>
                       <input
@@ -820,7 +836,7 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("comment")}
                         onChange={(e) => setKeyword(e.target.value)}
                         placeholder="LINK"
-                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
                         required
                       />
                       <div className="flex flex-wrap gap-1 pt-0.5">
@@ -832,7 +848,7 @@ function AutomationsWorkspace() {
                               setKeyword(k);
                               setPreviewScreen("comment");
                             }}
-                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#111110] border border-[#262623] text-[#8e8e88] hover:text-white cursor-pointer"
+                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#8e8e88] hover:text-[#0f0f0e] dark:text-white cursor-pointer"
                           >
                             {k}
                           </button>
@@ -841,7 +857,7 @@ function AutomationsWorkspace() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[#c9c9c4] font-medium block">
+                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
                         Excluded words (optional, comma-separated)
                       </label>
                       <input
@@ -849,15 +865,15 @@ function AutomationsWorkspace() {
                         value={excludedWords}
                         onChange={(e) => setExcludedWords(e.target.value)}
                         placeholder="e.g. spam, scam, fake"
-                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                   </div>
 
                   {/* 3 Rotating Public Comment Replies */}
-                  <div className="pt-2 border-t border-[#262623] space-y-2.5 text-xs">
+                  <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#262623] space-y-2.5 text-xs">
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-medium text-[#c9c9c4]">
+                      <span className="font-medium text-[#3a3a37] dark:text-[#c9c9c4]">
                         Also reply publicly to their comment (3 rotating replies so it feels natural)
                       </span>
                       <input
@@ -882,7 +898,7 @@ function AutomationsWorkspace() {
                               setPublicReplies(next);
                             }}
                             placeholder={`Variation ${i + 1}`}
-                            className="bg-[#111110] border border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                            className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                           />
                         ))}
                       </div>
@@ -891,14 +907,14 @@ function AutomationsWorkspace() {
                 </div>
 
                 {/* STEP 3: PRE-DM FOLLOW GATE */}
-                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-3 text-xs">
+                <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                      <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
                         3
                       </span>
                       <div>
-                        <h2 className="text-sm font-medium text-[#f5f5f3]">
+                        <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
                           Ask them to follow you first (Follow Gate)
                         </h2>
                         <p className="text-[11px] text-[#8e8e88]">
@@ -923,37 +939,37 @@ function AutomationsWorkspace() {
                       value={followGateMsg}
                       onFocus={() => setPreviewScreen("follow")}
                       onChange={(e) => setFollowGateMsg(e.target.value)}
-                      className="w-full bg-[#111110] border border-[#262623] rounded-[10px] p-3 text-xs text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
                     />
                   )}
                 </div>
 
                 {/* STEP 4: PRIMARY DM + CLICKABLE BUTTON LINK */}
-                <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4 text-xs">
+                <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4 text-xs">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-[#fafaf9] text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
                       4
                     </span>
-                    <h2 className="text-sm font-medium text-[#f5f5f3]">
+                    <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
                       Then send this DM &amp; Button Link
                     </h2>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[#c9c9c4] font-medium block">DM Message</label>
+                    <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">DM Message</label>
                     <textarea
                       rows={3}
                       value={dmText}
                       onFocus={() => setPreviewScreen("dm")}
                       onChange={(e) => setDmText(e.target.value)}
-                      className="w-full bg-[#111110] border border-[#262623] rounded-[10px] p-3 text-xs text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
                       required
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="space-y-1">
-                      <label className="text-[#c9c9c4] font-medium block">
+                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
                         Button Label (max 20)
                       </label>
                       <input
@@ -963,11 +979,11 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("dm")}
                         onChange={(e) => setButtonLabel(e.target.value)}
                         placeholder="Open Link"
-                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                     <div className="sm:col-span-2 space-y-1">
-                      <label className="text-[#c9c9c4] font-medium block">
+                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
                         Destination URL (Store, Wishlink, Topmate, PDF...)
                       </label>
                       <input
@@ -976,17 +992,17 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("dm")}
                         onChange={(e) => setButtonUrl(e.target.value)}
                         placeholder="https://yourstore.com/link"
-                        className="w-full bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                   </div>
 
                   {/* Optional Media Attachment */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#262623]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#e4e4e0] dark:border-[#262623]">
                     <select
                       value={attachmentType}
                       onChange={(e) => setAttachmentType(e.target.value as any)}
-                      className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white"
+                      className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
                     >
                       <option value="file">Optional PDF / File</option>
                       <option value="audio">Optional Voice Note (.m4a/.wav)</option>
@@ -998,7 +1014,7 @@ function AutomationsWorkspace() {
                       onFocus={() => setPreviewScreen("dm")}
                       onChange={(e) => setAttachmentUrl(e.target.value)}
                       placeholder="Optional media file HTTPS URL..."
-                      className="sm:col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-xs text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                      className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                     />
                   </div>
 
@@ -1036,9 +1052,9 @@ function AutomationsWorkspace() {
                   Loading your Auto-DM flows...
                 </div>
               ) : activeFunnels.length === 0 ? (
-                <div className="p-12 text-center rounded-[14px] bg-[#181816] border border-[#262623] space-y-3">
+                <div className="p-12 text-center rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
                   <Zap className="w-8 h-8 text-[#fc4c02] mx-auto" />
-                  <h3 className="font-headline text-xl text-white">No Auto-DM flows yet</h3>
+                  <h3 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">No Auto-DM flows yet</h3>
                   <p className="text-xs text-[#8e8e88] max-w-sm mx-auto">
                     Create your first comment-to-DM automation in under a minute.
                   </p>
@@ -1055,7 +1071,7 @@ function AutomationsWorkspace() {
                   {activeFunnels.map((funnel: any) => (
                     <div
                       key={funnel.id}
-                      className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] flex flex-col justify-between space-y-4"
+                      className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex flex-col justify-between space-y-4"
                     >
                       <div className="space-y-2.5">
                         <div className="flex items-center justify-between gap-2">
@@ -1067,7 +1083,7 @@ function AutomationsWorkspace() {
                           </Badge>
                         </div>
 
-                        <p className="text-xs text-[#c9c9c4] line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-[#3a3a37] dark:text-[#c9c9c4] line-clamp-2 leading-relaxed">
                           {funnel.unlocked_content_text}
                         </p>
 
@@ -1075,7 +1091,7 @@ function AutomationsWorkspace() {
                           <div className="text-[11px] font-mono text-[#8e8e88] flex items-center gap-1.5 truncate">
                             <Link2 className="w-3 h-3 text-[#fc4c02] shrink-0" />
                             <span>{funnel.button_label || "Button"}:</span>
-                            <span className="truncate text-[#f5f5f3]">{funnel.button_url}</span>
+                            <span className="truncate text-[#0f0f0e] dark:text-[#f5f5f3]">{funnel.button_url}</span>
                           </div>
                         )}
 
@@ -1092,11 +1108,11 @@ function AutomationsWorkspace() {
                         </div>
                       </div>
 
-                      <div className="pt-3 border-t border-[#262623] flex items-center justify-between">
+                      <div className="pt-3 border-t border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between">
                         <button
                           type="button"
                           onClick={() => handleToggleRule(funnel.id, Boolean(funnel.is_active))}
-                          className="text-xs text-[#c9c9c4] hover:text-white inline-flex items-center gap-1.5 cursor-pointer"
+                          className="text-xs text-[#3a3a37] dark:text-[#c9c9c4] hover:text-[#0f0f0e] dark:text-white inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           {funnel.is_active ? (
                             <>
@@ -1129,12 +1145,12 @@ function AutomationsWorkspace() {
           {activeTab === "basics" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Ice Breakers Card */}
-              <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                <div className="p-6 rounded-[14px] bg-white dark:bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-headline text-xl text-white">DM Ice Breakers</h2>
-                    <p className="text-xs text-[#8e8e88] mt-0.5">
-                      Show tap-to-send FAQ prompts whenever a new fan opens a chat with you.
+                    <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">DM Ice Breakers</h2>
+                    <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                      Show tap-to-send FAQ prompts whenever a fan opens a DM. Create an Auto-DM rule using the Payload as its keyword so taps send an automatic DM back!
                     </p>
                   </div>
                   <Badge variant="outline">Max 4</Badge>
@@ -1142,29 +1158,46 @@ function AutomationsWorkspace() {
 
                 <div className="space-y-2.5 text-xs">
                   {iceBreakers.map((ib, idx) => (
-                    <div key={idx} className="grid grid-cols-3 gap-2">
-                      <input
-                        type="text"
-                        value={ib.question}
-                        onChange={(e) => {
-                          const next = [...iceBreakers];
-                          next[idx] = { ...next[idx], question: e.target.value };
-                          setIceBreakers(next);
-                        }}
-                        placeholder="Prompt question shown to fan"
-                        className="col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
-                      />
-                      <input
-                        type="text"
-                        value={ib.payload}
-                        onChange={(e) => {
-                          const next = [...iceBreakers];
-                          next[idx] = { ...next[idx], payload: e.target.value };
-                          setIceBreakers(next);
-                        }}
-                        placeholder="Payload"
-                        className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 font-mono text-[#c9c9c4]"
-                      />
+                    <div key={idx} className="space-y-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={ib.question}
+                          onChange={(e) => {
+                            const next = [...iceBreakers];
+                            next[idx] = { ...next[idx], question: e.target.value };
+                            setIceBreakers(next);
+                          }}
+                          placeholder="Prompt question shown to fan"
+                          className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
+                        />
+                        <input
+                          type="text"
+                          value={ib.payload}
+                          onChange={(e) => {
+                            const next = [...iceBreakers];
+                            next[idx] = { ...next[idx], payload: e.target.value };
+                            setIceBreakers(next);
+                          }}
+                          placeholder="Payload (e.g. GET_FREE_GUIDE)"
+                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 font-mono text-[#0f0f0e] dark:text-[#3a3a37] dark:text-[#c9c9c4]"
+                        />
+                      </div>
+                      {ib.payload?.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPostScope("all");
+                            setKeyword(ib.payload.trim().toUpperCase());
+                            setDmText(`Thanks for asking "${ib.question}"! Here are the details you requested.`);
+                            setActiveTab("create");
+                            toast.info(`Pre-filled Auto-DM flow for payload "${ib.payload.trim()}"`);
+                          }}
+                          className="text-[11px] text-[#fc4c02] hover:underline font-medium cursor-pointer"
+                        >
+                          + Create Auto-DM reply for payload &quot;{ib.payload.trim()}&quot; →
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1198,10 +1231,10 @@ function AutomationsWorkspace() {
 
               {/* Persistent Menu & Direct ig.me Link */}
               <div className="space-y-6">
-                <div className="p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4">
+                <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-headline text-xl text-white">Persistent DM Menu</h2>
+                      <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">Persistent DM Menu</h2>
                       <p className="text-xs text-[#8e8e88] mt-0.5">
                         Always-visible drawer links inside your Instagram DM thread.
                       </p>
@@ -1221,7 +1254,7 @@ function AutomationsWorkspace() {
                             setMenuItems(next);
                           }}
                           placeholder="Button label"
-                          className="bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
+                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
                         />
                         <input
                           type="url"
@@ -1232,7 +1265,7 @@ function AutomationsWorkspace() {
                             setMenuItems(next);
                           }}
                           placeholder="https://..."
-                          className="col-span-2 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white"
+                          className="col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
                         />
                       </div>
                     ))}
@@ -1266,9 +1299,9 @@ function AutomationsWorkspace() {
                 </div>
 
                 {basicsData?.igMeLink && (
-                  <div className="p-5 rounded-[14px] bg-[#181816] border border-[#262623] flex items-center justify-between gap-3">
+                  <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="text-xs font-medium text-white block">Your Direct DM Link</span>
+                      <span className="text-xs font-medium text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white block">Your Direct DM Link</span>
                       <span className="font-mono text-xs text-[#fc4c02] truncate block mt-0.5">
                         {basicsData.igMeLink}
                       </span>
@@ -1293,9 +1326,9 @@ function AutomationsWorkspace() {
           {/* TAB 4: REWIND MISSED COMMENTS */}
           {/* ================================================================= */}
           {activeTab === "rewind" && (
-            <div className="max-w-2xl p-6 rounded-[14px] bg-[#181816] border border-[#262623] space-y-4 text-xs">
+            <div className="max-w-2xl p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4 text-xs">
               <div>
-                <h2 className="font-headline text-2xl text-white">Rewind missed comments</h2>
+                <h2 className="font-headline text-2xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">Rewind missed comments</h2>
                 <p className="text-[#8e8e88] mt-1">
                   Already posted a Reel before turning Auto-DM on? Scan recent comments and send your current DM flow to anyone you missed.
                 </p>
@@ -1307,7 +1340,7 @@ function AutomationsWorkspace() {
                   value={rewindMediaId}
                   onChange={(e) => setRewindMediaId(e.target.value)}
                   placeholder="latest (or paste Media ID)"
-                  className="flex-1 bg-[#111110] border border-[#262623] rounded-[10px] px-3 py-2 text-white font-mono"
+                  className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white font-mono"
                 />
                 <Button
                   type="button"
@@ -1326,17 +1359,17 @@ function AutomationsWorkspace() {
               </div>
 
               {rewindLogs && (
-                <div className="pt-3 border-t border-[#262623] space-y-2 max-h-60 overflow-y-auto">
+                <div className="pt-3 border-t border-[#e4e4e0] dark:border-[#262623] space-y-2 max-h-60 overflow-y-auto">
                   {rewindLogs.length === 0 ? (
                     <p className="text-[#8e8e88]">No matching comments found on that post.</p>
                   ) : (
                     rewindLogs.map((l: any, idx: number) => (
                       <div
                         key={idx}
-                        className="p-2.5 rounded-[8px] bg-[#111110] border border-[#262623] flex items-center justify-between"
+                        className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between"
                       >
                         <div>
-                          <span className="font-medium text-white">@{l.username}</span>
+                          <span className="font-medium text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">@{l.username}</span>
                           <span className="text-[#8e8e88] ml-2">&quot;{l.comment_text}&quot;</span>
                         </div>
                         <Badge variant={l.dm_sent ? "success" : "destructive"}>{l.status}</Badge>
@@ -1359,7 +1392,7 @@ export default function AutomationsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#111110] flex items-center justify-center text-sm text-[#8e8e88]">
+        <div className="min-h-screen bg-[#fafaf9] dark:bg-[#111110] flex items-center justify-center text-sm text-[#8e8e88]">
           Loading Auto-DM Studio...
         </div>
       }

@@ -77,14 +77,19 @@ export const metadata: Metadata = {
 };
 
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('viralokit_theme');if(t==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="antialiased min-h-screen font-sans">
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="antialiased min-h-screen font-sans bg-background text-foreground transition-colors duration-150">
         <Providers>
           {children}
         </Providers>

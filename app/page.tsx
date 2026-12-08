@@ -13,12 +13,15 @@ import {
   ExternalLink,
   MessageCircle,
   Lock,
+  Sun,
+  Moon,
+  ShieldCheck,
 } from "lucide-react";
+import { useTheme } from "@/components/providers";
 
-type DeckCardId = "autodm" | "composer" | "basics" | "mcp";
+type DeckCardId = "autodm" | "composer" | "basics" | "inbox";
 type CompareKey = "dm" | "follow" | "channels";
-type StudioTabKey = "autodm" | "composer" | "channels" | "mcp";
-type FooterAgentKey = "claude" | "cursor" | "dify" | "fields";
+type StudioTabKey = "autodm" | "composer" | "channels" | "inbox";
 
 const DECK_CARDS: Array<{
   id: DeckCardId;
@@ -65,15 +68,15 @@ const DECK_CARDS: Array<{
     ],
   },
   {
-    id: "mcp",
+    id: "inbox",
     index: "04",
-    label: "MCP CONNECT",
-    title: "Connect Claude, Cursor & Dify to your account",
-    metricValue: "24 MCP Tools",
+    label: "CREATOR INBOX",
+    title: "Live DM Inbox, Ice Breakers & Voice Notes",
+    metricValue: "Live Sync",
     rows: [
-      { left: "Endpoint", right: "viralokit.vercel.app/api/mcp", highlight: true },
-      { left: "Analytics", right: "Windsor-style IG metrics & reach" },
-      { left: "Automation", right: "Create funnels & reply via AI agent" },
+      { left: "Real-Time Sync", right: "Reply cleanly on web & mobile", highlight: true },
+      { left: "DM Starters", right: "Tap-to-send FAQ prompts & menu" },
+      { left: "Rich Media", right: "Links, PDFs, voice notes & reactions" },
     ],
   },
 ];
@@ -127,20 +130,20 @@ const COMPARATOR_DATA: Record<
     ],
   },
   channels: {
-    tabLabel: "Multi-Channel + MCP",
-    withoutTitle: "Disconnected dashboards",
+    tabLabel: "All-in-One Workspace",
+    withoutTitle: "Disconnected tools & spreadsheets",
     withoutIssues: "Context switching",
-    withTitle: "One Creator Hub + Agent MCP",
-    withStatus: "AI-Ready",
+    withTitle: "One Creator SaaS Studio",
+    withStatus: "Multi-Channel",
     withoutBullets: [
       "Juggling separate apps for Instagram scheduling, Threads posts, Facebook Pages, and analytics.",
-      "Coding agents like Claude Code or Cursor cannot see your post reach or schedule drafts.",
-      "Shared AI tools throttle your captions when other users hit limits.",
+      "Repeating the same captions manually across platforms every single day.",
+      "Losing track of which DMs and comments were answered.",
     ],
     withBullets: [
-      "Connect your own Instagram, Threads, Facebook Page, and personal Gemini key.",
-      "Generate a private MCP Bearer key and plug ViraloKit straight into Claude, Cursor, or Dify.",
-      "Query reach, saves, and publish carousels straight from your coding agent.",
+      "Every creator gets an isolated workspace with their own Instagram, Threads, and Facebook Page.",
+      "Use your own free Gemini key for AI captions without shared limits.",
+      "Schedule weeks of content, automate DMs, and monitor analytics in one dashboard.",
     ],
   },
 };
@@ -187,15 +190,15 @@ const STUDIO_SURFACES: Record<
       { k: "Direct Inbox", v: "Send DMs, double-tap heart reactions & starter menus" },
     ],
   },
-  mcp: {
-    label: "Agent MCP Connect",
-    headline: "Control your creator studio from Claude Code, Cursor, Antigravity or Dify.",
+  inbox: {
+    label: "Live DM Inbox",
+    headline: "See every fan DM, react with emoji, and set tap-to-send starters.",
     summary:
-      "Generate your private MCP key in seconds to inspect Windsor-style Instagram metrics, create Auto-DM rules, or publish directly from any AI agent.",
+      "Manage Instagram DMs on mobile or desktop, configure Ice Breakers for new followers, and add your Persistent Drawer Menu links in one click.",
     specs: [
-      { k: "Tools Included", v: "24 MCP tools across Publishing, DMs, Insights & Funnels" },
-      { k: "Data Fields", v: "Normalized reach, views, saves, shares, follower breakdown" },
-      { k: "Compatibility", v: "Streamable HTTP MCP for Claude, Cursor, Codex, Dify & ChatGPT" },
+      { k: "Live Sync", v: "Instant conversation & message viewer on any screen" },
+      { k: "Ice Breakers", v: "Up to 4 quick FAQ starter prompts on empty DMs" },
+      { k: "DM Menu", v: "Always-visible store, booking, and website links" },
     ],
   },
 };
@@ -207,11 +210,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can every creator sign up with their own Instagram, Threads, and Facebook Page?",
-    a: "Yes. Every creator has a separate account. Sign in with Google or email, connect your own Instagram via official Meta login, and optionally link your own Threads and Facebook Page inside Channels.",
+    a: "Yes. Every creator has an isolated private workspace. Sign up with Google or email, connect your Instagram in one tap on the Connect screen, and optionally add Threads and Facebook inside Channels.",
   },
   {
-    q: "Can I connect ViraloKit to coding agents like Claude Code, Cursor, or Antigravity?",
-    a: "Yes. Open MCP Connect inside ViraloKit to generate your private API key and copy the ready-to-use JSON config for Claude Code, Cursor, Antigravity, Codex, or Dify.",
+    q: "Is ViraloKit mobile-friendly?",
+    a: "Yes. Build Auto-DM flows, reply to DMs in Live Sync Inbox, and schedule Reels or Carousels straight from your phone.",
   },
   {
     q: "What are DM Ice Breakers and Persistent Menu?",
@@ -223,62 +226,16 @@ const FAQ_ITEMS = [
   },
 ];
 
-const FOOTER_AGENT_CONFIGS: Record<
-  FooterAgentKey,
-  {
-    label: string;
-    rows: Array<{ key: string; value: string }>;
-  }
-> = {
-  claude: {
-    label: "Claude Code",
-    rows: [
-      { key: "Transport", value: "Streamable HTTP MCP (https://viralokit.vercel.app/api/mcp)" },
-      { key: "Auth Header", value: "Authorization: Bearer vk_mcp_..." },
-      { key: "Top Prompts", value: '"Show my top reels by saves & set up LINK Auto-DM"' },
-      { key: "Setup Page", value: "Dashboard → Agent MCP → Generate MCP Key" },
-    ],
-  },
-  cursor: {
-    label: "Cursor / Antigravity",
-    rows: [
-      { key: "Config File", value: ".cursor/mcp.json or MCP Settings" },
-      { key: "Tools Exposed", value: "24 Instagram, Threads, Facebook & Funnel tools" },
-      { key: "Analytics", value: "Windsor-style metrics: reach, views, saves, engagement" },
-      { key: "Setup Page", value: "1-Click Copy JSON in Agent MCP" },
-    ],
-  },
-  dify: {
-    label: "Dify / Workflows",
-    rows: [
-      { key: "Endpoint", value: "POST https://viralokit.vercel.app/api/mcp" },
-      { key: "Automations", value: "create_growth_funnel, run_growth_funnel, send_instagram_dm" },
-      { key: "Cross-Post", value: "publish_threads_post, publish_facebook_post" },
-      { key: "Tenant Safety", value: "1 Bearer key = strictly 1 creator's accounts" },
-    ],
-  },
-  fields: {
-    label: "IG Data Fields",
-    rows: [
-      { key: "Account Insights", value: "reach, views, views_followers, views_non_followers, total_interactions" },
-      { key: "Media Insights", value: "media_reach, media_views, media_saved, media_shares, media_like_count" },
-      { key: "Dimensions", value: "media_id, media_type, media_caption, media_permalink, timestamp" },
-      { key: "Discovery", value: "discover_business_profile, search_instagram_hashtag" },
-    ],
-  },
-};
-
 export default function LandingPage() {
+  const { theme, toggleTheme } = useTheme();
   const [activeCardIndex, setActiveCardIndex] = useState(0);
   const [compareTab, setCompareTab] = useState<CompareKey>("dm");
   const [studioTab, setStudioTab] = useState<StudioTabKey>("autodm");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [footerTab, setFooterTab] = useState<FooterAgentKey>("claude");
 
   const activeCard = DECK_CARDS[activeCardIndex];
   const activeComparison = COMPARATOR_DATA[compareTab];
   const activeSurface = STUDIO_SURFACES[studioTab];
-  const activeFooter = FOOTER_AGENT_CONFIGS[footerTab];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -290,7 +247,7 @@ export default function LandingPage() {
         url: "https://viralokit.vercel.app",
         logo: "https://viralokit.vercel.app/icon.png",
         description:
-          "Instagram Auto-DM, Follow-to-Unlock Funnels, Carousel Studio, Threads & Facebook Cross-Posting, and MCP Agent Integration.",
+          "Instagram Auto-DM, Follow-to-Unlock Funnels, Carousel Studio, Threads & Facebook Scheduling, and Live Inbox.",
       },
       {
         "@type": "SoftwareApplication",
@@ -304,55 +261,60 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fafaf9] text-[#0f0f0e] font-sans flex flex-col">
+    <div className="min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans flex flex-col transition-colors">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
       {/* FIXED NAVBAR */}
-      <header className="sticky top-0 z-40 h-[72px] w-full border-b border-[#e4e4e0] bg-[#fafaf9]/85 backdrop-blur-md">
-        <div className="max-w-[1240px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-1.5 group">
+      <header className="sticky top-0 z-40 h-[68px] sm:h-[72px] w-full border-b border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9]/90 dark:bg-[#111110]/90 backdrop-blur-md">
+        <div className="max-w-[1240px] mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-2">
+          <Link href="/" className="flex items-center gap-1.5 group shrink-0">
             <span className="font-mono text-lg font-medium text-[#fc4c02] transition-transform duration-150 group-hover:translate-x-0.5">
               /
             </span>
-            <span className="font-brand text-[21px] tracking-[-0.02em] text-[#0f0f0e]">
+            <span className="font-brand text-[21px] tracking-[-0.02em] text-[#0f0f0e] dark:text-[#f5f5f3]">
               viralokit
             </span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-8 text-[14px] text-[#6b6b66]">
-            <a href="#comparator" className="hover:text-[#0f0f0e] transition-colors">
+          <nav className="hidden md:flex items-center gap-8 text-[14px] text-[#6b6b66] dark:text-[#8e8e88]">
+            <a href="#comparator" className="hover:text-[#0f0f0e] dark:hover:text-white transition-colors">
               Auto-DM
             </a>
-            <a href="#workflow" className="hover:text-[#0f0f0e] transition-colors">
+            <a href="#workflow" className="hover:text-[#0f0f0e] dark:hover:text-white transition-colors">
               How it works
             </a>
-            <a href="#studio" className="hover:text-[#0f0f0e] transition-colors">
+            <a href="#studio" className="hover:text-[#0f0f0e] dark:hover:text-white transition-colors">
               Studio
             </a>
-            <a href="#mcp" className="hover:text-[#0f0f0e] transition-colors">
-              Agent MCP
-            </a>
-            <a href="#questions" className="hover:text-[#0f0f0e] transition-colors">
+            <a href="#questions" className="hover:text-[#0f0f0e] dark:hover:text-white transition-colors">
               Questions
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle light/dark mode"
+              className="w-9 h-9 rounded-full border border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#181816] text-[#0f0f0e] dark:text-[#f5f5f3] hover:border-[#fc4c02] flex items-center justify-center transition-colors cursor-pointer"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4 text-[#fc4c02]" /> : <Moon className="w-4 h-4" />}
+            </button>
             <Link
               href="/login"
-              className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full text-[13px] font-medium text-[#3a3a37] hover:bg-[#f2f2f0] transition-colors"
+              className="hidden sm:inline-flex items-center px-3.5 py-2 rounded-full text-[13px] font-medium text-[#3a3a37] dark:text-[#c9c9c4] hover:bg-[#f2f2f0] dark:hover:bg-[#1c1c1a] transition-colors"
             >
               Sign in
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[13px] font-medium hover:bg-[#272724] active:scale-[0.97] transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#fc4c02] text-white text-[13px] font-medium hover:bg-[#e04300] active:scale-[0.97] transition-all whitespace-nowrap"
             >
               <span>Open Studio</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
@@ -362,52 +324,52 @@ export default function LandingPage() {
         {/* ================================================================= */}
         {/* HERO: CREATOR OUTCOME HEADLINE + LIVE AUTO-DM IPHONE PREVIEW */}
         {/* ================================================================= */}
-        <section className="editorial-grid-bg border-b border-[#e4e4e0] pt-14 sm:pt-20 pb-20 sm:pb-24 px-4 sm:px-8">
-          <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <section className="editorial-grid-bg border-b border-[#e4e4e0] dark:border-[#262623] pt-12 sm:pt-20 pb-16 sm:pb-24 px-4 sm:px-8">
+          <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
             {/* Left Copy Column */}
             <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f2f2f0] border border-[#e4e4e0] text-[11px] font-mono text-[#3a3a37] uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#f2f2f0] dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] text-[11px] font-mono text-[#3a3a37] dark:text-[#c9c9c4] uppercase tracking-wider">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#fc4c02]" />
                 <span>Instagram Auto-DM &amp; Creator Studio</span>
               </div>
 
               <h1
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.035em] leading-[1.03]"
-                style={{ fontSize: "clamp(2.55rem, 1.45rem + 3.6vw, 4.75rem)" }}
+                className="font-headline font-normal text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.035em] leading-[1.03]"
+                style={{ fontSize: "clamp(2.4rem, 1.4rem + 3.5vw, 4.75rem)" }}
               >
                 Turn every comment into{" "}
-                <span className="italic text-[#3a3a37]">DMs, clicks, and followers.</span>
+                <span className="italic text-[#3a3a37] dark:text-[#c9c9c4]">DMs, clicks, and followers.</span>
               </h1>
 
-              <p className="text-[16px] sm:text-[17px] text-[#6b6b66] max-w-xl leading-[1.55]">
-                Pick a Reel, set a keyword like <strong className="text-[#0f0f0e] font-medium">LINK</strong>, require a follow if you want, and auto-send your product button, PDF, or voice note in seconds.
+              <p className="text-[16px] sm:text-[17px] text-[#6b6b66] dark:text-[#8e8e88] max-w-xl leading-[1.55]">
+                Pick a Reel, set a keyword like <strong className="text-[#0f0f0e] dark:text-white font-medium">LINK</strong>, require a follow if you want, and auto-send your product button, PDF, or voice note in seconds.
               </p>
 
               <div className="flex flex-col sm:flex-row items-center gap-3 pt-1">
                 <Link
                   href="/login"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0f0f0e] text-[#fafaf9] text-[14px] font-medium hover:bg-[#272724] active:scale-[0.97] transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#fc4c02] text-white text-[14px] font-medium hover:bg-[#e04300] active:scale-[0.97] transition-all"
                 >
                   <span>Start Free in 60 Seconds</span>
-                  <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
                 <a
                   href="#studio"
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] border border-[#d4d4cf] text-[#0f0f0e] text-[14px] font-medium hover:bg-[#f2f2f0] transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white dark:bg-[#181816] border border-[#d4d4cf] dark:border-[#262623] text-[#0f0f0e] dark:text-[#f5f5f3] text-[14px] font-medium hover:bg-[#f2f2f0] dark:hover:bg-[#1f1f1c] transition-colors"
                 >
-                  <span>Explore Builder</span>
+                  <span>Explore Studio</span>
                 </a>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center gap-5 text-[12px] text-[#6b6b66]">
+              <div className="pt-2 flex flex-wrap items-center gap-5 text-[12px] text-[#6b6b66] dark:text-[#8e8e88]">
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> Official Meta Login
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55] dark:text-[#34d399]" /> 1-Click Account Connect
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> Instagram · Threads · Facebook
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55] dark:text-[#34d399]" /> Instagram · Threads · Facebook
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="w-3.5 h-3.5 text-[#1f9d55]" /> MCP Ready for AI Agents
+                  <Check className="w-3.5 h-3.5 text-[#1f9d55] dark:text-[#34d399]" /> Free to Start
                 </span>
               </div>
             </div>
@@ -818,64 +780,64 @@ export default function LandingPage() {
         </section>
 
         {/* ================================================================= */}
-        {/* SECTION 5: DARK CHARCOAL MCP & AGENT CONNECT SHOWCASE */}
+        {/* SECTION 5: CLEAN SAAS FINAL CTA & FOOTER */}
         {/* ================================================================= */}
-        <section id="mcp" className="bg-[#121211] text-[#f5f5f3] py-20 sm:py-28 px-4 sm:px-8 border-t border-[#282825]">
-          <div className="max-w-[1240px] mx-auto space-y-14">
+        <section className="bg-[#121211] text-[#f5f5f3] py-16 sm:py-24 px-4 sm:px-8 border-t border-[#282825]">
+          <div className="max-w-[1240px] mx-auto space-y-12">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 border-b border-white/12">
               <div className="space-y-3 max-w-2xl">
                 <span className="font-mono text-[12px] text-[#fc4c02] uppercase tracking-wider block">
-                  / CONNECT CODING AGENTS VIA MCP
+                  / READY FOR YOUR CREATOR WORKSPACE
                 </span>
                 <h2
                   className="font-headline font-normal tracking-[-0.03em] leading-[1.05]"
                   style={{ fontSize: "clamp(2.15rem, 1.45rem + 2.2vw, 3.5rem)" }}
                 >
-                  Plug ViraloKit straight into{" "}
-                  <span className="italic text-[#c9c9c4]">Claude, Cursor, or Dify.</span>
+                  Connect your account in 30 seconds and{" "}
+                  <span className="italic text-[#c9c9c4]">start growing today.</span>
                 </h2>
               </div>
 
-              <Link
-                href="/agent-connect"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#fafaf9] text-[#0f0f0e] text-[14px] font-medium hover:bg-white transition-colors shrink-0 self-start lg:self-auto"
-              >
-                <span>Generate MCP Key</span>
-                <ArrowRight className="w-4 h-4 text-[#fc4c02]" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <Link
+                  href="/login"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#fc4c02] text-white text-[14px] font-medium hover:bg-[#e04300] transition-colors"
+                >
+                  <span>Create Free Account</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <Link
+                  href="/connect"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-white text-[#0f0f0e] text-[14px] font-medium hover:bg-[#f2f2f0] transition-colors"
+                >
+                  <span>Connect Instagram</span>
+                </Link>
+              </div>
             </div>
 
-            <div className="space-y-6">
-              <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-full bg-[#1c1c1a] border border-white/10">
-                {(Object.keys(FOOTER_AGENT_CONFIGS) as FooterAgentKey[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFooterTab(key)}
-                    className={`px-4 py-1.5 rounded-full text-[13px] font-medium transition-all cursor-pointer ${
-                      footerTab === key
-                        ? "bg-[#f5f5f3] text-[#0f0f0e]"
-                        : "text-[#8e8e88] hover:text-[#f5f5f3]"
-                    }`}
-                  >
-                    {FOOTER_AGENT_CONFIGS[key].label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="border-t border-white/12 divide-y divide-white/12">
-                {activeFooter.rows.map((row) => (
-                  <div
-                    key={row.key}
-                    className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <span className="font-mono text-[12px] uppercase tracking-wider text-[#8e8e88]">
-                      {row.key}
-                    </span>
-                    <span className="font-mono text-[13px] text-[#f5f5f3]">{row.value}</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {[
+                {
+                  label: "Isolated Multi-User SaaS",
+                  value: "Every creator manages their own Instagram, Threads, and Facebook Page safely.",
+                },
+                {
+                  label: "24/7 Cloud Auto-DM",
+                  value: "Replies to post & reel comments, Follow Gates, and DM starters run automatically.",
+                },
+                {
+                  label: "Official Permissions",
+                  value: "Zero password sharing — official Meta OAuth with instant disconnect anytime.",
+                },
+              ].map((card) => (
+                <div key={card.label} className="p-5 rounded-[12px] bg-[#181816] border border-white/10 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-mono text-[#fc4c02]">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>{card.label}</span>
                   </div>
-                ))}
-              </div>
+                  <p className="text-sm text-[#c9c9c4] leading-relaxed">{card.value}</p>
+                </div>
+              ))}
             </div>
 
             <footer className="pt-8 border-t border-white/12 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 text-[13px] text-[#8e8e88]">
@@ -887,9 +849,6 @@ export default function LandingPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-6">
-                <Link href="/agent-connect" className="hover:text-[#f5f5f3] transition-colors">
-                  MCP Connect
-                </Link>
                 <Link href="/privacy" className="hover:text-[#f5f5f3] transition-colors">
                   Privacy
                 </Link>
@@ -898,6 +857,12 @@ export default function LandingPage() {
                 </Link>
                 <Link href="/data-deletion" className="hover:text-[#f5f5f3] transition-colors">
                   Data Deletion
+                </Link>
+                <Link href="/agent-connect" className="hover:text-[#f5f5f3] transition-colors">
+                  MCP
+                </Link>
+                <Link href="/docs" className="hover:text-[#f5f5f3] transition-colors">
+                  Docs
                 </Link>
               </div>
             </footer>

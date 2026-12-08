@@ -15,6 +15,7 @@ export interface FunnelOptions {
   attachmentType?: "audio" | "file" | "image" | "video";
   attachmentUrl?: string;
   attachmentId?: string;
+  skipCommentIds?: Set<string>;
   pageId: string;
   instagramId: string;
   accessToken: string;
@@ -180,6 +181,9 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
 
   const allComments: any[] = commentsRes.data || [];
   const matchingComments = allComments.filter((c) => {
+    if (opts.skipCommentIds && c?.id && opts.skipCommentIds.has(String(c.id))) {
+      return false;
+    }
     const text = (c.text || "").toLowerCase();
     return text.includes(keywordLower) && !hasExcludedKeyword(text, opts.excludedKeywords);
   });

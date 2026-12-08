@@ -19,10 +19,12 @@ export async function POST(request: Request) {
       );
     }
     const credentials = await getUserInstagramCredentials(user.id);
+    const dmToken = credentials?.pageAccessToken || credentials?.accessToken;
+    const dmPageOrIgId = credentials?.pageId || credentials?.instagramUserId;
 
-    if (!credentials || !credentials.pageAccessToken || !credentials.pageId) {
+    if (!credentials || !dmToken || !dmPageOrIgId) {
       return NextResponse.json(
-        { error: "Meta credentials or Page ID not configured." },
+        { error: "No Instagram account connected. Connect your account first." },
         { status: 400 }
       );
     }
@@ -54,8 +56,8 @@ export async function POST(request: Request) {
         attachmentUrl,
         attachmentId,
         replyToMessageId,
-        pageId: credentials.pageId,
-        accessToken: credentials.pageAccessToken,
+        pageId: dmPageOrIgId,
+        accessToken: dmToken,
       });
 
       return NextResponse.json({ success: true, result: res });
@@ -76,8 +78,8 @@ export async function POST(request: Request) {
         messageId,
         reaction,
         action: reactionAction,
-        pageId: credentials.pageId,
-        accessToken: credentials.pageAccessToken,
+        pageId: dmPageOrIgId,
+        accessToken: dmToken,
       });
 
       return NextResponse.json({ success: true, result: res });
@@ -96,8 +98,8 @@ export async function POST(request: Request) {
       const res = await sendSenderAction({
         recipientId,
         action: senderAction,
-        pageId: credentials.pageId,
-        accessToken: credentials.pageAccessToken,
+        pageId: dmPageOrIgId,
+        accessToken: dmToken,
       });
 
       return NextResponse.json({ success: true, result: res });
@@ -110,8 +112,8 @@ export async function POST(request: Request) {
         recipientId,
         messageText,
         quickReplies,
-        pageId: credentials.pageId,
-        accessToken: credentials.pageAccessToken,
+        pageId: dmPageOrIgId,
+        accessToken: dmToken,
       });
 
       return NextResponse.json({ success: true, result: res });

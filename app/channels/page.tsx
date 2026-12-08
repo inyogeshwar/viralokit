@@ -359,7 +359,7 @@ export default function ChannelsPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-zinc-950 text-zinc-100 font-sans">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -371,38 +371,38 @@ export default function ChannelsPage() {
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto w-full space-y-8">
           {/* Top Title Banner */}
-          <div className="border-b border-white/[0.08] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="border-b border-[#e4e4e0] dark:border-white/[0.08] pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-pink-400 bg-pink-500/10 border border-pink-500/25 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                  <Share2 className="w-3 h-3 text-pink-400" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
+                  <Share2 className="w-3 h-3 text-[#fc4c02]" />
                   Cross-Platform Channels
                 </span>
                 <span className="text-[11px] text-zinc-500">• Official Threads API & Facebook Page</span>
               </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white font-headline">
+              <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline">
                 Channels Studio
               </h1>
             </div>
 
             {/* Tab Switcher */}
-            <div className="flex items-center bg-zinc-900 border border-zinc-800 p-1 rounded-md">
+            <div className="flex items-center bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] p-1 rounded-md">
               <button
                 onClick={() => setActiveTab("threads")}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
                   activeTab === "threads"
-                    ? "bg-pink-600 text-white"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-[#fc4c02] text-white"
+                    : "text-[#6b6b66] dark:text-zinc-400 hover:text-[#0f0f0e] dark:hover:text-white"
                 }`}
               >
                 Threads Studio
               </button>
               <button
                 onClick={() => setActiveTab("facebook")}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === "facebook"
-                    ? "bg-blue-600 text-white"
-                    : "text-zinc-400 hover:text-white"
+                    ? "bg-[#fc4c02] text-white"
+                    : "text-[#6b6b66] dark:text-zinc-400 hover:text-[#0f0f0e] dark:hover:text-white"
                 }`}
               >
                 Facebook Page
@@ -414,11 +414,11 @@ export default function ChannelsPage() {
           {activeTab === "threads" && (
             <div className="space-y-6">
               {/* Connect / Status Card */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Key className="w-4 h-4 text-pink-400" />
+                    <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
+                      <Key className="w-4 h-4 text-[#fc4c02]" />
                       <span>Your Threads Connection</span>
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
@@ -452,13 +452,13 @@ export default function ChannelsPage() {
                       value={threadsTokenInput}
                       onChange={(e) => setThreadsTokenInput(e.target.value)}
                       placeholder="Paste your 60-day Threads Access Token (TH...)..."
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-pink-500"
+                      className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
                     />
                     <Button
                       type="button"
                       onClick={() => handleConnectThreads()}
                       disabled={isConnectingThreads || !threadsTokenInput.trim()}
-                      className="bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold px-4 h-9"
+                      className="bg-[#fc4c02] hover:bg-[#fc4c02] text-white text-xs font-semibold px-4 h-9"
                     >
                       {isConnectingThreads ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : null}
                       Verify & Save Token
@@ -469,7 +469,7 @@ export default function ChannelsPage() {
 
               {/* Profile Bar */}
               {threadsData?.profile && (
-                <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 flex items-center justify-between">
+                <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-pink-500 to-yellow-500 flex items-center justify-center font-bold text-white text-base">
                       {threadsData.profile.threads_profile_picture_url ? (
@@ -484,7 +484,7 @@ export default function ChannelsPage() {
                       )}
                     </div>
                     <div>
-                      <span className="font-bold text-white text-sm block">@{threadsData.profile.username}</span>
+                      <span className="font-bold text-[#0f0f0e] dark:text-white text-sm block">@{threadsData.profile.username}</span>
                       <p className="text-xs text-zinc-400">{threadsData.profile.threads_biography || "Threads Creator"}</p>
                     </div>
                   </div>
@@ -494,7 +494,7 @@ export default function ChannelsPage() {
                     size="sm"
                     onClick={() => refetchThreads()}
                     disabled={isThreadsLoading}
-                    className="text-xs border-white/[0.08]"
+                    className="text-xs border-[#e4e4e0] dark:border-white/[0.08]"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isThreadsLoading ? "animate-spin" : ""}`} />
                   </Button>
@@ -502,9 +502,9 @@ export default function ChannelsPage() {
               )}
 
               {/* Threads Composer */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 space-y-4 shadow-xl">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <Send className="w-4 h-4 text-pink-400" />
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-6 space-y-4 shadow-xl">
+                <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
+                  <Send className="w-4 h-4 text-[#fc4c02]" />
                   Publish New Thread
                 </h3>
 
@@ -515,7 +515,7 @@ export default function ChannelsPage() {
                     onChange={(e) => setThreadText(e.target.value)}
                     maxLength={500}
                     placeholder="What's happening? Share thoughts, links, or updates on Threads (up to 500 chars)..."
-                    className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-4 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-pink-500 resize-none"
+                    className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02] resize-none"
                   />
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -526,7 +526,7 @@ export default function ChannelsPage() {
                         value={threadImageUrl}
                         onChange={(e) => setThreadImageUrl(e.target.value)}
                         placeholder="Optional public image URL to attach"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-pink-500"
+                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-1.5 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
 
@@ -535,7 +535,7 @@ export default function ChannelsPage() {
                       <Button
                         type="submit"
                         disabled={isPostingThread || !threadText.trim()}
-                        className="primary-gradient-bg text-white text-xs px-5 py-2 rounded-xl shadow-lg shadow-pink-500/20 font-semibold"
+                        className="primary-gradient-bg text-white text-xs px-5 py-2 rounded-xl shadow-lg shadow-[#fc4c02]/20 font-semibold"
                       >
                         {isPostingThread ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <Send className="w-3.5 h-3.5 mr-1.5" />}
                         Post to Threads
@@ -547,7 +547,7 @@ export default function ChannelsPage() {
 
               {/* Recent Threads Feed */}
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <MessageCircle className="w-4 h-4 text-purple-400" />
                   Recent Published Threads
                 </h3>
@@ -556,9 +556,9 @@ export default function ChannelsPage() {
                   {threadsData?.posts?.map((p: any) => (
                     <div
                       key={p.id}
-                      className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-3"
+                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 space-y-3"
                     >
-                      <p className="text-xs text-zinc-200 whitespace-pre-wrap">{p.text}</p>
+                      <p className="text-xs text-[#3a3a37] dark:text-zinc-200 whitespace-pre-wrap">{p.text}</p>
 
                       <div className="flex items-center justify-between pt-2 border-t border-white/[0.04] text-[11px] text-zinc-400">
                         <span className="text-zinc-500">
@@ -576,7 +576,7 @@ export default function ChannelsPage() {
                               href={p.permalink}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-pink-400 hover:underline"
+                              className="inline-flex items-center gap-1 text-[#fc4c02] hover:underline"
                             >
                               <span>View</span>
                               <ExternalLink className="w-3 h-3" />
@@ -586,7 +586,7 @@ export default function ChannelsPage() {
                             variant="ghost"
                             size="sm"
                             onClick={() => setReplyThreadId(p.id)}
-                            className="text-[11px] text-zinc-300 hover:text-white h-7 px-2"
+                            className="text-[11px] text-[#3a3a37] dark:text-zinc-300 hover:text-white h-7 px-2"
                           >
                             Reply
                           </Button>
@@ -601,7 +601,7 @@ export default function ChannelsPage() {
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
                             placeholder="Write a reply to this thread..."
-                            className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-pink-500"
+                            className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-1.5 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
                           />
                           <Button
                             type="submit"
@@ -626,10 +626,10 @@ export default function ChannelsPage() {
               </div>
 
               {/* 60-Day Threads Token Exchanger Tool */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 space-y-4">
-                <div className="flex items-center gap-2 border-b border-white/[0.08] pb-3">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-6 space-y-4">
+                <div className="flex items-center gap-2 border-b border-[#e4e4e0] dark:border-white/[0.08] pb-3">
                   <Key className="w-4 h-4 text-amber-400" />
-                  <span className="text-sm font-bold text-white">60-Day Threads Token Generator</span>
+                  <span className="text-sm font-bold text-[#0f0f0e] dark:text-white">60-Day Threads Token Generator</span>
                 </div>
                 <p className="text-xs text-zinc-400">
                   Exchange a short-lived Threads user token into an official 60-day long-lived token.
@@ -642,14 +642,14 @@ export default function ChannelsPage() {
                       value={shortLivedToken}
                       onChange={(e) => setShortLivedToken(e.target.value)}
                       placeholder="Short-Lived Threads Token (TH...)"
-                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-white placeholder:text-zinc-500"
+                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3.5 py-2 text-[#0f0f0e] dark:text-white placeholder:text-zinc-500"
                     />
                     <input
                       type="password"
                       value={clientSecret}
                       onChange={(e) => setClientSecret(e.target.value)}
                       placeholder="Threads App Client Secret"
-                      className="bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-white placeholder:text-zinc-500"
+                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3.5 py-2 text-[#0f0f0e] dark:text-white placeholder:text-zinc-500"
                     />
                   </div>
 
@@ -666,7 +666,7 @@ export default function ChannelsPage() {
                 </form>
 
                 {exchangedToken && (
-                  <div className="p-3 bg-zinc-950 rounded-xl border border-emerald-500/30 text-xs space-y-2">
+                  <div className="p-3 bg-[#fafaf9] dark:bg-[#111110] rounded-xl border border-emerald-500/30 text-xs space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-emerald-400 font-semibold flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5" /> 60-Day Token Ready:
@@ -681,7 +681,7 @@ export default function ChannelsPage() {
                         {isConnectingThreads ? "Connecting..." : "Save & Connect to My Account"}
                       </Button>
                     </div>
-                    <p className="font-mono text-[10px] text-zinc-300 break-all bg-black/60 p-2 rounded border border-white/[0.06]">
+                    <p className="font-mono text-[10px] text-[#3a3a37] dark:text-zinc-300 break-all bg-black/60 p-2 rounded border border-white/[0.06]">
                       {exchangedToken}
                     </p>
                   </div>
@@ -694,10 +694,10 @@ export default function ChannelsPage() {
           {activeTab === "facebook" && (
             <div className="space-y-6">
               {/* Connect / Status Card */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-5 space-y-4">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
                       <Key className="w-4 h-4 text-blue-400" />
                       <span>Your Facebook Page Connection</span>
                     </h3>
@@ -733,14 +733,14 @@ export default function ChannelsPage() {
                         value={fbPageIdInput}
                         onChange={(e) => setFbPageIdInput(e.target.value)}
                         placeholder="Optional Page ID (auto-detected if omitted)"
-                        className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                       <input
                         type="password"
                         value={fbPageTokenInput}
                         onChange={(e) => setFbPageTokenInput(e.target.value)}
                         placeholder="Facebook Page / User Access Token..."
-                        className="sm:col-span-2 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                     </div>
                     <div className="flex flex-wrap justify-between items-center gap-2">
@@ -751,7 +751,7 @@ export default function ChannelsPage() {
                         onClick={() => {
                           window.location.href = "/api/meta/oauth/start?provider=facebook";
                         }}
-                        className="text-xs h-9 border-zinc-700 text-zinc-200 hover:bg-zinc-800"
+                        className="text-xs h-9 border-zinc-700 text-[#3a3a37] dark:text-zinc-200 hover:bg-zinc-800"
                       >
                         Or Connect via Facebook OAuth
                       </Button>
@@ -770,9 +770,9 @@ export default function ChannelsPage() {
 
               {/* Facebook Profile Bar */}
               {fbData?.profile && (
-                <div className="bg-zinc-900 border border-blue-500/20 rounded-lg p-5 flex items-center justify-between">
+                <div className="bg-white dark:bg-[#181816] border border-blue-500/20 rounded-lg p-5 flex items-center justify-between">
                   <div>
-                    <span className="font-bold text-white text-base block">{fbData.profile.name}</span>
+                    <span className="font-bold text-[#0f0f0e] dark:text-white text-base block">{fbData.profile.name}</span>
                     <div className="flex items-center gap-3 text-xs text-zinc-400 mt-1">
                       <span>Followers: <strong>{fbData.profile.followers_count || fbData.profile.fan_count || 0}</strong></span>
                       {fbData.profile.category && <span>Category: {fbData.profile.category}</span>}
@@ -784,7 +784,7 @@ export default function ChannelsPage() {
                     size="sm"
                     onClick={() => refetchFb()}
                     disabled={isFbLoading}
-                    className="text-xs border-white/[0.08]"
+                    className="text-xs border-[#e4e4e0] dark:border-white/[0.08]"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isFbLoading ? "animate-spin" : ""}`} />
                   </Button>
@@ -792,14 +792,14 @@ export default function ChannelsPage() {
               )}
 
               {/* Facebook Composer */}
-              <div className="bg-zinc-900 border border-zinc-800 rounded-lg p-6 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-6 space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-[#e4e4e0] dark:border-white/[0.08] pb-3">
+                  <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
                     <Send className="w-4 h-4 text-blue-400" />
                     Publish to Facebook Page
                   </h3>
 
-                  <div className="flex items-center bg-zinc-900 p-1 rounded-xl text-xs">
+                  <div className="flex items-center bg-white dark:bg-[#181816] p-1 rounded-xl text-xs">
                     <button
                       type="button"
                       onClick={() => setFbMode("post")}
@@ -825,14 +825,14 @@ export default function ChannelsPage() {
                         value={fbPostText}
                         onChange={(e) => setFbPostText(e.target.value)}
                         placeholder="Write an announcement or post for your Facebook Page..."
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-4 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
                       />
                       <input
                         type="url"
                         value={fbLink}
                         onChange={(e) => setFbLink(e.target.value)}
                         placeholder="Optional web link to attach to post"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                     </>
                   ) : (
@@ -842,14 +842,14 @@ export default function ChannelsPage() {
                         value={fbPhotoUrl}
                         onChange={(e) => setFbPhotoUrl(e.target.value)}
                         placeholder="Public photo URL (HTTPS)"
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                       <textarea
                         rows={3}
                         value={fbPhotoCaption}
                         onChange={(e) => setFbPhotoCaption(e.target.value)}
                         placeholder="Write a photo caption..."
-                        className="w-full bg-zinc-900 border border-zinc-800 rounded-lg p-4 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
                       />
                     </>
                   )}
@@ -869,7 +869,7 @@ export default function ChannelsPage() {
 
               {/* Recent Facebook Posts */}
               <div className="space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <BarChart3 className="w-4 h-4 text-blue-400" />
                   Recent Facebook Page Posts
                 </h3>
@@ -878,9 +878,9 @@ export default function ChannelsPage() {
                   {fbData?.posts?.map((p: any) => (
                     <div
                       key={p.id}
-                      className="bg-zinc-900 border border-zinc-800 rounded-lg p-4 space-y-2"
+                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 space-y-2"
                     >
-                      <p className="text-xs text-zinc-200 whitespace-pre-wrap">{p.message || "Photo / Media Post"}</p>
+                      <p className="text-xs text-[#3a3a37] dark:text-zinc-200 whitespace-pre-wrap">{p.message || "Photo / Media Post"}</p>
                       <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-2 border-t border-white/[0.04]">
                         <span>{new Date(p.created_time).toLocaleDateString()}</span>
                         {p.permalink_url && (

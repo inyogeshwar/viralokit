@@ -83,11 +83,13 @@ export const OFFICIAL_META_ERROR_CODES: MetaErrorInfo[] = [
 ];
 
 export function resolveMetaError(code: number | string, subcode?: number | string | null): MetaErrorInfo {
-  const match = OFFICIAL_META_ERROR_CODES.find(
-    (e) =>
-      String(e.code) === String(code) &&
-      (subcode === undefined || subcode === null || String(e.subcode) === String(subcode))
-  );
+  const match = OFFICIAL_META_ERROR_CODES.find((e) => {
+    if (String(e.code) !== String(code)) return false;
+    if (subcode === undefined || subcode === null) {
+      return e.subcode === null || e.subcode === undefined;
+    }
+    return String(e.subcode) === String(subcode);
+  });
   if (match) return match;
   return {
     code,
@@ -98,6 +100,10 @@ export function resolveMetaError(code: number | string, subcode?: number | strin
   };
 }
 
+function isInstagramLoginOnlyToken(token: string): boolean {
+  return token.startsWith("IG") || token.startsWith("AQ");
+}
+
 /**
  * Discover public info and recent media of any Instagram Business or Creator account
  */
@@ -105,6 +111,11 @@ export async function discoverBusinessProfile(
   credentials: UserMetaCredentials,
   username: string
 ): Promise<BusinessProfileResult> {
+  if (isInstagramLoginOnlyToken(credentials.accessToken)) {
+    throw new Error(
+      "Business Discovery requires a Facebook Page-linked Meta token (Facebook Login in Settings or Channels), because Meta's Instagram Login (graph.instagram.com) API does not expose business_discovery."
+    );
+  }
   const cleanUsername = username.replace(/^@/, "").trim();
   const fields = `business_discovery.username(${cleanUsername}){username,website,name,ig_id,id,profile_picture_url,biography,follows_count,followers_count,media_count,media{id,caption,like_count,comments_count,timestamp,permalink,media_type,media_url}}`;
 
@@ -127,6 +138,11 @@ export async function searchHashtag(
   credentials: UserMetaCredentials,
   query: string
 ): Promise<HashtagSearchResult[]> {
+  if (isInstagramLoginOnlyToken(credentials.accessToken)) {
+    throw new Error(
+      "Hashtag Search requires a Facebook Page-linked Meta token (Facebook Login in Settings or Channels), because Meta's Instagram Login (graph.instagram.com) API does not expose ig_hashtag_search."
+    );
+  }
   const cleanQuery = query.replace(/^#/, "").trim();
   const url = `${getMetaGraphUrl("ig_hashtag_search", credentials.accessToken)}?user_id=${credentials.instagramUserId}&q=${encodeURIComponent(cleanQuery)}&access_token=${encodeURIComponent(credentials.accessToken)}`;
   const res = await fetch(url);

@@ -148,7 +148,7 @@ export default function DiscoveryPage() {
   }, [activeTab]);
 
   return (
-    <div className="flex min-h-screen bg-[#000000] text-zinc-100 font-sans">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -158,8 +158,8 @@ export default function DiscoveryPage() {
       {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="border-pink-500/40 text-pink-400 bg-pink-500/10 gap-1.5 py-1 px-2.5">
-            <Sparkles className="w-3.5 h-3.5 text-pink-400" />
+          <Badge variant="outline" className="border-[#fc4c02]/40 text-[#fc4c02] bg-[#fc4c02]/10 gap-1.5 py-1 px-2.5">
+            <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
             Meta Official API Suite
           </Badge>
           <Badge variant="outline" className="border-blue-500/40 text-blue-400 bg-blue-500/10 py-1 px-2.5">
@@ -173,12 +173,12 @@ export default function DiscoveryPage() {
       </div>
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-zinc-900 p-1.5 rounded-xl border border-zinc-800">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 bg-white dark:bg-[#181816] p-1.5 rounded-xl border border-[#e4e4e0] dark:border-[#262623]">
         <button
           onClick={() => setActiveTab("business")}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs md:text-sm font-semibold transition-all ${
             activeTab === "business"
-              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-pink-500/20"
+              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-[#fc4c02]/20"
               : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
           }`}
         >
@@ -190,7 +190,7 @@ export default function DiscoveryPage() {
           onClick={() => setActiveTab("hashtag")}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs md:text-sm font-semibold transition-all ${
             activeTab === "hashtag"
-              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-pink-500/20"
+              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-[#fc4c02]/20"
               : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
           }`}
         >
@@ -202,7 +202,7 @@ export default function DiscoveryPage() {
           onClick={() => setActiveTab("quota")}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs md:text-sm font-semibold transition-all ${
             activeTab === "quota"
-              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-pink-500/20"
+              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-[#fc4c02]/20"
               : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
           }`}
         >
@@ -214,7 +214,7 @@ export default function DiscoveryPage() {
           onClick={() => setActiveTab("errors")}
           className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs md:text-sm font-semibold transition-all ${
             activeTab === "errors"
-              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-pink-500/20"
+              ? "bg-gradient-to-r from-pink-600 to-purple-600 text-white shadow-md shadow-[#fc4c02]/20"
               : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50"
           }`}
         >
@@ -226,10 +226,10 @@ export default function DiscoveryPage() {
       {/* Tab 1: Business Discovery */}
       {activeTab === "business" && (
         <div className="space-y-6">
-          <Card className="bg-zinc-900 border-zinc-800">
+          <Card className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623]">
             <CardHeader className="pb-3">
               <CardTitle className="text-base md:text-lg flex items-center gap-2">
-                <Search className="w-5 h-5 text-pink-400" />
+                <Search className="w-5 h-5 text-[#fc4c02]" />
                 Meta Business Discovery Search
               </CardTitle>
               <CardDescription className="text-xs text-zinc-400">
@@ -245,13 +245,13 @@ export default function DiscoveryPage() {
                     value={bizUsername}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBizUsername(e.target.value)}
                     onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && handleDiscoverBusiness()}
-                    className="pl-8 bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
+                    className="pl-8 bg-[#fafaf9] dark:bg-[#111110] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600"
                   />
                 </div>
                 <Button
                   onClick={handleDiscoverBusiness}
                   disabled={bizLoading || !bizUsername.trim()}
-                  className="bg-pink-600 hover:bg-pink-700 text-white shrink-0"
+                  className="bg-[#fc4c02] hover:bg-[#e04300] text-white shrink-0"
                 >
                   {bizLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : "Search Profile"}
                 </Button>
@@ -269,14 +269,14 @@ export default function DiscoveryPage() {
           {bizResult && (
             <div className="space-y-6">
               {/* Profile Card */}
-              <Card className="bg-gradient-to-br from-zinc-900 to-zinc-900 border-zinc-800 overflow-hidden">
+              <Card className="bg-gradient-to-br from-zinc-900 to-zinc-900 border-[#e4e4e0] dark:border-[#262623] overflow-hidden">
                 <CardContent className="p-6">
                   <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5">
                     {bizResult.profile_picture_url ? (
                       <img
                         src={bizResult.profile_picture_url}
                         alt={bizResult.username}
-                        className="w-20 h-20 rounded-full border-2 border-pink-500/60 object-cover shadow-lg"
+                        className="w-20 h-20 rounded-full border-2 border-[#fc4c02]/60 object-cover shadow-lg"
                       />
                     ) : (
                       <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center text-zinc-400">
@@ -286,16 +286,16 @@ export default function DiscoveryPage() {
 
                     <div className="flex-1 text-center sm:text-left space-y-2">
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                        <h2 className="text-xl font-bold text-white">@{bizResult.username}</h2>
+                        <h2 className="text-xl font-bold text-[#0f0f0e] dark:text-white">@{bizResult.username}</h2>
                         {bizResult.name && (
-                          <Badge variant="secondary" className="bg-zinc-800 text-zinc-300 w-fit mx-auto sm:mx-0">
+                          <Badge variant="secondary" className="bg-zinc-800 text-[#3a3a37] dark:text-zinc-300 w-fit mx-auto sm:mx-0">
                             {bizResult.name}
                           </Badge>
                         )}
                       </div>
 
                       {bizResult.biography && (
-                        <p className="text-xs text-zinc-300 max-w-xl whitespace-pre-wrap">{bizResult.biography}</p>
+                        <p className="text-xs text-[#3a3a37] dark:text-zinc-300 max-w-xl whitespace-pre-wrap">{bizResult.biography}</p>
                       )}
 
                       {bizResult.website && (
@@ -303,7 +303,7 @@ export default function DiscoveryPage() {
                           href={bizResult.website.startsWith("http") ? bizResult.website : `https://${bizResult.website}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-xs text-pink-400 hover:text-pink-300 flex items-center justify-center sm:justify-start gap-1 w-fit"
+                          className="text-xs text-[#fc4c02] hover:text-[#fc4c02] flex items-center justify-center sm:justify-start gap-1 w-fit"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>{bizResult.website}</span>
@@ -313,19 +313,19 @@ export default function DiscoveryPage() {
                       {/* Stat Counters */}
                       <div className="flex items-center justify-center sm:justify-start gap-6 pt-3">
                         <div className="text-center sm:text-left">
-                          <span className="text-lg font-black text-white block">
+                          <span className="text-lg font-black text-[#0f0f0e] dark:text-white block">
                             {Number(bizResult.followers_count || 0).toLocaleString()}
                           </span>
                           <span className="text-[11px] text-zinc-400 font-medium uppercase tracking-wider">Followers</span>
                         </div>
                         <div className="text-center sm:text-left">
-                          <span className="text-lg font-black text-white block">
+                          <span className="text-lg font-black text-[#0f0f0e] dark:text-white block">
                             {Number(bizResult.follows_count || 0).toLocaleString()}
                           </span>
                           <span className="text-[11px] text-zinc-400 font-medium uppercase tracking-wider">Following</span>
                         </div>
                         <div className="text-center sm:text-left">
-                          <span className="text-lg font-black text-white block">
+                          <span className="text-lg font-black text-[#0f0f0e] dark:text-white block">
                             {Number(bizResult.media_count || 0).toLocaleString()}
                           </span>
                           <span className="text-[11px] text-zinc-400 font-medium uppercase tracking-wider">Posts</span>
@@ -339,30 +339,30 @@ export default function DiscoveryPage() {
               {/* Recent Media Feed */}
               {bizResult.media && bizResult.media.data && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-bold text-zinc-200 flex items-center gap-2">
-                    <ImageIcon className="w-4 h-4 text-pink-400" />
+                  <h3 className="text-sm font-bold text-[#3a3a37] dark:text-zinc-200 flex items-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-[#fc4c02]" />
                     Latest Public Media ({bizResult.media.data.length})
                   </h3>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {bizResult.media.data.map((m: any) => (
-                      <Card key={m.id} className="bg-zinc-900 border-zinc-800 overflow-hidden flex flex-col justify-between">
+                      <Card key={m.id} className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623] overflow-hidden flex flex-col justify-between">
                         <CardContent className="p-4 space-y-3">
                           <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                            <Badge variant="outline" className="border-zinc-700 text-zinc-300">
+                            <Badge variant="outline" className="border-zinc-700 text-[#3a3a37] dark:text-zinc-300">
                               {m.media_type || "MEDIA"}
                             </Badge>
                             {m.timestamp && <span>{new Date(m.timestamp).toLocaleDateString()}</span>}
                           </div>
 
                           {m.caption && (
-                            <p className="text-xs text-zinc-300 line-clamp-3 leading-relaxed">{m.caption}</p>
+                            <p className="text-xs text-[#3a3a37] dark:text-zinc-300 line-clamp-3 leading-relaxed">{m.caption}</p>
                           )}
 
                           <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80 text-xs">
                             <div className="flex items-center gap-4 text-zinc-400">
                               <span className="flex items-center gap-1">
-                                <Heart className="w-3.5 h-3.5 text-pink-400" />
+                                <Heart className="w-3.5 h-3.5 text-[#fc4c02]" />
                                 {Number(m.like_count || 0).toLocaleString()}
                               </span>
                               <span className="flex items-center gap-1">
@@ -376,7 +376,7 @@ export default function DiscoveryPage() {
                                 href={m.permalink}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-pink-400 hover:text-pink-300 flex items-center gap-1 text-[11px] font-semibold"
+                                className="text-[#fc4c02] hover:text-[#fc4c02] flex items-center gap-1 text-[11px] font-semibold"
                               >
                                 <span>View</span>
                                 <ExternalLink className="w-3 h-3" />
@@ -397,7 +397,7 @@ export default function DiscoveryPage() {
       {/* Tab 2: Hashtag Explorer */}
       {activeTab === "hashtag" && (
         <div className="space-y-6">
-          <Card className="bg-zinc-900 border-zinc-800">
+          <Card className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623]">
             <CardHeader className="pb-3">
               <CardTitle className="text-base md:text-lg flex items-center gap-2">
                 <Hash className="w-5 h-5 text-purple-400" />
@@ -416,7 +416,7 @@ export default function DiscoveryPage() {
                     value={hashtagQuery}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setHashtagQuery(e.target.value)}
                     onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && handleSearchHashtag(hashtagMode)}
-                    className="pl-8 bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
+                    className="pl-8 bg-[#fafaf9] dark:bg-[#111110] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600"
                   />
                 </div>
                 <Button
@@ -437,7 +437,7 @@ export default function DiscoveryPage() {
                     </Badge>
                   </div>
 
-                  <div className="flex gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800">
+                  <div className="flex gap-1 bg-[#fafaf9] dark:bg-[#111110] p-1 rounded-lg border border-[#e4e4e0] dark:border-[#262623]">
                     <button
                       onClick={() => {
                         setHashtagMode("top");
@@ -476,7 +476,7 @@ export default function DiscoveryPage() {
           {hashtagMedia.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {hashtagMedia.map((m: any) => (
-                <Card key={m.id} className="bg-zinc-900 border-zinc-800 flex flex-col justify-between">
+                <Card key={m.id} className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623] flex flex-col justify-between">
                   <CardContent className="p-4 space-y-3">
                     <div className="flex items-center justify-between text-[11px] text-zinc-400">
                       <Badge variant="outline" className="border-purple-500/30 text-purple-300">
@@ -486,14 +486,14 @@ export default function DiscoveryPage() {
                     </div>
 
                     {m.caption && (
-                      <p className="text-xs text-zinc-300 line-clamp-3 leading-relaxed">{m.caption}</p>
+                      <p className="text-xs text-[#3a3a37] dark:text-zinc-300 line-clamp-3 leading-relaxed">{m.caption}</p>
                     )}
 
                     <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80 text-xs">
                       <div className="flex items-center gap-4 text-zinc-400">
                         {m.like_count !== undefined && (
                           <span className="flex items-center gap-1">
-                            <Heart className="w-3.5 h-3.5 text-pink-400" />
+                            <Heart className="w-3.5 h-3.5 text-[#fc4c02]" />
                             {Number(m.like_count).toLocaleString()}
                           </span>
                         )}
@@ -528,7 +528,7 @@ export default function DiscoveryPage() {
       {/* Tab 3: Publishing Limit & Quota */}
       {activeTab === "quota" && (
         <div className="space-y-6">
-          <Card className="bg-zinc-900 border-zinc-800">
+          <Card className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623]">
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <div>
                 <CardTitle className="text-base md:text-lg flex items-center gap-2">
@@ -544,7 +544,7 @@ export default function DiscoveryPage() {
                 variant="outline"
                 onClick={handleCheckQuota}
                 disabled={quotaLoading}
-                className="border-zinc-700 text-zinc-300 hover:bg-zinc-800"
+                className="border-zinc-700 text-[#3a3a37] dark:text-zinc-300 hover:bg-zinc-800"
               >
                 <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${quotaLoading ? "animate-spin" : ""}`} />
                 Refresh
@@ -562,13 +562,13 @@ export default function DiscoveryPage() {
                   {/* Quota Progress Bar */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-300 font-semibold">24-Hour Quota Usage</span>
+                      <span className="text-[#3a3a37] dark:text-zinc-300 font-semibold">24-Hour Quota Usage</span>
                       <span className="font-mono text-emerald-400 font-bold">
                         {quotaData.quota_usage} / {quotaData.quota_total} Used ({quotaData.quota_remaining} Available)
                       </span>
                     </div>
 
-                    <div className="w-full bg-zinc-950 rounded-full h-3.5 p-0.5 border border-zinc-800 overflow-hidden">
+                    <div className="w-full bg-[#fafaf9] dark:bg-[#111110] rounded-full h-3.5 p-0.5 border border-[#e4e4e0] dark:border-[#262623] overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
                           quotaData.quota_usage > 40
@@ -588,7 +588,7 @@ export default function DiscoveryPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800/80">
                       <span className="text-[11px] text-zinc-400 uppercase tracking-wider font-semibold">Posts Published</span>
-                      <p className="text-2xl font-black text-white mt-1">{quotaData.quota_usage}</p>
+                      <p className="text-2xl font-black text-[#0f0f0e] dark:text-white mt-1">{quotaData.quota_usage}</p>
                       <span className="text-[10px] text-zinc-500">In last 24 hours</span>
                     </div>
 
@@ -630,7 +630,7 @@ export default function DiscoveryPage() {
       {/* Tab 4: Meta Error Code Troubleshooter */}
       {activeTab === "errors" && (
         <div className="space-y-6">
-          <Card className="bg-zinc-900 border-zinc-800">
+          <Card className="bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#262623]">
             <CardHeader className="pb-3">
               <CardTitle className="text-base md:text-lg flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-amber-400" />
@@ -648,7 +648,7 @@ export default function DiscoveryPage() {
                     placeholder="e.g. 100, 190, 9, 36000"
                     value={errorCode}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setErrorCode(e.target.value)}
-                    className="bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
+                    className="bg-[#fafaf9] dark:bg-[#111110] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600"
                   />
                 </div>
 
@@ -658,7 +658,7 @@ export default function DiscoveryPage() {
                     placeholder="e.g. 2018007, 2207042, 2207004"
                     value={errorSubcode}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setErrorSubcode(e.target.value)}
-                    className="bg-zinc-950 border-zinc-800 text-zinc-100 placeholder:text-zinc-600"
+                    className="bg-[#fafaf9] dark:bg-[#111110] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-600"
                   />
                 </div>
               </div>
@@ -674,7 +674,7 @@ export default function DiscoveryPage() {
           </Card>
 
           {errorResult && (
-            <Card className="bg-zinc-900 border-amber-500/40 overflow-hidden">
+            <Card className="bg-white dark:bg-[#181816] border-amber-500/40 overflow-hidden">
               <CardHeader className="bg-amber-500/10 border-b border-amber-500/20 py-3">
                 <div className="flex items-center justify-between">
                   <Badge variant="outline" className="border-amber-500/50 text-amber-300 font-mono">
@@ -688,7 +688,7 @@ export default function DiscoveryPage() {
                   <span className="text-zinc-400 font-semibold block uppercase tracking-wider text-[10px]">
                     Meta Error Message
                   </span>
-                  <p className="text-zinc-200 bg-zinc-950 p-2.5 rounded-lg border border-zinc-800 font-mono text-[11px]">
+                  <p className="text-[#3a3a37] dark:text-zinc-200 bg-[#fafaf9] dark:bg-[#111110] p-2.5 rounded-lg border border-[#e4e4e0] dark:border-[#262623] font-mono text-[11px]">
                     {errorResult.message}
                   </p>
                 </div>
@@ -723,7 +723,7 @@ export default function DiscoveryPage() {
                     setErrorSubcode(item.s);
                     handleResolveError(item.c, item.s);
                   }}
-                  className="text-[11px] py-1 px-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
+                  className="text-[11px] py-1 px-2.5 rounded-lg bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-zinc-300 hover:border-zinc-700 hover:text-white transition-colors"
                 >
                   {item.label}
                 </button>
