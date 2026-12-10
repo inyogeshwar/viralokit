@@ -17,6 +17,7 @@ import {
   Settings,
   Menu,
   Instagram,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,7 @@ const drawerItems = [
   { name: "Connect Account", href: "/connect", icon: Instagram },
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels (Threads & FB)", href: "/channels", icon: Share2 },
+  { name: "Agent Connect (MCP)", href: "/agent-connect", icon: Bot },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Discovery", href: "/discovery", icon: Search },
   { name: "Settings", href: "/settings", icon: Settings },
