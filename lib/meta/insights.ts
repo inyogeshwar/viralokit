@@ -116,19 +116,52 @@ export async function fetchAccountAnalytics(
 
     try {
       const demoTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
-      const demoUrl = `${getMetaGraphUrl(demoTarget, accessToken)}?metric=audience_city,audience_country,audience_gender_age,online_followers&period=lifetime&access_token=${encodeURIComponent(accessToken)}`;
-      const demoRes = await fetch(demoUrl);
-      const demoData = await demoRes.json();
-      if (demoRes.ok && Array.isArray(demoData.data)) {
-        demoData.data.forEach((metric: any) => {
-          if (metric.name === "audience_city") audienceCity = metric.values?.[0]?.value;
-          if (metric.name === "audience_country") audienceCountry = metric.values?.[0]?.value;
-          if (metric.name === "audience_gender_age") audienceGenderAge = metric.values?.[0]?.value;
-          if (metric.name === "online_followers") onlineFollowers = metric.values?.[0]?.value;
-        });
+
+      // Current Graph API (v18+) returns audience data through follower_demographics
+      // with one breakdown per call. The old audience_city / audience_country /
+      // audience_gender_age metrics were removed and always fail.
+      const fetchBreakdown = async (breakdown: string): Promise<Record<string, number> | undefined> => {
+        const url = `${getMetaGraphUrl(demoTarget, accessToken)}?metric=follower_demographics&period=lifetime&timeframe=this_month&metric_type=total_value&breakdowns=${breakdown}&access_token=${encodeURIComponent(accessToken)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (!res.ok || !Array.isArray(json.data)) return undefined;
+
+        const results = json.data?.[0]?.total_value?.breakdowns?.[0]?.results;
+        if (!Array.isArray(results)) return undefined;
+
+        const map: Record<string, number> = {};
+        for (const row of results) {
+          const key = String(row?.dimension_values?.[0] ?? "").trim();
+          const value = Number(row?.value);
+          if (key && Number.isFinite(value) && value > 0) map[key] = value;
+        }
+        return Object.keys(map).length > 0 ? map : undefined;
+      };
+
+      audienceCity = await fetchBreakdown("city");
+      audienceCountry = await fetchBreakdown("country");
+
+      const genderRows = await fetchBreakdown("gender");
+      const ageRows = await fetchBreakdown("age");
+
+      if (genderRows || ageRows) {
+        audienceGenderAge = {};
+        for (const [gender, count] of Object.entries(genderRows || {})) {
+          audienceGenderAge[`gender:${gender}`] = count;
+        }
+        for (const [age, count] of Object.entries(ageRows || {})) {
+          audienceGenderAge[`age:${age}`] = count;
+        }
+      }
+
+      const onlineUrl = `${getMetaGraphUrl(demoTarget, accessToken)}?metric=online_followers&period=lifetime&access_token=${encodeURIComponent(accessToken)}`;
+      const onlineRes = await fetch(onlineUrl);
+      const onlineData = await onlineRes.json();
+      if (onlineRes.ok && Array.isArray(onlineData.data)) {
+        onlineFollowers = onlineData.data?.[0]?.values?.[0]?.value;
       }
     } catch {
-      // Metrics not supported or permission missing
+      // Demographics need 100+ followers and the instagram_manage_insights scope
     }
 
     // 3. Fetch Recent Media & Top Posts
