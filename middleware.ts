@@ -97,7 +97,6 @@ export async function middleware(request: NextRequest) {
     "/discovery",
     "/messages",
     "/agent-connect",
-    "/slides",
   ];
 
   const isPageProtected = protectedRoutes.some((route) => pathname.startsWith(route));
@@ -140,7 +139,6 @@ export const config = {
     "/discovery/:path*",
     "/messages/:path*",
     "/agent-connect/:path*",
-    "/slides/:path*",
     "/api/auth/:path*",
     "/api/meta/:path*",
     "/api/cloudinary/:path*",

@@ -17,7 +17,6 @@ import {
   Settings,
   Menu,
   Instagram,
-  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +30,6 @@ const primaryItems = [
 
 const drawerItems = [
   { name: "Connect Account", href: "/connect", icon: Instagram },
-  { name: "9:16 Slides", href: "/slides", icon: Layers },
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels (Threads & FB)", href: "/channels", icon: Share2 },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
