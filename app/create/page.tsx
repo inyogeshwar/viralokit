@@ -969,14 +969,14 @@ export default function CreatePostPage() {
                   </div>
 
                   {/* Post Type Selector (Single Image vs Carousel) */}
-                  <div className="flex items-center gap-1 p-1 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl self-start sm:self-auto">
+                  <div className="flex items-center gap-1 p-1 bg-white/5 backdrop-blur-md border border-white/10 rounded-xl w-full sm:w-auto max-w-full overflow-x-auto no-scrollbar">
                     <button
                       onClick={() => {
                         setPostType("IMAGE");
                         setAspectRatio("4:5");
                         if (images.length > 1) setImages([images[0]]);
                       }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                      className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium cursor-pointer transition-all shrink-0 whitespace-nowrap ${
                         postType === "IMAGE"
                           ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
@@ -991,7 +991,7 @@ export default function CreatePostPage() {
                         setPostType("CAROUSEL");
                         setAspectRatio("4:5");
                       }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                      className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium cursor-pointer transition-all shrink-0 whitespace-nowrap ${
                         postType === "CAROUSEL"
                           ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
@@ -1007,14 +1007,16 @@ export default function CreatePostPage() {
                         setAspectRatio("9:16");
                         if (images.length > 1) setImages([images[0]]);
                       }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                      className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium cursor-pointer transition-all shrink-0 whitespace-nowrap ${
                         postType === "REELS"
                           ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
                       <Film className="w-3.5 h-3.5" />
-                      <span>Reels (9:16)</span>
+                      <span>
+                        Reels<span className="hidden sm:inline"> (9:16)</span>
+                      </span>
                     </button>
 
                     <button
@@ -1023,14 +1025,16 @@ export default function CreatePostPage() {
                         setAspectRatio("9:16");
                         if (images.length > 1) setImages([images[0]]);
                       }}
-                      className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                      className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium cursor-pointer transition-all shrink-0 whitespace-nowrap ${
                         postType === "STORIES"
                           ? "bg-zinc-800 text-white font-semibold border-b-2 border-[#fc4c02]"
                           : "text-zinc-400 hover:text-white"
                       }`}
                     >
                       <ImageIcon className="w-3.5 h-3.5" />
-                      <span>Stories (9:16)</span>
+                      <span>
+                        Stories<span className="hidden sm:inline"> (9:16)</span>
+                      </span>
                     </button>
                   </div>
                 </div>

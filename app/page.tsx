@@ -507,7 +507,7 @@ export default function LandingPage() {
           <div className="max-w-[1240px] mx-auto space-y-12">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <h2
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-xl"
+                className="font-headline font-normal text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.025em] leading-[1.08] max-w-xl"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
                 Three steps. Zero flowcharts.
@@ -547,7 +547,7 @@ export default function LandingPage() {
                       {s.step}
                     </span>
                     <div>
-                      <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal">
+                      <h3 className="font-headline text-[22px] text-[#0f0f0e] dark:text-[#f5f5f3] font-normal">
                         {s.title}
                       </h3>
                       <p className="text-[14px] text-[#6b6b66] mt-2 leading-relaxed">{s.body}</p>
@@ -570,7 +570,7 @@ export default function LandingPage() {
           <div className="max-w-[1240px] mx-auto space-y-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <h2
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-xl"
+                className="font-headline font-normal text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.025em] leading-[1.08] max-w-xl"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
                 Stop losing clicks in comments.
@@ -601,7 +601,7 @@ export default function LandingPage() {
                     <span className="font-mono text-[11px] uppercase tracking-wider text-[#6b6b66] block">
                       Without Automation
                     </span>
-                    <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal mt-0.5">
+                    <h3 className="font-headline text-[22px] text-[#0f0f0e] dark:text-[#f5f5f3] font-normal mt-0.5">
                       {activeComparison.withoutTitle}
                     </h3>
                   </div>
@@ -625,7 +625,7 @@ export default function LandingPage() {
                     <span className="font-mono text-[11px] uppercase tracking-wider text-[#fc4c02] block">
                       With ViraloKit
                     </span>
-                    <h3 className="font-headline text-[22px] text-[#0f0f0e] font-normal mt-0.5">
+                    <h3 className="font-headline text-[22px] text-[#0f0f0e] dark:text-[#f5f5f3] font-normal mt-0.5">
                       {activeComparison.withTitle}
                     </h3>
                   </div>
@@ -633,7 +633,7 @@ export default function LandingPage() {
                     {activeComparison.withStatus}
                   </span>
                 </div>
-                <ul className="space-y-3.5 text-[14px] text-[#0f0f0e] leading-relaxed">
+                <ul className="space-y-3.5 text-[14px] text-[#0f0f0e] dark:text-[#f5f5f3] leading-relaxed">
                   {activeComparison.withBullets.map((item) => (
                     <li key={item} className="flex items-start gap-3">
                       <Check className="w-4 h-4 text-[#1f9d55] mt-0.5 shrink-0" />
@@ -653,7 +653,7 @@ export default function LandingPage() {
           <div className="max-w-[1240px] mx-auto space-y-10">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
               <h2
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em] leading-[1.08] max-w-lg"
+                className="font-headline font-normal text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.025em] leading-[1.08] max-w-lg"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
                 One studio for DMs, content &amp; AI agents.
@@ -739,7 +739,7 @@ export default function LandingPage() {
           <div className="max-w-[1240px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
             <div className="lg:col-span-4 space-y-3">
               <h2
-                className="font-headline font-normal text-[#0f0f0e] tracking-[-0.025em]"
+                className="font-headline font-normal text-[#0f0f0e] dark:text-[#f5f5f3] tracking-[-0.025em]"
                 style={{ fontSize: "clamp(2rem, 1.4rem + 1.8vw, 3.25rem)" }}
               >
                 Questions
@@ -760,7 +760,7 @@ export default function LandingPage() {
                       aria-expanded={isOpen}
                       className="w-full flex items-center justify-between gap-4 text-left cursor-pointer group"
                     >
-                      <span className="text-[16px] font-medium text-[#0f0f0e] group-hover:text-[#fc4c02] transition-colors">
+                      <span className="text-[16px] font-medium text-[#0f0f0e] dark:text-[#f5f5f3] group-hover:text-[#fc4c02] transition-colors">
                         {item.q}
                       </span>
                       <span className="w-7 h-7 rounded-full border border-[#d4d4cf] flex items-center justify-center shrink-0 text-[#3a3a37]">
