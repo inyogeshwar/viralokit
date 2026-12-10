@@ -13,7 +13,6 @@ import {
   BarChart3,
   Sparkles,
   Settings,
-  Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +22,6 @@ const navItems = [
   { name: "Auto-DM & Flows", href: "/automations", icon: Zap, badge: "Hot" },
   { name: "Direct Inbox", href: "/messages", icon: MessageSquare, badge: "DM" },
   { name: "Create Post", href: "/create", icon: PlusSquare },
-  { name: "9:16 Slides", href: "/slides", icon: Layers, badge: "New" },
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels", href: "/channels", icon: Share2 },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
