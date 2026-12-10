@@ -54,6 +54,7 @@ export async function GET(request: Request) {
     const results: Array<{ commentId: string; status: string; reply?: string }> = [];
     let rateLimited = false;
     let skippedInvalidTokenAccounts = 0;
+    let skippedNotOptedIn = 0;
 
     // 2. Process each account within safe rate & timeout bounds
     accountLoop: for (const account of accounts) {
@@ -63,6 +64,14 @@ export async function GET(request: Request) {
         if (!account.access_token_encrypted) continue;
         const accessToken = decryptToken(account.access_token_encrypted);
         const caps = (account.capabilities_json as Record<string, any>) || {};
+
+        // Auto-reply runs only when the creator turned it ON in Automations.
+        // Default is OFF so no comment gets an unsolicited reply.
+        if (caps.auto_reply_enabled !== true) {
+          skippedNotOptedIn++;
+          continue;
+        }
+
         let userGeminiKey: string | undefined;
         if (caps.gemini_api_key_encrypted) {
           try {
@@ -70,6 +79,29 @@ export async function GET(request: Request) {
           } catch {
             userGeminiKey = undefined;
           }
+        }
+
+        // Active keyword Auto-DM flows own their comments; AI Auto-Reply must stay out of them.
+        let activeFlowKeywords: Array<{ keyword: string; targetMediaId: string | null; excluded: string[] }> = [];
+        let flowIds: string[] = [];
+        try {
+          const { data: userFunnels } = await supabase
+            .from("growth_funnels")
+            .select("id, keyword, target_media_id, excluded_keywords")
+            .eq("user_id", account.user_id)
+            .eq("is_active", true);
+
+          flowIds = (userFunnels || []).map((f: any) => String(f.id));
+          activeFlowKeywords = (userFunnels || []).map((f: any) => ({
+            keyword: String(f.keyword || "").trim().toLowerCase(),
+            targetMediaId: f.target_media_id ? String(f.target_media_id) : null,
+            excluded: String(f.excluded_keywords || "")
+              .split(",")
+              .map((s: string) => s.trim().toLowerCase())
+              .filter(Boolean),
+          }));
+        } catch (flowErr: any) {
+          console.warn(`[Auto-Reply] Could not load Auto-DM flows: ${flowErr?.message || flowErr}`);
         }
 
         // Fetch latest 3 published posts strictly owned by this tenant & IG account
@@ -107,9 +139,41 @@ export async function GET(request: Request) {
 
             const repliedSet = new Set((existingReplies || []).map((r: any) => String(r.comment_id)));
 
+            // Comments already handled by a keyword Auto-DM flow (public reply + DM)
+            const flowHandledSet = new Set<string>();
+            if (flowIds.length > 0) {
+              const { data: flowLogs } = await supabase
+                .from("funnel_logs")
+                .select("comment_id")
+                .in("comment_id", candidateIds)
+                .in("funnel_id", flowIds);
+              for (const row of flowLogs || []) {
+                if (row?.comment_id) flowHandledSet.add(String(row.comment_id));
+              }
+            }
+
+            // A comment that matches an active flow keyword belongs to that flow,
+            // even if the webhook log row is missing or arrives late.
+            const matchingFlowKeywords = activeFlowKeywords.filter(
+              (f) =>
+                f.keyword &&
+                (!f.targetMediaId ||
+                  f.targetMediaId === "NEXT_POST" ||
+                  f.targetMediaId === String(post.instagram_media_id))
+            );
+
             for (const comment of candidateComments) {
               if (results.length >= MAX_REPLIES_PER_RUN || rateLimited) break accountLoop;
               if (repliedSet.has(String(comment.id))) continue;
+              if (flowHandledSet.has(String(comment.id))) continue;
+
+              const commentTextLower = String(comment.text || "").toLowerCase();
+              const answeredByFlow = matchingFlowKeywords.some(
+                (f) =>
+                  commentTextLower.includes(f.keyword) &&
+                  !f.excluded.some((word) => commentTextLower.includes(word))
+              );
+              if (answeredByFlow) continue;
 
               const safeCaption = sanitizePromptInput(post.caption || "", 500);
               const safeComment = sanitizePromptInput(comment.text || "", 500);
@@ -187,6 +251,7 @@ Context of the post caption: "${safeCaption}"`;
       processed: results.length,
       rateLimited,
       skippedInvalidTokenAccounts,
+      skippedNotOptedIn,
       results,
     });
   } catch (err: any) {

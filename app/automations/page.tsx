@@ -164,6 +164,12 @@ function AutomationsWorkspace() {
     queryFn: async () => (await fetch("/api/meta/basics")).json(),
   });
 
+  const { data: autoReplyData, refetch: refetchAutoReply } = useQuery({
+    queryKey: ["auto-reply-setting"],
+    queryFn: async () => (await fetch("/api/meta/auto-reply")).json(),
+  });
+  const [isAutoReplySaving, setIsAutoReplySaving] = useState(false);
+
   const activeFunnels = funnelsData?.funnels || [];
   const funnelStats = funnelsData?.stats || { dmsSent: 0, followersGained: 0, followGateSent: 0 };
   const recentPosts = postsData?.posts || [];
@@ -364,6 +370,28 @@ function AutomationsWorkspace() {
       }
     } catch {
       toast.error("Failed to delete automation.");
+    }
+  };
+
+  const handleToggleAutoReply = async (nextEnabled: boolean) => {
+    setIsAutoReplySaving(true);
+    try {
+      const res = await fetch("/api/meta/auto-reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        toast.success(nextEnabled ? "AI Auto-Reply turned ON." : "AI Auto-Reply turned OFF.");
+        refetchAutoReply();
+      } else {
+        toast.error(data.error || "Could not update AI Auto-Reply.");
+      }
+    } catch {
+      toast.error("Could not update AI Auto-Reply.");
+    } finally {
+      setIsAutoReplySaving(false);
     }
   };
 
@@ -1119,6 +1147,40 @@ function AutomationsWorkspace() {
           {/* ================================================================= */}
           {activeTab === "flows" && (
             <div className="space-y-4">
+              <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <span className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#fc4c02]" />
+                    AI Auto-Reply to new comments
+                  </span>
+                  <p className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88] max-w-xl">
+                    OFF by default. When ON, ViraloKit writes a friendly AI reply to each new comment
+                    on your last 3 posts, once a day. Your keyword flows above work without this switch.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleToggleAutoReply(!(autoReplyData?.enabled === true))}
+                  disabled={isAutoReplySaving || !autoReplyData?.connected}
+                  className={`shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-medium border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    autoReplyData?.enabled
+                      ? "bg-[#0f0f0e] text-white border-[#0f0f0e] dark:bg-[#fafaf9] dark:text-[#0f0f0e] dark:border-[#fafaf9]"
+                      : "bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] border-[#e4e4e0] dark:border-[#262623]"
+                  }`}
+                >
+                  {isAutoReplySaving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        autoReplyData?.enabled ? "bg-[#34d399]" : "bg-[#8e8e88]"
+                      }`}
+                    />
+                  )}
+                  <span>{autoReplyData?.enabled ? "ON" : "OFF"}</span>
+                </button>
+              </div>
+
               {isFunnelsLoading ? (
                 <div className="p-10 text-center text-sm text-[#8e8e88]">
                   Loading your Auto-DM flows...
