@@ -96,6 +96,28 @@ export async function publishFacebookPhoto({
 }
 
 /**
+ * Edit the message (caption) of an existing Facebook Page post.
+ * Meta allows this update for page posts; Instagram posts do not allow caption edits.
+ */
+export async function updateFacebookPost({
+  postId,
+  message,
+  accessToken,
+}: {
+  postId: string;
+  message: string;
+  accessToken: string;
+}): Promise<{ success: boolean; postId: string }> {
+  await graphRequest({
+    endpoint: `/${postId}`,
+    method: "POST",
+    data: { message },
+    accessToken,
+  });
+  return { success: true, postId };
+}
+
+/**
  * Fetch recent Facebook Page posts
  */
 export async function getFacebookPosts({

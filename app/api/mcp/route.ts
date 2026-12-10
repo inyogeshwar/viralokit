@@ -14,12 +14,18 @@ import {
 } from "@/lib/meta/publishing";
 import {
   getConversations,
+  getConversationMessages,
   sendInstagramDM,
   sendButtonTemplate,
   manageIceBreakers,
   managePersistentMenu,
 } from "@/lib/meta/messaging";
-import { getMediaComments, replyToComment } from "@/lib/meta/interactions";
+import {
+  getMediaComments,
+  replyToComment,
+  setInstagramCommentsEnabled,
+  getTagsAndMentions,
+} from "@/lib/meta/interactions";
 import { runCommentGrowthFunnel } from "@/lib/meta/funnel";
 import {
   discoverBusinessProfile,
@@ -28,8 +34,10 @@ import {
   searchHashtag,
   getHashtagTopMedia,
 } from "@/lib/meta/discovery";
-import { publishThreadsPost, getThreadsPosts } from "@/lib/meta/threads";
-import { publishFacebookPost, publishFacebookPhoto } from "@/lib/meta/facebook";
+import { publishThreadsPost, getThreadsPosts, replyToThreadsPost } from "@/lib/meta/threads";
+import { publishFacebookPost, publishFacebookPhoto, updateFacebookPost } from "@/lib/meta/facebook";
+import { generateCaptionWithAi } from "@/lib/ai/caption-generator";
+import { lintInstagramCaption } from "@/lib/ai/caption-linter";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import {
   isSafePublicUrl,
@@ -313,6 +321,94 @@ const MCP_TOOLS: McpToolDef[] = [
     inputSchema: {
       type: "object",
       properties: { limit: { type: "number", default: 10 } },
+    },
+  },
+  {
+    name: "rewrite_instagram_caption",
+    description:
+      "Draft, rewrite, shorten, add a CTA, or add hashtags to an Instagram caption with AI. Instagram does not allow a caption edit after publishing, so run this before publish_instagram_* and show the result to the user first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        currentCaption: { type: "string", description: "Existing caption or draft to improve." },
+        context: { type: "string", description: "What the post is about, product, or audience." },
+        imageUrl: { type: "string", description: "Optional public HTTPS image URL for vision-based captions." },
+        tone: {
+          type: "string",
+          enum: ["Creator", "Aesthetic", "Casual", "Minimal", "Professional", "Hinglish", "Hindi", "English"],
+          default: "Creator",
+        },
+        action: {
+          type: "string",
+          enum: ["generate", "improve", "shorten", "add_cta", "add_hashtags"],
+          default: "improve",
+        },
+      },
+    },
+  },
+  {
+    name: "lint_instagram_caption",
+    description:
+      "Check a caption against the 125-character feed window, hashtag limits, hook score, and AI-sounding words before publishing.",
+    inputSchema: {
+      type: "object",
+      required: ["caption"],
+      properties: { caption: { type: "string" } },
+    },
+  },
+  {
+    name: "set_instagram_comments_enabled",
+    description:
+      "Turn comments on or off for one published post or reel. This is the only media field Meta allows you to update after publishing.",
+    inputSchema: {
+      type: "object",
+      required: ["mediaId", "enabled"],
+      properties: { mediaId: { type: "string" }, enabled: { type: "boolean" } },
+    },
+  },
+  {
+    name: "list_instagram_comments",
+    description: "List comments on a post or reel, with comment IDs you can use for replies or moderation.",
+    inputSchema: {
+      type: "object",
+      required: ["mediaId"],
+      properties: { mediaId: { type: "string" }, limit: { type: "number", default: 25 } },
+    },
+  },
+  {
+    name: "get_instagram_tags_and_mentions",
+    description: "List posts where the connected account is tagged or @mentioned.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "number", default: 15 } },
+    },
+  },
+  {
+    name: "get_conversation_messages",
+    description: "Read the messages inside one Instagram DM conversation.",
+    inputSchema: {
+      type: "object",
+      required: ["conversationId"],
+      properties: { conversationId: { type: "string" }, limit: { type: "number", default: 15 } },
+    },
+  },
+  {
+    name: "reply_to_threads_post",
+    description: "Reply to an existing Threads post from the connected Threads account.",
+    inputSchema: {
+      type: "object",
+      required: ["threadId", "text"],
+      properties: { threadId: { type: "string" }, text: { type: "string" } },
+    },
+  },
+  {
+    name: "update_facebook_post",
+    description:
+      "Edit the message (caption) of an existing Facebook Page post. Facebook allows this; Instagram does not allow caption edits after publishing.",
+    inputSchema: {
+      type: "object",
+      required: ["postId", "message"],
+      properties: { postId: { type: "string" }, message: { type: "string" } },
     },
   },
 ];
@@ -625,6 +721,108 @@ async function executeMcpTool(
         pageId: credentials.pageId,
         message,
         link: args.link ? String(args.link) : undefined,
+        accessToken: credentials.pageAccessToken,
+      });
+    }
+    case "rewrite_instagram_caption": {
+      const currentCaption = String(args.currentCaption || "").trim();
+      const allowedActions = ["generate", "improve", "shorten", "add_cta", "add_hashtags"];
+      const allowedTones = [
+        "Creator",
+        "Aesthetic",
+        "Casual",
+        "Minimal",
+        "Professional",
+        "Hinglish",
+        "Hindi",
+        "English",
+      ];
+      const action = String(args.action || (currentCaption ? "improve" : "generate"));
+      const tone = String(args.tone || "Creator");
+      if (!allowedActions.includes(action)) {
+        throw new Error(`Invalid action: must be one of ${allowedActions.join(", ")}.`);
+      }
+      if (!allowedTones.includes(tone)) {
+        throw new Error(`Invalid tone: must be one of ${allowedTones.join(", ")}.`);
+      }
+      if (args.imageUrl) await assertPublicUrl(String(args.imageUrl), "imageUrl");
+      const draft = await generateCaptionWithAi({
+        context: args.context ? String(args.context) : "",
+        tone: tone as any,
+        action: action as any,
+        currentCaption,
+        imageUrl: args.imageUrl ? String(args.imageUrl) : undefined,
+        apiKey: credentials.geminiApiKey || undefined,
+      });
+      return {
+        caption: draft.caption,
+        hashtags: draft.hashtags,
+        cta: draft.cta,
+        charCount: draft.charCount,
+        hashtagCount: draft.hashtagCount,
+        feedCutoffText: draft.feedCutoffText,
+        hookScore: draft.hookScore,
+        lint: draft.lintReport,
+        note: "Instagram does not allow editing a caption after publishing. Check this text, then publish it with publish_instagram_photo, publish_instagram_carousel or publish_instagram_reel.",
+      };
+    }
+    case "lint_instagram_caption": {
+      const caption = String(args.caption || "").trim();
+      if (!caption) throw new Error("caption is required");
+      return lintInstagramCaption(caption);
+    }
+    case "set_instagram_comments_enabled": {
+      const mediaId = String(args.mediaId || "");
+      if (!isValidMetaId(mediaId)) throw new Error("Invalid mediaId");
+      if (typeof args.enabled !== "boolean") throw new Error("enabled must be true or false");
+      return await setInstagramCommentsEnabled(mediaId, args.enabled, credentials.accessToken);
+    }
+    case "list_instagram_comments": {
+      const mediaId = String(args.mediaId || "");
+      if (!isValidMetaId(mediaId)) throw new Error("Invalid mediaId");
+      const limit = Math.min(Math.max(Number(args.limit) || 25, 1), 100);
+      const comments = await getMediaComments(mediaId, credentials.accessToken);
+      return { count: comments.length, comments: comments.slice(0, limit) };
+    }
+    case "get_instagram_tags_and_mentions": {
+      const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
+      return await getTagsAndMentions(credentials.instagramUserId, credentials.accessToken, limit);
+    }
+    case "get_conversation_messages": {
+      const conversationId = String(args.conversationId || "");
+      if (!conversationId || conversationId.length > 80) throw new Error("Invalid conversationId");
+      return await getConversationMessages({
+        conversationId,
+        limit: Math.min(Math.max(Number(args.limit) || 15, 1), 50),
+        accessToken: dmToken,
+      });
+    }
+    case "reply_to_threads_post": {
+      if (!credentials.threadsUserId || !credentials.threadsAccessToken) {
+        throw new Error("No Threads account connected for this user. Connect Threads in ViraloKit Channels.");
+      }
+      const threadId = String(args.threadId || "").trim();
+      const text = String(args.text || "").trim();
+      if (!threadId || threadId.length > 120) throw new Error("Invalid threadId");
+      if (!text) throw new Error("text is required.");
+      return await replyToThreadsPost({
+        userId: credentials.threadsUserId,
+        threadId,
+        text,
+        accessToken: credentials.threadsAccessToken,
+      });
+    }
+    case "update_facebook_post": {
+      if (!credentials.pageAccessToken) {
+        throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
+      }
+      const postId = String(args.postId || "").trim();
+      const message = String(args.message || "").trim();
+      if (!/^[0-9_]+$/.test(postId)) throw new Error("Invalid postId");
+      if (!message) throw new Error("message is required.");
+      return await updateFacebookPost({
+        postId,
+        message,
         accessToken: credentials.pageAccessToken,
       });
     }

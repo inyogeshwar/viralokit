@@ -14,6 +14,26 @@ export async function getMediaComments(mediaId: string, accessToken: string) {
   return data.data || [];
 }
 
+/**
+ * Turn comments on or off for one published Instagram media item.
+ * Meta documents `comment_enabled` as the only update allowed on media after publish.
+ */
+export async function setInstagramCommentsEnabled(mediaId: string, enabled: boolean, accessToken: string) {
+  const url = getMetaGraphUrl(mediaId, accessToken);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ comment_enabled: enabled, access_token: accessToken }),
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`Failed to update comments on media ${mediaId}: ${errorText}`);
+  }
+
+  return { success: true, mediaId, commentsEnabled: enabled, raw: await res.json() };
+}
+
 export async function replyToComment(commentId: string, message: string, accessToken: string) {
   const url = getMetaGraphUrl(`${commentId}/replies`, accessToken);
   const res = await fetch(url, {

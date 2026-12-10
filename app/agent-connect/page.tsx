@@ -43,6 +43,11 @@ export default function AgentConnectPage() {
     queryFn: async () => (await fetch("/api/mcp/key")).json(),
   });
 
+  const { data: serverInfo } = useQuery({
+    queryKey: ["mcp-server-info"],
+    queryFn: async () => (await fetch("/api/mcp")).json(),
+  });
+
   const mcpEndpoint =
     typeof window !== "undefined"
       ? `${window.location.origin}/api/mcp`
@@ -82,6 +87,11 @@ export default function AgentConnectPage() {
   };
 
   const displayToken = newlyGeneratedKey || "vk_mcp_YOUR_GENERATED_KEY";
+  const hostedConnectorUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/mcp/${displayToken}`
+      : `https://viralokit.vercel.app/api/mcp/${displayToken}`;
+
   const agentConfigJson = JSON.stringify(
     {
       mcpServers: {
@@ -225,7 +235,7 @@ export default function AgentConnectPage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#34d399]" />
-                  <span>Endpoint &amp; Supported Capabilities (24 Tools)</span>
+                  <span>Endpoint &amp; Supported Capabilities ({serverInfo?.toolsCount || 30} Tools)</span>
                 </h2>
                 <Button
                   type="button"
@@ -241,7 +251,7 @@ export default function AgentConnectPage() {
               <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] font-mono text-xs text-[#fc4c02] break-all">
                 POST {mcpEndpoint}
               </div>
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-[#c9c9c4] pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#c9c9c4] pt-1">
                 <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
                   <strong className="text-[#0f0f0e] dark:text-white block">Publish &amp; Cross-Post</strong>
                   Photos, Carousels, Reels, Stories, Threads, Facebook Pages
@@ -262,7 +272,66 @@ export default function AgentConnectPage() {
             </div>
           </div>
 
-          {/* 3. WINDSOR-STYLE INSTAGRAM DATA FIELDS EXPLORER */}
+          {/* 3. CHATGPT & CLAUDE HOSTED CONNECTOR */}
+          <div className="p-4 sm:p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
+                  <Plug className="w-4 h-4 text-[#fc4c02]" />
+                  <span>3. ChatGPT &amp; Claude Web Connector</span>
+                </h2>
+                <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                  Both apps add a remote MCP server by URL only. This URL carries your key, so pick &quot;No sign in&quot;.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => copyText("hosted", hostedConnectorUrl, "Connector URL")}
+                className="text-xs h-7 px-2.5 gap-1 shrink-0"
+              >
+                {copiedId === "hosted" ? <Check className="w-3 h-3 text-[#34d399]" /> : <Copy className="w-3 h-3" />}
+                <span>Copy URL</span>
+              </Button>
+            </div>
+
+            <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] font-mono text-[11px] sm:text-xs text-[#fc4c02] break-all">
+              {hostedConnectorUrl}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] space-y-1.5">
+                <strong className="block text-[#0f0f0e] dark:text-white">ChatGPT</strong>
+                <ol className="list-decimal list-inside space-y-1 text-[#6b6b66] dark:text-[#8e8e88]">
+                  <li>Open chatgpt.com/plugins and press +.</li>
+                  <li>Choose Add custom MCP server.</li>
+                  <li>Paste the URL above.</li>
+                  <li>Choose no authentication, then Create as a plugin.</li>
+                </ol>
+              </div>
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] space-y-1.5">
+                <strong className="block text-[#0f0f0e] dark:text-white">Claude</strong>
+                <ol className="list-decimal list-inside space-y-1 text-[#6b6b66] dark:text-[#8e8e88]">
+                  <li>Open Customize → Connectors → Add.</li>
+                  <li>Choose Add custom connector.</li>
+                  <li>Paste the URL above as a Web connector.</li>
+                  <li>Pick &quot;No sign in&quot;, then Add.</li>
+                </ol>
+              </div>
+            </div>
+
+            <div className="p-3 rounded-[10px] border border-amber-500/30 bg-amber-500/5 text-[11px] text-[#6b6b66] dark:text-[#a1a19b] space-y-1.5">
+              <p>
+                <strong className="text-[#0f0f0e] dark:text-white">Safety:</strong> anyone who has this URL can act as you. Share it with nobody. Revoke the key here to kill the link.
+              </p>
+              <p>
+                <strong className="text-[#0f0f0e] dark:text-white">Captions:</strong> Meta does not allow a caption edit after an Instagram post is live. Use <code className="font-mono">rewrite_instagram_caption</code> and <code className="font-mono">lint_instagram_caption</code> before publishing. Facebook Page post text can be changed with <code className="font-mono">update_facebook_post</code>.
+              </p>
+            </div>
+          </div>
+
+          {/* 4. WINDSOR-STYLE INSTAGRAM DATA FIELDS EXPLORER */}
           <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
