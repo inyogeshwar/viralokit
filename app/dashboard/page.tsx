@@ -79,7 +79,9 @@ export default function DashboardPage() {
   });
 
   useEffect(() => {
-    if (!isCapLoading && capabilities && capabilities.connected === false) {
+    // Redirect only when no Instagram account is stored at all. A failed live Meta
+    // check (expired token, Meta outage) must not bounce the user back to /connect.
+    if (!isCapLoading && capabilities && capabilities.hasAccount === false) {
       const explore =
         typeof window !== "undefined" &&
         new URLSearchParams(window.location.search).get("explore") === "1";
@@ -374,13 +376,21 @@ export default function DashboardPage() {
               <div className="flex items-center gap-3">
                 <ShieldCheck className="w-5 h-5 text-[#1f9d55] dark:text-[#34d399] shrink-0" />
                 <div>
-                  <p className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">Connect your Instagram account</p>
-                  <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88]">1-tap setup — takes under 30 seconds</p>
+                  <p className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
+                    {capabilities?.hasAccount
+                      ? "Instagram session needs a refresh"
+                      : "Connect your Instagram account"}
+                  </p>
+                  <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88]">
+                    {capabilities?.hasAccount
+                      ? capabilities?.reason || "Reconnect to refresh your Meta access token."
+                      : "1-tap setup — takes under 30 seconds"}
+                  </p>
                 </div>
               </div>
               <Link href="/connect" className="w-full sm:w-auto">
                 <Button variant="accent" className="w-full sm:w-auto text-xs font-medium px-5 h-10 shrink-0">
-                  Connect Account
+                  {capabilities?.hasAccount ? "Reconnect Account" : "Connect Account"}
                 </Button>
               </Link>
             </div>

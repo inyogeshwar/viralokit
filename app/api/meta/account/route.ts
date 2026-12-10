@@ -22,6 +22,7 @@ export async function GET(request: Request) {
     if (!credentials) {
       return NextResponse.json({
         connected: false,
+        hasAccount: false,
         reason: "No Instagram account connected.",
       });
     }
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
     if (fastOnly) {
       return NextResponse.json({
         connected: true,
+        hasAccount: true,
         userId: credentials.instagramUserId,
         username: credentials.username,
         threadsConnected: Boolean(credentials.threadsUserId && credentials.threadsAccessToken),
@@ -40,6 +42,9 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         ...capabilities,
+        // A stored account exists even when the live Meta check fails (expired token, Meta outage).
+        hasAccount: true,
+        username: capabilities.username || credentials.username || null,
         threadsConnected: Boolean(credentials.threadsUserId && credentials.threadsAccessToken),
         threadsUsername: credentials.threadsUsername || null,
         facebookConnected: Boolean(credentials.pageId && credentials.pageAccessToken),
