@@ -10,7 +10,6 @@ import {
   Loader2,
   Layers,
   ArrowRight,
-  AlertTriangle,
   CheckCircle,
   ChevronUp,
   ChevronDown,
@@ -23,10 +22,6 @@ import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
-const STORY_W = 1080;
-const STORY_H = 1920;
-const FEED_W = 1080;
-const FEED_H = 1350;
 const MAX_SLIDES = 10;
 
 interface Slide {
@@ -48,37 +43,6 @@ async function uploadOne(file: File): Promise<string> {
     throw new Error(data?.error || "Upload failed.");
   }
   return data.asset.secureUrl as string;
-}
-
-/** Fit a 9:16 slide into Instagram's 4:5 feed frame with a blurred background. */
-async function fitToFeedFrame(slide: Slide): Promise<File> {
-  const bitmap = await createImageBitmap(slide.file);
-  const canvas = document.createElement("canvas");
-  canvas.width = FEED_W;
-  canvas.height = FEED_H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas is not supported in this browser.");
-
-  // Background: cover + blur so the tall slide fills the frame.
-  const coverScale = Math.max(FEED_W / bitmap.width, FEED_H / bitmap.height);
-  const cw = bitmap.width * coverScale;
-  const ch = bitmap.height * coverScale;
-  ctx.save();
-  ctx.filter = "blur(28px)";
-  ctx.drawImage(bitmap, (FEED_W - cw) / 2, (FEED_H - ch) / 2, cw, ch);
-  ctx.restore();
-
-  // Foreground: whole slide, centered, no crop.
-  const containScale = Math.min(FEED_W / bitmap.width, FEED_H / bitmap.height);
-  const fw = bitmap.width * containScale;
-  const fh = bitmap.height * containScale;
-  ctx.drawImage(bitmap, (FEED_W - fw) / 2, (FEED_H - fh) / 2, fw, fh);
-
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
-  if (!blob) throw new Error("Could not prepare the image for upload.");
-  return new File([blob], slide.file.name.replace(/\.[^.]+$/, "") + "-4x5.jpg", {
-    type: "image/jpeg",
-  });
 }
 
 export default function SlidesPage() {
@@ -147,9 +111,6 @@ export default function SlidesPage() {
     });
   };
 
-  const isStorySized = (s: Slide) =>
-    Math.abs(s.width / s.height - STORY_W / STORY_H) < 0.03;
-
   const handlePublish = async () => {
     if (slides.length < 2) {
       toast.error("Add at least 2 slides. One slide is a normal post.");
@@ -166,10 +127,9 @@ export default function SlidesPage() {
       if (mode === "carousel") {
         const urls: string[] = [];
         for (let i = 0; i < slides.length; i++) {
-          setProgress(`Fitting slide ${i + 1} of ${slides.length} to 4:5...`);
-          const fitted = await fitToFeedFrame(slides[i]);
           setProgress(`Uploading slide ${i + 1} of ${slides.length}...`);
-          urls.push(await uploadOne(fitted));
+          // Upload the file exactly as it is. No ratio change, no crop.
+          urls.push(await uploadOne(slides[i].file));
         }
         setProgress("Publishing carousel to Instagram...");
         const res = await fetch("/api/meta/publish", {
@@ -180,7 +140,7 @@ export default function SlidesPage() {
         const data = await res.json();
         if (!res.ok || !data?.success) throw new Error(data?.error || "Carousel publish failed.");
         setLastResult({ permalink: data?.post?.permalink, count: urls.length });
-        toast.success("9:16 carousel published as a 4:5 feed post.");
+        toast.success(`${urls.length}-slide carousel published with the original sizes.`);
       } else {
         const urls: string[] = [];
         for (let i = 0; i < slides.length; i++) {
@@ -212,8 +172,6 @@ export default function SlidesPage() {
       setProgress("");
     }
   };
-
-  const tooTallSlides = slides.filter((s) => !isStorySized(s)).length;
 
   return (
     <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
@@ -253,7 +211,7 @@ export default function SlidesPage() {
                 Feed carousel (swipeable)
               </span>
               <span className="block text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-1">
-                Your 9:16 slides go into a 4:5 frame with a blurred edge. Instagram rejects 9:16 in the feed.
+                Slides post at their own size, in order. No crop, no ratio change. Best result: 1080 × 1920.
               </span>
             </button>
             <button
@@ -324,7 +282,7 @@ export default function SlidesPage() {
                   >
                     <div className="relative aspect-[9/16] bg-black">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={slide.preview} alt={`Slide ${index + 1}`} className="w-full h-full object-cover" />
+                      <img src={slide.preview} alt={`Slide ${index + 1}`} className="w-full h-full object-contain" />
                       <span className="absolute top-1.5 left-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/70 text-white">
                         {index + 1}
                       </span>
@@ -341,12 +299,6 @@ export default function SlidesPage() {
                       <p className="text-[10px] font-mono text-[#6b6b66] dark:text-[#8e8e88] truncate">
                         {slide.width}×{slide.height}
                       </p>
-                      {!isStorySized(slide) && (
-                        <p className="text-[10px] text-amber-500 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3 shrink-0" />
-                          Not 9:16
-                        </p>
-                      )}
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -373,12 +325,6 @@ export default function SlidesPage() {
               </div>
             )}
 
-            {tooTallSlides > 0 && (
-              <p className="text-xs text-amber-500 flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                {tooTallSlides} slide(s) are not 9:16. Story mode will crop them. Carousel mode fits them with a blurred edge.
-              </p>
-            )}
           </div>
 
           {/* CAPTION (carousel only) */}
@@ -415,7 +361,7 @@ export default function SlidesPage() {
                   <div key={slide.id} className="w-[132px] shrink-0 snap-start">
                     <div className="relative aspect-[9/16] rounded-[10px] overflow-hidden border border-[#e4e4e0] dark:border-[#262623] bg-black">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={slide.preview} alt={`Preview ${index + 1}`} className="w-full h-full object-cover" />
+                      <img src={slide.preview} alt={`Preview ${index + 1}`} className="w-full h-full object-contain" />
                       <Badge variant="secondary" className="absolute bottom-1.5 left-1.5 text-[10px] py-0 px-1.5">
                         {index + 1}/{slides.length}
                       </Badge>
