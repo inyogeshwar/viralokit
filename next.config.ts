@@ -28,6 +28,16 @@ const nextConfig: NextConfig = {
   },
   // Ensure strict server boundaries for sensitive keys
   serverExternalPackages: ["cloudinary"],
+  // Android app link verification. Next does not serve dot-folders from public/,
+  // so the file lives at /assetlinks.json and is rewritten here.
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/assetlinks.json",
+        destination: "/assetlinks.json",
+      },
+    ];
+  },
   // The /slides page is gone. Old links go to the Create page (Carousel tab does 9:16).
   async redirects() {
     return [

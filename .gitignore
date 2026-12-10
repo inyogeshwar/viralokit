@@ -47,3 +47,12 @@ __pycache__/
 .agents/
 scratch/
 .env*
+
+# Android build output
+/android/app
+/android/build
+/android/.gradle
+/android/local.properties
+/android/*.aab
+/android/*-unsigned*.apk
+/android/*.idsig

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.viralokit.twa",
+      "sha256_cert_fingerprints": [
+        "0B:95:F2:8B:16:76:6A:2E:3F:17:0C:AD:D0:26:8C:1A:3D:4C:20:4F:44:17:82:53:55:C2:39:62:FB:AD:60:5C"
+      ]
+    }
+  }
+]
