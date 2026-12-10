@@ -37,8 +37,6 @@ import { Badge } from "@/components/ui/badge";
 import { AccountAuditResult, RubricItem } from "@/lib/ai/account-analysis";
 
 export default function AiAnalysisPage() {
-  const [selectedModel, setSelectedModel] = useState("gemini-3.5-flash");
-  const [userGeminiKey, setUserGeminiKey] = useState<string>("");
   const [selectedLanguage, setSelectedLanguage] = useState("Hinglish");
   const [customBio, setCustomBio] = useState("");
   const [showBioInput, setShowBioInput] = useState(false);
@@ -47,28 +45,6 @@ export default function AiAnalysisPage() {
   const [copiedBio, setCopiedBio] = useState(false);
   const [copiedName, setCopiedName] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>("All");
-
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedKey = localStorage.getItem("viralokit_gemini_api_key");
-      if (savedKey) setUserGeminiKey(savedKey);
-      const savedModel = localStorage.getItem("viralokit_gemini_model");
-      if (savedModel && savedModel !== "gemini-1.5-flash" && savedModel !== "openrouter/free") {
-        setSelectedModel(savedModel);
-      } else {
-        setSelectedModel("gemini-3.5-flash");
-      }
-    }
-  }, []);
-
-  // Fetch Free Models for dropdown
-  const { data: modelsData } = useQuery({
-    queryKey: ["ai-models"],
-    queryFn: async () => {
-      const res = await fetch("/api/ai/models");
-      return res.json();
-    },
-  });
 
   // Fetch Account Capabilities
   const { data: accountData } = useQuery({
@@ -84,13 +60,8 @@ export default function AiAnalysisPage() {
     try {
       const res = await fetch("/api/ai/account-analysis", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(userGeminiKey ? { "x-gemini-api-key": userGeminiKey } : {}),
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          modelId: selectedModel,
-          apiKey: userGeminiKey || undefined,
           language: selectedLanguage,
           customBioOverride: customBio.trim() ? customBio.trim() : undefined,
         }),
@@ -104,7 +75,7 @@ export default function AiAnalysisPage() {
       setAuditResult(data.audit || data);
       toast.success(`12-Part Creator Audit Complete (${selectedLanguage})!`);
     } catch (err: any) {
-      toast.error(err?.message || "Audit could not be completed. Check your Gemini API key in Settings.");
+      toast.error(err?.message || "Audit could not be completed. Please try again.");
     } finally {
       setIsAuditing(false);
     }
@@ -186,40 +157,6 @@ export default function AiAnalysisPage() {
                   <option value="Spanish" className="bg-[#fafaf9] dark:bg-[#111110]">Español (Spanish)</option>
                 </select>
               </div>
-
-              {/* User Key Status Badge */}
-              {userGeminiKey ? (
-                <span className="text-[10px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1.5 rounded-md font-medium">
-                  Custom Key Active
-                </span>
-              ) : (
-                <a
-                  href="/settings"
-                  className="text-[10px] text-[#fc4c02] hover:text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/25 px-2.5 py-1.5 rounded-md font-medium hover:underline"
-                  title="Add your 100% Free Gemini API key in Settings"
-                >
-                  + Add Free Key in Settings
-                </a>
-              )}
-
-              {/* Gemini Model Selector */}
-              <select
-                value={selectedModel}
-                onChange={(e) => setSelectedModel(e.target.value)}
-                className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3 py-1.5 text-xs text-[#3a3a37] dark:text-zinc-200 focus:outline-none focus:border-[#fc4c02] cursor-pointer"
-              >
-                {modelsData?.freeTextModels?.map((m: any) => (
-                  <option key={m.id} value={m.id} className="bg-[#fafaf9] dark:bg-[#111110]">
-                    {m.name}
-                  </option>
-                )) || (
-                  <>
-                    <option value="gemini-1.5-flash">Gemini 1.5 Flash (Fast & Free)</option>
-                    <option value="gemini-2.0-flash">Gemini 2.0 Flash (Next-Gen)</option>
-                    <option value="gemini-1.5-pro">Gemini 1.5 Pro (Deep Reasoning)</option>
-                  </>
-                )}
-              </select>
 
               <Button
                 onClick={handleRunAudit}
