@@ -28,6 +28,21 @@ const nextConfig: NextConfig = {
   },
   // Ensure strict server boundaries for sensitive keys
   serverExternalPackages: ["cloudinary"],
+  // The /slides page is gone. Old links go to the Create page (Carousel tab does 9:16).
+  async redirects() {
+    return [
+      {
+        source: "/slides",
+        destination: "/create",
+        permanent: true,
+      },
+      {
+        source: "/slides/:path*",
+        destination: "/create",
+        permanent: true,
+      },
+    ];
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },
