@@ -105,6 +105,22 @@
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/* ─── Mobile: keep page content above the fixed bottom nav ─── */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* 16px inputs stop iOS from zooming the page on focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+}
+
 /* ─── Reduced-motion ─── */
 @media (prefers-reduced-motion: reduce) {
   *,

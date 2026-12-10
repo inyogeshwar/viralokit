@@ -530,20 +530,20 @@ function AutomationsWorkspace() {
             </div>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">DMs Sent</span>
+              <div className="px-2.5 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] min-w-0">
+                <span className="text-[9px] sm:text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block whitespace-nowrap">DMs Sent</span>
                 <span className="text-base sm:text-lg font-mono font-medium text-[#0f0f0e] dark:text-[#f5f5f3] tabular-nums">
                   {funnelStats.dmsSent}
                 </span>
               </div>
-              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">Followers</span>
+              <div className="px-2.5 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] min-w-0">
+                <span className="text-[9px] sm:text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block whitespace-nowrap">Followers</span>
                 <span className="text-base sm:text-lg font-mono font-medium text-[#1f9d55] dark:text-[#34d399] tabular-nums">
                   {funnelStats.followersGained}
                 </span>
               </div>
-              <div className="px-3 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
-                <span className="text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block">Active</span>
+              <div className="px-2.5 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] min-w-0">
+                <span className="text-[9px] sm:text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block whitespace-nowrap">Active</span>
                 <span className="text-base sm:text-lg font-mono font-medium text-[#fc4c02] tabular-nums">
                   {activeFunnels.filter((f: any) => f.is_active).length}
                 </span>

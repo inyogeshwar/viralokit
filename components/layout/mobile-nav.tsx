@@ -47,7 +47,7 @@ export function MobileNav() {
         aria-label="Primary navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#111110]/95 backdrop-blur-md border-t border-[#e4e4e0] dark:border-[#262623] pb-safe"
       >
-        <div className="flex items-stretch justify-around h-14">
+        <div className="flex items-stretch justify-around h-[60px] px-1 gap-0.5">
           {primaryItems.map((item) => {
             const isActive = pathname === item.href;
             const Icon = item.icon;
@@ -60,12 +60,12 @@ export function MobileNav() {
                   onClick={() => setDrawerOpen(true)}
                   aria-label="Open navigation menu"
                   className={cn(
-                    "flex flex-col items-center justify-center gap-0.5 flex-1 text-[10px] font-medium transition-colors min-w-[48px]",
+                    "flex flex-col items-center justify-center gap-1 flex-1 min-w-0 px-1 py-1.5 text-[10px] font-medium transition-colors",
                     drawerOpen ? "text-[#fc4c02]" : "text-[#6b6b66] dark:text-[#8e8e88]"
                   )}
                 >
-                  <Icon className="w-5 h-5" />
-                  <span>{item.name}</span>
+                  <Icon className="w-[22px] h-[22px] shrink-0" />
+                  <span className="w-full text-center leading-none truncate">{item.name}</span>
                 </button>
               );
             }
@@ -74,13 +74,14 @@ export function MobileNav() {
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 flex-1 text-[10px] font-medium transition-colors min-w-[48px]",
+                  "flex flex-col items-center justify-center gap-1 flex-1 min-w-0 px-1 py-1.5 text-[10px] font-medium transition-colors",
                   isActive ? "text-[#fc4c02]" : "text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#0f0f0e] dark:hover:text-[#f5f5f3]"
                 )}
               >
-                <Icon className={cn("w-5 h-5", isActive ? "text-[#fc4c02]" : "")} />
-                <span>{item.name}</span>
+                <Icon className={cn("w-[22px] h-[22px] shrink-0", isActive ? "text-[#fc4c02]" : "")} />
+                <span className="w-full text-center leading-none truncate">{item.name}</span>
               </Link>
             );
           })}

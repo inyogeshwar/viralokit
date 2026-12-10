@@ -343,7 +343,7 @@ export default function AgentConnectPage() {
                   Normalized Windsor-compatible metrics and dimensions queryable via <code className="font-mono text-[#0f0f0e] dark:text-white">get_instagram_data_fields</code> and insights tools.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1 p-1 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] text-[11px]">
+              <div className="flex gap-1 p-1 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] text-[11px] max-w-full overflow-x-auto no-scrollbar">
                 {[
                   { id: "all", label: "All" },
                   { id: "account_insights", label: "Account Insights" },
@@ -368,7 +368,7 @@ export default function AgentConnectPage() {
             </div>
 
             <div className="overflow-x-auto border border-[#262623] rounded-[10px]">
-              <table className="w-full text-left text-xs">
+              <table className="w-full min-w-[720px] text-left text-xs">
                 <thead className="bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] font-mono text-[11px] uppercase border-b border-[#e4e4e0] dark:border-[#262623]">
                   <tr>
                     <th className="py-2.5 px-3.5">Field ID</th>
