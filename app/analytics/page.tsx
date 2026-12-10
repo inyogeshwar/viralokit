@@ -351,7 +351,9 @@ export default function AnalyticsPage() {
                     </div>
                   ))}
                   {(!demographics.audienceCity || Object.keys(demographics.audienceCity).length === 0) && (
-                    <p className="text-xs text-zinc-500">Not enough data</p>
+                    <p className="text-xs text-zinc-500">
+                      No data yet. Instagram shares audience data after 100 followers.
+                    </p>
                   )}
                 </div>
               </div>
@@ -363,8 +365,15 @@ export default function AnalyticsPage() {
                 </div>
                 <div className="space-y-3">
                   {demographics.audienceGenderAge && Object.entries(demographics.audienceGenderAge).sort((a,b) => (b[1] as number) - (a[1] as number)).slice(0, 5).map(([segment, count], idx, arr) => {
-                    const [gender, age] = segment.split(".");
-                    const label = `${gender === 'F' ? 'Female' : gender === 'M' ? 'Male' : 'Other'} ${age || ''}`;
+                    const label = segment.startsWith("gender:")
+                      ? segment.split(":")[1] === "F"
+                        ? "Female"
+                        : segment.split(":")[1] === "M"
+                          ? "Male"
+                          : "Other"
+                      : segment.startsWith("age:")
+                        ? `Age ${segment.split(":")[1]}`
+                        : segment;
                     return (
                       <div key={segment} className="space-y-1">
                         <div className="flex justify-between text-xs text-[#3a3a37] dark:text-zinc-300 font-medium">
@@ -381,7 +390,9 @@ export default function AnalyticsPage() {
                     );
                   })}
                   {(!demographics.audienceGenderAge || Object.keys(demographics.audienceGenderAge).length === 0) && (
-                    <p className="text-xs text-zinc-500">Not enough data</p>
+                    <p className="text-xs text-zinc-500">
+                      No data yet. Instagram shares audience data after 100 followers.
+                    </p>
                   )}
                 </div>
               </div>
@@ -407,7 +418,9 @@ export default function AnalyticsPage() {
                     </div>
                   ))}
                   {(!demographics.audienceCountry || Object.keys(demographics.audienceCountry).length === 0) && (
-                    <p className="text-xs text-zinc-500">Not enough data</p>
+                    <p className="text-xs text-zinc-500">
+                      No data yet. Instagram shares audience data after 100 followers.
+                    </p>
                   )}
                 </div>
               </div>
