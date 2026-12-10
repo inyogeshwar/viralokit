@@ -14,13 +14,15 @@ import {
   ChevronUp,
   ChevronDown,
   GalleryHorizontalEnd,
+  Sliders,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
+import { Header } from "@/components/layout/header";
 import { Badge } from "@/components/ui/badge";
+import { InstagramPostPreview } from "@/components/instagram/post-preview";
 
 const MAX_SLIDES = 10;
 
@@ -33,6 +35,13 @@ interface Slide {
 }
 
 type Mode = "carousel" | "stories";
+type PreviewRatio = "1:1" | "4:5" | "9:16";
+
+const RATIO_OPTIONS: { value: PreviewRatio; label: string; frame: string }[] = [
+  { value: "1:1", label: "1:1 Square", frame: "aspect-square" },
+  { value: "4:5", label: "4:5 Portrait", frame: "aspect-[4/5]" },
+  { value: "9:16", label: "9:16 Story", frame: "aspect-[9/16]" },
+];
 
 async function uploadOne(file: File): Promise<string> {
   const form = new FormData();
@@ -49,6 +58,7 @@ export default function SlidesPage() {
   const [slides, setSlides] = useState<Slide[]>([]);
   const [caption, setCaption] = useState("");
   const [mode, setMode] = useState<Mode>("carousel");
+  const [previewRatio, setPreviewRatio] = useState<PreviewRatio>("9:16");
   const [isPublishing, setIsPublishing] = useState(false);
   const [progress, setProgress] = useState("");
   const [lastResult, setLastResult] = useState<{ permalink?: string; count: number } | null>(null);
@@ -173,6 +183,8 @@ export default function SlidesPage() {
     }
   };
 
+  const frameClass = RATIO_OPTIONS.find((r) => r.value === previewRatio)?.frame ?? "aspect-[9/16]";
+
   return (
     <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
       <Sidebar />
@@ -233,6 +245,32 @@ export default function SlidesPage() {
             </button>
           </div>
 
+          {/* PREVIEW RATIO PILLS (same as Create > Carousel) */}
+          {mode === "carousel" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
+              <span className="text-xs font-medium text-[#6b6b66] dark:text-[#8e8e88] flex items-center gap-1.5">
+                <Sliders className="w-3.5 h-3.5" />
+                Preview Aspect Ratio:
+              </span>
+              <div className="flex items-center gap-2">
+                {RATIO_OPTIONS.map((ratio) => (
+                  <button
+                    key={ratio.value}
+                    type="button"
+                    onClick={() => setPreviewRatio(ratio.value)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                      previewRatio === ratio.value
+                        ? "bg-[#fc4c02]/10 text-[#fc4c02] border border-[#fc4c02]/40"
+                        : "text-[#6b6b66] dark:text-[#8e8e88] border border-[#e4e4e0] dark:border-[#262623] hover:text-[#0f0f0e] dark:hover:text-white"
+                    }`}
+                  >
+                    {ratio.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* SLIDES */}
           <div className="p-4 sm:p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -280,7 +318,7 @@ export default function SlidesPage() {
                     key={slide.id}
                     className="rounded-[10px] overflow-hidden border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110]"
                   >
-                    <div className="relative aspect-[9/16] bg-black">
+                    <div className={`relative ${frameClass} bg-black`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={slide.preview} alt={`Slide ${index + 1}`} className="w-full h-full object-contain" />
                       <span className="absolute top-1.5 left-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/70 text-white">
@@ -352,22 +390,45 @@ export default function SlidesPage() {
             </div>
           )}
 
-          {/* PREVIEW STRIP */}
+          {/* PREVIEW STRIP + LIVE PHONE PREVIEW */}
           {slides.length > 0 && (
             <div className="p-4 sm:p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
-              <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white">Preview</h2>
-              <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
-                {slides.map((slide, index) => (
-                  <div key={slide.id} className="w-[132px] shrink-0 snap-start">
-                    <div className="relative aspect-[9/16] rounded-[10px] overflow-hidden border border-[#e4e4e0] dark:border-[#262623] bg-black">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={slide.preview} alt={`Preview ${index + 1}`} className="w-full h-full object-contain" />
-                      <Badge variant="secondary" className="absolute bottom-1.5 left-1.5 text-[10px] py-0 px-1.5">
-                        {index + 1}/{slides.length}
-                      </Badge>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white">
+                  {mode === "carousel" ? "Preview" : "Story preview"}
+                </h2>
+                <Badge variant="secondary" className="text-[10px] py-0.5 px-2">
+                  {mode === "carousel" ? previewRatio : "9:16"}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-4 items-start">
+                <div className="flex gap-3 overflow-x-auto pb-1 snap-x">
+                  {slides.map((slide, index) => (
+                    <div key={slide.id} className="w-[132px] shrink-0 snap-start">
+                      <div className={`relative ${frameClass} rounded-[10px] overflow-hidden border border-[#e4e4e0] dark:border-[#262623] bg-black`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={slide.preview} alt={`Preview ${index + 1}`} className="w-full h-full object-contain" />
+                        <Badge variant="secondary" className="absolute bottom-1.5 left-1.5 text-[10px] py-0 px-1.5">
+                          {index + 1}/{slides.length}
+                        </Badge>
+                      </div>
                     </div>
+                  ))}
+                </div>
+
+                {mode === "carousel" && (
+                  <div className="w-full lg:w-[300px] lg:justify-self-end">
+                    <InstagramPostPreview
+                      username={accountData?.username || "creator_handle"}
+                      avatarUrl={accountData?.profilePictureUrl}
+                      mediaType="CAROUSEL"
+                      imageUrls={slides.map((s) => s.preview)}
+                      caption={caption}
+                      aspectRatio={previewRatio}
+                    />
                   </div>
-                ))}
+                )}
               </div>
             </div>
           )}
