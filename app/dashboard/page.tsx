@@ -17,6 +17,7 @@ import {
   Share2,
   Send,
   ShieldCheck,
+  Bot,
 } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -335,7 +336,7 @@ export default function DashboardPage() {
           </section>
 
           {/* Direct Inbox & Multi-Channel Shortcuts */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <Link
               href="/messages"
               className="p-4 sm:p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02]/50 flex items-center justify-between transition-colors"
@@ -362,6 +363,20 @@ export default function DashboardPage() {
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 text-[#6b6b66] dark:text-[#8e8e88]" />
+            </Link>
+
+            <Link
+              href="/agent-connect"
+              className="p-4 sm:p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02]/50 flex items-center justify-between transition-colors"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Bot className="w-5 h-5 text-[#fc4c02] shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-sm font-medium text-[#0f0f0e] dark:text-white block">Agent Connect (MCP)</span>
+                  <span className="text-xs text-[#6b6b66] dark:text-[#8e8e88]">Use ViraloKit inside ChatGPT, Claude &amp; Cursor</span>
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#6b6b66] dark:text-[#8e8e88] shrink-0" />
             </Link>
           </div>
 
