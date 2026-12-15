@@ -44,6 +44,7 @@ import { HOOK_FORMULAS, scoreHook } from "@/lib/ai/hooks-data";
 import { humanizeCaption } from "@/lib/ai/humanizer";
 import { lintInstagramCaption } from "@/lib/ai/caption-linter";
 import { DateTimePicker, formatIndianDateTimeDisplay } from "@/components/ui/date-time-picker";
+import { uploadMediaDirect } from "@/lib/cloudinary/client-upload";
 
 function sanitizeCaption(text: string): string {
   if (!text) return "";
@@ -397,32 +398,41 @@ export default function CreatePostPage() {
 
         try {
           const optimized = await optimizeImageForUpload(file);
-          const formData = new FormData();
-          formData.append("file", optimized);
+          let uploadedUrl = "";
 
-          const res = await fetch("/api/cloudinary/upload", {
-            method: "POST",
-            body: formData,
-          });
+          if (optimized.type.startsWith("video/") || optimized.size > 3.5 * 1024 * 1024) {
+            const direct = await uploadMediaDirect(optimized);
+            uploadedUrl = direct.secureUrl;
+          } else {
+            const formData = new FormData();
+            formData.append("file", optimized);
 
-          if (!res.ok) {
-            const rawText = await res.text();
-            let errText = `Upload failed for ${file.name}`;
-            try {
-              const parsed = JSON.parse(rawText);
-              errText = parsed.error || errText;
-            } catch {
-              if (rawText.includes("Request Entity Too Large") || res.status === 413) {
-                errText = `Image "${file.name}" is too large. Please select a smaller image.`;
+            const res = await fetch("/api/cloudinary/upload", {
+              method: "POST",
+              body: formData,
+            });
+
+            if (!res.ok) {
+              const rawText = await res.text();
+              let errText = `Upload failed for ${file.name}`;
+              try {
+                const parsed = JSON.parse(rawText);
+                errText = parsed.error || errText;
+              } catch {
+                if (rawText.includes("Request Entity Too Large") || res.status === 413) {
+                  const fallback = await uploadMediaDirect(optimized);
+                  uploadedUrl = fallback.secureUrl;
+                }
               }
+              if (!uploadedUrl) throw new Error(errText);
+            } else {
+              const data = await res.json();
+              uploadedUrl = data.assets?.[0]?.secureUrl || data.asset?.secureUrl || "";
             }
-            throw new Error(errText);
           }
 
-          const data = await res.json();
-          const uploadedUrl = data.assets?.[0]?.secureUrl || data.asset?.secureUrl;
           if (!uploadedUrl) {
-            throw new Error("No secure CDN URL returned from Cloudinary.");
+            throw new Error("No secure URL returned from upload.");
           }
 
           // Swap local preview URL with secure Cloudinary CDN URL immediately

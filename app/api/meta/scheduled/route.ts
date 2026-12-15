@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserInstagramCredentials, UserInstagramCredentials } from "@/lib/meta/user-account";
 import { publishSingleImage, publishCarousel, publishReel, publishStory } from "@/lib/meta/publishing";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { deleteCloudinaryAssetsByUrls } from "@/lib/cloudinary/delete";
 
 export const dynamic = "force-dynamic";
 
@@ -86,6 +87,8 @@ async function executePublishPost(
       })
       .eq("id", post.id)
       .eq("user_id", post.user_id);
+
+    await deleteCloudinaryAssetsByUrls(imageUrls).catch(() => 0);
 
     return result;
   } catch (err: any) {

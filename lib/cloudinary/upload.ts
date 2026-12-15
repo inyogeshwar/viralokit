@@ -44,13 +44,13 @@ export async function uploadImageBuffer(
       {
         folder,
         resource_type: isPdf ? "raw" : isVideo || isAudio ? "video" : "auto",
-        ...(isPdf
-          ? { format: "pdf" }
-          : isAudio
-            ? { format: "m4a" }
-            : isVideo
-              ? {}
-              : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
+        use_filename: isPdf || undefined,
+        unique_filename: isPdf ? true : undefined,
+        ...(isAudio
+          ? { format: "m4a" }
+          : isVideo || isPdf
+            ? {}
+            : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
       },
       (error, result) => {
         if (finished) return;

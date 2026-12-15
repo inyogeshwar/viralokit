@@ -3,6 +3,7 @@ import { createServiceRoleClient } from "@/lib/supabase/server";
 import { publishSingleImage, publishCarousel, publishReel, publishStory } from "@/lib/meta/publishing";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { deleteCloudinaryAssetsByUrls } from "@/lib/cloudinary/delete";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // max 5 min for Vercel Cron
@@ -109,6 +110,8 @@ export async function GET(request: Request) {
           })
           .eq("id", post.id)
           .eq("user_id", post.user_id);
+
+        await deleteCloudinaryAssetsByUrls(imageUrls).catch(() => 0);
 
         results.push({ id: post.id, status: "success" });
       } catch (err: any) {

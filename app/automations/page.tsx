@@ -33,6 +33,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { uploadMediaDirect } from "@/lib/cloudinary/client-upload";
 
 const FLOW_TEMPLATES = [
   {
@@ -175,24 +176,17 @@ function AutomationsWorkspace() {
   const handleUploadFlowAttachment = async (file: File) => {
     setIsUploadingFlowMedia(true);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/cloudinary/upload", { method: "POST", body: form });
-      const data = await res.json();
-      const url = data?.assets?.[0]?.secureUrl || data?.asset?.secureUrl;
-      if (res.ok && data?.success && url) {
-        const mime = (file.type || "").toLowerCase();
-        if (mime === "application/pdf") setAttachmentType("file");
-        else if (mime.startsWith("video/")) setAttachmentType("video");
-        else if (mime.startsWith("image/")) setAttachmentType("image");
-        else if (mime.startsWith("audio/")) setAttachmentType("audio");
-        setAttachmentUrl(url);
-        toast.success("Attachment uploaded & ready!");
-      } else {
-        toast.error(data?.error || "Failed to upload file.");
-      }
-    } catch {
-      toast.error("Network error uploading file.");
+      const uploaded = await uploadMediaDirect(file);
+      const url = uploaded.secureUrl;
+      const mime = (file.type || "").toLowerCase();
+      if (mime === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) setAttachmentType("file");
+      else if (mime.startsWith("video/")) setAttachmentType("video");
+      else if (mime.startsWith("image/")) setAttachmentType("image");
+      else if (mime.startsWith("audio/")) setAttachmentType("audio");
+      setAttachmentUrl(url);
+      toast.success("Attachment uploaded & ready!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload file.");
     } finally {
       setIsUploadingFlowMedia(false);
     }

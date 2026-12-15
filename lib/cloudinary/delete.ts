@@ -52,7 +52,7 @@ export async function deleteCloudinaryAsset(
   }
 
   try {
-    for (const resourceType of ["image", "video"] as const) {
+    for (const resourceType of ["image", "video", "raw"] as const) {
       const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
       if (result.result === "ok") {
         return true;
@@ -88,7 +88,7 @@ export async function deleteUserFolderAssets(
     let allDeletedIds: string[] = [];
 
     // Cloudinary batch deletes up to 100-500 resources per resource_type at a time
-    for (const resourceType of ["image", "video"] as const) {
+    for (const resourceType of ["image", "video", "raw"] as const) {
       let hasMore = true;
       let iterations = 0;
 
@@ -149,8 +149,8 @@ export async function getUserStorageStats(
   }
 
   try {
-    // 1. Fetch user image + video resources strictly within their prefix
-    const [imageRes, videoRes] = await Promise.all([
+    // 1. Fetch user image + video + raw PDF resources strictly within their prefix
+    const [imageRes, videoRes, rawRes] = await Promise.all([
       cloudinary.api.resources({
         type: "upload",
         resource_type: "image",
@@ -163,9 +163,19 @@ export async function getUserStorageStats(
         prefix: prefix,
         max_results: 100,
       }),
+      cloudinary.api.resources({
+        type: "upload",
+        resource_type: "raw",
+        prefix: prefix,
+        max_results: 100,
+      }),
     ]);
 
-    const combined = [...(imageRes.resources || []), ...(videoRes.resources || [])];
+    const combined = [
+      ...(imageRes.resources || []),
+      ...(videoRes.resources || []),
+      ...(rawRes.resources || []),
+    ];
     const resources: UserResourceItem[] = combined.map((r: any) => ({
       publicId: r.public_id,
       secureUrl: r.secure_url,
@@ -192,4 +202,86 @@ export async function getUserStorageStats(
     console.error("Error fetching user storage stats:", err);
     throw new Error(err?.message || "Failed to retrieve Cloudinary storage metrics.");
   }
+}
+
+function parseOwnedCloudinaryUrl(
+  rawUrl: string
+): { resourceType: "image" | "video" | "raw"; publicId: string; publicIdWithoutExt: string } | null {
+  try {
+    const cloudName = config.cloudinary.cloudName;
+    if (!cloudName || !rawUrl) return null;
+    const u = new URL(rawUrl);
+    if (u.hostname !== "res.cloudinary.com") return null;
+    const match = u.pathname.match(
+      new RegExp(`^/${cloudName}/(image|video|raw)/upload/(?:.*?/)?(v\\d+/)(.+)$`)
+    );
+    const simpleMatch =
+      match || u.pathname.match(new RegExp(`^/${cloudName}/(image|video|raw)/upload/(?:v\\d+/)?(.+)$`));
+    const resourceType = (simpleMatch?.[1] || "") as "image" | "video" | "raw";
+    const tail = simpleMatch ? simpleMatch[simpleMatch.length - 1] : "";
+    if (!resourceType || !tail) return null;
+
+    const decoded = decodeURIComponent(tail);
+    const publicIdWithoutExt = decoded.replace(/\.[a-z0-9]{2,5}$/i, "");
+    return { resourceType, publicId: decoded, publicIdWithoutExt };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Automatically deletes temporary Cloudinary uploads belonging to this app once Meta has fetched/published them.
+ * Non-fatal by design: never throws or breaks the caller response.
+ */
+export async function deleteCloudinaryAssetsByUrls(
+  urls: string[],
+  expectedPrefix = "viralokit/users/"
+): Promise<number> {
+  if (!config.cloudinary.cloudName || !config.cloudinary.apiKey || !config.cloudinary.apiSecret) {
+    return 0;
+  }
+
+  const uniqueUrls = Array.from(new Set(urls.filter(Boolean)));
+  let deleted = 0;
+
+  await Promise.allSettled(
+    uniqueUrls.map(async (url) => {
+      const parsed = parseOwnedCloudinaryUrl(url);
+      if (!parsed) return;
+      const candidate = parsed.resourceType === "raw" ? parsed.publicId : parsed.publicIdWithoutExt;
+      const isOwned =
+        candidate.startsWith(expectedPrefix) ||
+        candidate.startsWith("viralokit/users/") ||
+        candidate.startsWith("postgram/users/") ||
+        candidate.startsWith("viralokit/voice-notes/");
+
+      if (!isOwned) return;
+      // Enforce strict user prefix when caller passes a specific user's prefix
+      if (
+        expectedPrefix !== "viralokit/users/" &&
+        !candidate.startsWith(expectedPrefix) &&
+        !candidate.startsWith("viralokit/voice-notes/")
+      ) {
+        return;
+      }
+
+      const res = await cloudinary.uploader.destroy(candidate, {
+        resource_type: parsed.resourceType,
+      });
+      if (res.result === "ok") {
+        deleted++;
+        return;
+      }
+
+      // Raw assets sometimes store without extension if format omitted
+      if (parsed.resourceType === "raw" && parsed.publicIdWithoutExt !== candidate) {
+        const res2 = await cloudinary.uploader.destroy(parsed.publicIdWithoutExt, {
+          resource_type: "raw",
+        });
+        if (res2.result === "ok") deleted++;
+      }
+    })
+  );
+
+  return deleted;
 }

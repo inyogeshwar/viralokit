@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 
 import { isSafePublicUrl, sanitizeErrorMessage } from "@/lib/security/sanitize";
+import { deleteCloudinaryAssetsByUrls } from "@/lib/cloudinary/delete";
+import { getUserCloudinaryFolder } from "@/lib/cloudinary/user-folder";
 
 const publishSchema = z.object({
   mediaType: z.enum(["IMAGE", "CAROUSEL", "REELS", "STORIES"]),
@@ -191,6 +193,14 @@ export async function POST(request: Request) {
       } catch (dbErr) {
         console.warn("Supabase DB post save error (non-fatal):", dbErr);
       }
+    }
+
+    // Auto-delete temporary Cloudinary uploads now that Meta has published the post
+    try {
+      const userFolder = await getUserCloudinaryFolder(user);
+      await deleteCloudinaryAssetsByUrls(result.publicUrls, userFolder.prefix);
+    } catch (cleanupErr) {
+      console.warn("[Publish Auto-Cleanup] Non-fatal error:", cleanupErr);
     }
 
     return NextResponse.json({

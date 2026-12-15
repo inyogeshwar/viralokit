@@ -3,6 +3,8 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 import { isSafePublicUrl, isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 import { transcodeAudioUrlToM4a } from "@/lib/cloudinary/upload";
+import { deleteCloudinaryAssetsByUrls } from "@/lib/cloudinary/delete";
+import { getUserCloudinaryFolder } from "@/lib/cloudinary/user-folder";
 import {
   sendInstagramDM,
   reactToMessage,
@@ -80,6 +82,19 @@ export async function POST(request: Request) {
         pageId: dmPageOrIgId,
         accessToken: dmToken,
       });
+
+      // Clean up temporary Cloudinary media once Meta has received the message
+      const cleanupUrls = [attachmentUrl, resolvedAttachmentUrl].filter(
+        (u): u is string => typeof u === "string" && u.length > 0
+      );
+      if (cleanupUrls.length > 0) {
+        try {
+          const userFolder = await getUserCloudinaryFolder(user);
+          await deleteCloudinaryAssetsByUrls(cleanupUrls, userFolder.prefix);
+        } catch (cleanupErr) {
+          console.warn("[DM Auto-Cleanup] Non-fatal error:", cleanupErr);
+        }
+      }
 
       return NextResponse.json({ success: true, result: res });
     }

@@ -26,6 +26,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { uploadMediaDirect } from "@/lib/cloudinary/client-upload";
 
 export default function MessagesPage() {
   const [selectedConversation, setSelectedConversation] = useState<any | null>(null);
@@ -235,37 +236,30 @@ export default function MessagesPage() {
   ) => {
     setIsUploadingAttachment(true);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const res = await fetch("/api/cloudinary/upload", { method: "POST", body: form });
-      const data = await res.json();
-      const url = data?.assets?.[0]?.secureUrl || data?.asset?.secureUrl;
-      if (res.ok && data?.success && url) {
-        const mime = (file.type || "").toLowerCase();
-        const detectedMode: "audio" | "file" | "video" | "image" =
-          mime.startsWith("image/")
-            ? "image"
-            : mime.startsWith("video/")
-              ? "video"
-              : mime.startsWith("audio/")
-                ? "audio"
-                : preferredMode;
-        setAttachmentMode(detectedMode);
-        setAttachmentUrl(url);
-        const label =
-          detectedMode === "audio"
-            ? "Voice note"
-            : detectedMode === "file"
-              ? "PDF file"
-              : detectedMode === "video"
-                ? "Video"
-                : "Photo";
-        toast.success(`${label} uploaded & ready — click Send!`);
-      } else {
-        toast.error(data?.error || "Failed to upload file.");
-      }
-    } catch {
-      toast.error("Network error uploading file.");
+      const uploaded = await uploadMediaDirect(file);
+      const url = uploaded.secureUrl;
+      const mime = (file.type || "").toLowerCase();
+      const detectedMode: "audio" | "file" | "video" | "image" =
+        mime.startsWith("image/")
+          ? "image"
+          : mime.startsWith("video/")
+            ? "video"
+            : mime.startsWith("audio/")
+              ? "audio"
+              : preferredMode;
+      setAttachmentMode(detectedMode);
+      setAttachmentUrl(url);
+      const label =
+        detectedMode === "audio"
+          ? "Voice note"
+          : detectedMode === "file"
+            ? "PDF file"
+            : detectedMode === "video"
+              ? "Video"
+              : "Photo";
+      toast.success(`${label} uploaded & ready — click Send!`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload file.");
     } finally {
       setIsUploadingAttachment(false);
     }
