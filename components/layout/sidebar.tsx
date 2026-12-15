@@ -34,7 +34,7 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="hidden md:flex flex-col w-64 border-r border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] h-screen sticky top-0 p-4 justify-between z-30 shrink-0">
+    <aside className="hidden md:flex flex-col w-64 border-r border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] h-screen sticky top-0 p-4 justify-between z-30 shrink-0 overflow-y-auto">
       <div className="space-y-5">
         <Link href="/dashboard" className="flex items-center gap-2 px-2 py-2 min-h-[44px]">
           <span className="font-mono text-lg font-medium text-[#fc4c02]">/</span>

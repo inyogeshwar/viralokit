@@ -503,7 +503,7 @@ function AutomationsWorkspace() {
   const accountHandle = capabilities?.username || "youraccount";
 
   return (
-    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-hidden">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-x-clip">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
@@ -924,7 +924,7 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("comment")}
                         onChange={(e) => setKeyword(e.target.value)}
                         placeholder="LINK"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
                         required
                       />
                       <div className="flex flex-wrap gap-1 pt-0.5">
@@ -953,7 +953,7 @@ function AutomationsWorkspace() {
                         value={excludedWords}
                         onChange={(e) => setExcludedWords(e.target.value)}
                         placeholder="e.g. spam, scam, fake"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                   </div>
@@ -986,7 +986,7 @@ function AutomationsWorkspace() {
                               setPublicReplies(next);
                             }}
                             placeholder={`Variation ${i + 1}`}
-                            className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                            className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                           />
                         ))}
                       </div>
@@ -1027,7 +1027,7 @@ function AutomationsWorkspace() {
                       value={followGateMsg}
                       onFocus={() => setPreviewScreen("follow")}
                       onChange={(e) => setFollowGateMsg(e.target.value)}
-                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
                     />
                   )}
                 </div>
@@ -1050,7 +1050,7 @@ function AutomationsWorkspace() {
                       value={dmText}
                       onFocus={() => setPreviewScreen("dm")}
                       onChange={(e) => setDmText(e.target.value)}
-                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
+                      className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] p-3 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02] resize-none"
                       required
                     />
                   </div>
@@ -1067,7 +1067,7 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("dm")}
                         onChange={(e) => setButtonLabel(e.target.value)}
                         placeholder="Open Link"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                     <div className="sm:col-span-2 space-y-1">
@@ -1080,7 +1080,7 @@ function AutomationsWorkspace() {
                         onFocus={() => setPreviewScreen("dm")}
                         onChange={(e) => setButtonUrl(e.target.value)}
                         placeholder="https://yourstore.com/link"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                       />
                     </div>
                   </div>
@@ -1090,7 +1090,7 @@ function AutomationsWorkspace() {
                     <select
                       value={attachmentType}
                       onChange={(e) => setAttachmentType(e.target.value as any)}
-                      className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
+                      className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white"
                     >
                       <option value="file">Optional PDF / File</option>
                       <option value="image">Optional Image</option>
@@ -1103,7 +1103,7 @@ function AutomationsWorkspace() {
                       onFocus={() => setPreviewScreen("dm")}
                       onChange={(e) => setAttachmentUrl(e.target.value)}
                       placeholder="Optional media file HTTPS URL..."
-                      className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                      className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                     />
                   </div>
 
@@ -1192,7 +1192,7 @@ function AutomationsWorkspace() {
               ) : activeFunnels.length === 0 ? (
                 <div className="p-12 text-center rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
                   <Zap className="w-8 h-8 text-[#fc4c02] mx-auto" />
-                  <h3 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">No Auto-DM flows yet</h3>
+                  <h3 className="font-headline text-xl text-[#0f0f0e] dark:text-white">No Auto-DM flows yet</h3>
                   <p className="text-xs text-[#8e8e88] max-w-sm mx-auto">
                     Create your first comment-to-DM automation in under a minute.
                   </p>
@@ -1292,10 +1292,10 @@ function AutomationsWorkspace() {
           {activeTab === "basics" && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Ice Breakers Card */}
-                <div className="p-6 rounded-[14px] bg-white dark:bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] space-y-4">
+                <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">DM Ice Breakers</h2>
+                    <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-white">DM Ice Breakers</h2>
                     <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
                       Show tap-to-send FAQ prompts whenever a fan opens a DM. Create an Auto-DM rule using the Payload as its keyword so taps send an automatic DM back!
                     </p>
@@ -1316,7 +1316,7 @@ function AutomationsWorkspace() {
                             setIceBreakers(next);
                           }}
                           placeholder="Prompt question shown to fan"
-                          className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
+                          className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-white"
                         />
                         <input
                           type="text"
@@ -1327,7 +1327,7 @@ function AutomationsWorkspace() {
                             setIceBreakers(next);
                           }}
                           placeholder="Payload (e.g. GET_FREE_GUIDE)"
-                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 font-mono text-[#0f0f0e] dark:text-[#3a3a37] dark:text-[#c9c9c4]"
+                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 font-mono text-[#0f0f0e] dark:text-[#c9c9c4]"
                         />
                       </div>
                       {ib.payload?.trim() && (
@@ -1381,7 +1381,7 @@ function AutomationsWorkspace() {
                 <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">Persistent DM Menu</h2>
+                      <h2 className="font-headline text-xl text-[#0f0f0e] dark:text-white">Persistent DM Menu</h2>
                       <p className="text-xs text-[#8e8e88] mt-0.5">
                         Always-visible drawer links inside your Instagram DM thread.
                       </p>
@@ -1401,7 +1401,7 @@ function AutomationsWorkspace() {
                             setMenuItems(next);
                           }}
                           placeholder="Button label"
-                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
+                          className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-white"
                         />
                         <input
                           type="url"
@@ -1412,7 +1412,7 @@ function AutomationsWorkspace() {
                             setMenuItems(next);
                           }}
                           placeholder="https://..."
-                          className="col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white"
+                          className="col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-white"
                         />
                       </div>
                     ))}
@@ -1448,7 +1448,7 @@ function AutomationsWorkspace() {
                 {basicsData?.igMeLink && (
                   <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <span className="text-xs font-medium text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white block">Your Direct DM Link</span>
+                      <span className="text-xs font-medium text-[#0f0f0e] dark:text-white block">Your Direct DM Link</span>
                       <span className="font-mono text-xs text-[#fc4c02] truncate block mt-0.5">
                         {basicsData.igMeLink}
                       </span>
@@ -1475,7 +1475,7 @@ function AutomationsWorkspace() {
           {activeTab === "rewind" && (
             <div className="max-w-2xl p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4 text-xs">
               <div>
-                <h2 className="font-headline text-2xl text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">Rewind missed comments</h2>
+                <h2 className="font-headline text-2xl text-[#0f0f0e] dark:text-white">Rewind missed comments</h2>
                 <p className="text-[#8e8e88] mt-1">
                   Already posted a Reel before turning Auto-DM on? Scan recent comments and send your current DM flow to anyone you missed.
                 </p>
@@ -1487,7 +1487,7 @@ function AutomationsWorkspace() {
                   value={rewindMediaId}
                   onChange={(e) => setRewindMediaId(e.target.value)}
                   placeholder="latest (or paste Media ID)"
-                  className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white font-mono"
+                  className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-[#0f0f0e] dark:text-white font-mono"
                 />
                 <Button
                   type="button"
@@ -1516,7 +1516,7 @@ function AutomationsWorkspace() {
                         className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between"
                       >
                         <div>
-                          <span className="font-medium text-[#0f0f0e] dark:text-[#0f0f0e] dark:text-white">@{l.username}</span>
+                          <span className="font-medium text-[#0f0f0e] dark:text-white">@{l.username}</span>
                           <span className="text-[#8e8e88] ml-2">&quot;{l.comment_text}&quot;</span>
                         </div>
                         <Badge variant={l.dm_sent ? "success" : "destructive"}>{l.status}</Badge>

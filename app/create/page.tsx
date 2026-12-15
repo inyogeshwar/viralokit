@@ -842,7 +842,7 @@ export default function CreatePostPage() {
   const suggestedTags = ["#growth", "#creatorlife", "#instatips", "#aesthetic", "#reelstrending", "#foryou"];
 
   return (
-    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] overflow-x-hidden text-[#0f0f0e] dark:text-zinc-100 font-sans">
+    <div className="flex min-h-screen bg-[#fafaf9] dark:bg-[#111110] overflow-x-clip text-[#0f0f0e] dark:text-zinc-100 font-sans">
       <Sidebar />
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
