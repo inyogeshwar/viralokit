@@ -99,7 +99,8 @@ export async function publishSingleImage(
   caption: string,
   userId: string,
   accessToken: string,
-  locationId?: string
+  locationId?: string,
+  isAiGenerated?: boolean
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials. Please connect your account in Settings.");
@@ -112,6 +113,7 @@ export async function publishSingleImage(
       image_url: imageUrl,
       caption: caption || "",
       ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
+      ...(isAiGenerated ? { is_ai_generated: "true" } : {}),
     },
     accessToken
   );
@@ -156,7 +158,8 @@ export async function publishCarousel(
   caption: string,
   userId: string,
   accessToken: string,
-  locationId?: string
+  locationId?: string,
+  isAiGenerated?: boolean
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials. Please connect your account in Settings.");
@@ -200,6 +203,7 @@ export async function publishCarousel(
       children: childContainerIds.join(","),
       caption: caption || "",
       ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
+      ...(isAiGenerated ? { is_ai_generated: "true" } : {}),
     },
     accessToken
   );
@@ -248,7 +252,8 @@ export async function publishReel(
   caption: string,
   userId: string,
   accessToken: string,
-  locationId?: string
+  locationId?: string,
+  isAiGenerated?: boolean
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials.");
@@ -263,6 +268,7 @@ export async function publishReel(
       caption: caption || "",
       share_to_feed: "true",
       ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
+      ...(isAiGenerated ? { is_ai_generated: "true" } : {}),
     },
     accessToken
   );

@@ -118,6 +118,27 @@ export async function updateFacebookPost({
 }
 
 /**
+ * Add or remove the Meta Graph API v27.0 AI self-disclosure flag on a Facebook Page post
+ */
+export async function updatePostAiDisclosure({
+  postId,
+  isAiGenerated,
+  accessToken,
+}: {
+  postId: string;
+  isAiGenerated: boolean;
+  accessToken: string;
+}): Promise<{ success: boolean; postId: string; isAiGenerated: boolean }> {
+  await graphRequest({
+    endpoint: `/${postId}`,
+    method: "POST",
+    data: { is_ai_generated: isAiGenerated ? "true" : "false" },
+    accessToken,
+  });
+  return { success: true, postId, isAiGenerated };
+}
+
+/**
  * Fetch recent Facebook Page posts
  */
 export async function getFacebookPosts({

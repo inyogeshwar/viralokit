@@ -120,7 +120,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Access-Control-Allow-Headers",
-            value: "Content-Type, Authorization, X-Requested-With, x-gemini-api-key",
+            value: "Content-Type, Authorization, X-Requested-With, x-gemini-api-key, x-mcp-api-key",
           },
           {
             key: "Access-Control-Allow-Credentials",

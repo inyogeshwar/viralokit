@@ -35,7 +35,12 @@ import {
   getHashtagTopMedia,
 } from "@/lib/meta/discovery";
 import { publishThreadsPost, getThreadsPosts, replyToThreadsPost } from "@/lib/meta/threads";
-import { publishFacebookPost, publishFacebookPhoto, updateFacebookPost } from "@/lib/meta/facebook";
+import {
+  publishFacebookPost,
+  publishFacebookPhoto,
+  updateFacebookPost,
+  updatePostAiDisclosure,
+} from "@/lib/meta/facebook";
 import { generateCaptionWithAi } from "@/lib/ai/caption-generator";
 import { lintInstagramCaption } from "@/lib/ai/caption-linter";
 import { createServiceRoleClient } from "@/lib/supabase/server";
@@ -102,6 +107,8 @@ const MCP_TOOLS: McpToolDef[] = [
       properties: {
         imageUrl: { type: "string" },
         caption: { type: "string" },
+        locationId: { type: "string", description: "Optional numeric Facebook Place ID for location tagging." },
+        isAiGenerated: { type: "boolean", description: "Optional Meta v27.0 AI self-disclosure label." },
       },
     },
   },
@@ -114,6 +121,8 @@ const MCP_TOOLS: McpToolDef[] = [
       properties: {
         imageUrls: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 10 },
         caption: { type: "string" },
+        locationId: { type: "string", description: "Optional numeric Facebook Place ID for location tagging." },
+        isAiGenerated: { type: "boolean", description: "Optional Meta v27.0 AI self-disclosure label." },
       },
     },
   },
@@ -123,7 +132,12 @@ const MCP_TOOLS: McpToolDef[] = [
     inputSchema: {
       type: "object",
       required: ["videoUrl"],
-      properties: { videoUrl: { type: "string" }, caption: { type: "string" } },
+      properties: {
+        videoUrl: { type: "string" },
+        caption: { type: "string" },
+        locationId: { type: "string", description: "Optional numeric Facebook Place ID for location tagging." },
+        isAiGenerated: { type: "boolean", description: "Optional Meta v27.0 AI self-disclosure label." },
+      },
     },
   },
   {
@@ -411,6 +425,19 @@ const MCP_TOOLS: McpToolDef[] = [
       properties: { postId: { type: "string" }, message: { type: "string" } },
     },
   },
+  {
+    name: "update_post_ai_disclosure",
+    description:
+      "Add or remove the Made-With-AI self-disclosure label (is_ai_generated) on a Facebook Page post (Graph API v27.0+).",
+    inputSchema: {
+      type: "object",
+      required: ["postId", "isAiGenerated"],
+      properties: {
+        postId: { type: "string" },
+        isAiGenerated: { type: "boolean" },
+      },
+    },
+  },
 ];
 
 function extractBearerKey(request: Request): string | null {
@@ -457,30 +484,39 @@ async function executeMcpTool(
     }
     case "publish_instagram_photo": {
       await assertPublicUrl(String(args.imageUrl || ""), "imageUrl");
+      const locationId = args.locationId && /^\d+$/.test(String(args.locationId)) ? String(args.locationId) : undefined;
       return await publishSingleImage(
         String(args.imageUrl),
         String(args.caption || ""),
         credentials.instagramUserId,
-        credentials.accessToken
+        credentials.accessToken,
+        locationId,
+        Boolean(args.isAiGenerated)
       );
     }
     case "publish_instagram_carousel": {
       const urls: string[] = Array.isArray(args.imageUrls) ? args.imageUrls.map(String) : [];
       for (const u of urls) await assertPublicUrl(u, "imageUrl");
+      const locationId = args.locationId && /^\d+$/.test(String(args.locationId)) ? String(args.locationId) : undefined;
       return await publishCarousel(
         urls,
         String(args.caption || ""),
         credentials.instagramUserId,
-        credentials.accessToken
+        credentials.accessToken,
+        locationId,
+        Boolean(args.isAiGenerated)
       );
     }
     case "publish_instagram_reel": {
       await assertPublicUrl(String(args.videoUrl || ""), "videoUrl");
+      const locationId = args.locationId && /^\d+$/.test(String(args.locationId)) ? String(args.locationId) : undefined;
       return await publishReel(
         String(args.videoUrl),
         String(args.caption || ""),
         credentials.instagramUserId,
-        credentials.accessToken
+        credentials.accessToken,
+        locationId,
+        Boolean(args.isAiGenerated)
       );
     }
     case "publish_instagram_story": {
@@ -823,6 +859,19 @@ async function executeMcpTool(
       return await updateFacebookPost({
         postId,
         message,
+        accessToken: credentials.pageAccessToken,
+      });
+    }
+    case "update_post_ai_disclosure": {
+      if (!credentials.pageAccessToken) {
+        throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
+      }
+      const postId = String(args.postId || "").trim();
+      if (!/^[0-9_]+$/.test(postId)) throw new Error("Invalid postId");
+      if (typeof args.isAiGenerated !== "boolean") throw new Error("isAiGenerated must be true or false.");
+      return await updatePostAiDisclosure({
+        postId,
+        isAiGenerated: args.isAiGenerated,
         accessToken: credentials.pageAccessToken,
       });
     }

@@ -19,6 +19,8 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Smartphone,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -491,6 +493,30 @@ export default function SettingsPage() {
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Mobile & Android App (APK) */}
+          <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-base font-medium flex items-center gap-2 text-[#0f0f0e] dark:text-white font-headline">
+                <Smartphone className="w-5 h-5 text-[#fc4c02]" />
+                <span>ViraloKit Android App (APK)</span>
+              </h3>
+              <p className="text-xs text-[#6b6b66] dark:text-[#8e8e88] max-w-xl">
+                Install ViraloKit full-screen on your Android phone for faster uploads, notifications, and creator studio access. On iPhone, use Safari Share → Add to Home Screen.
+              </p>
+            </div>
+            <a
+              href="https://github.com/inyogeshwar/viralokit/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0"
+            >
+              <Button variant="secondary" size="sm" className="text-xs h-10 px-4 gap-2 w-full sm:w-auto">
+                <Download className="w-3.5 h-3.5 text-[#fc4c02]" />
+                <span>Download Latest APK</span>
+              </Button>
+            </a>
           </div>
         </main>
       </div>

@@ -161,6 +161,7 @@ export default function CreatePostPage() {
   const [hashtags, setHashtags] = useState<string[]>([]);
   const [customTagInput, setCustomTagInput] = useState("");
   const [scheduledFor, setScheduledFor] = useState<string>("");
+  const [isAiGenerated, setIsAiGenerated] = useState<boolean>(false);
   const [locationId, setLocationId] = useState<string>("");
   const [locationQuery, setLocationQuery] = useState<string>("");
   const [locationResults, setLocationResults] = useState<Array<{ id: string; name: string; city?: string; country?: string }>>([]);
@@ -773,6 +774,7 @@ export default function CreatePostPage() {
           imageUrls: images,
           scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
           locationId: postType !== "STORIES" && /^\d+$/.test(locationId.trim()) ? locationId.trim() : undefined,
+          isAiGenerated: postType !== "STORIES" && !scheduledFor ? isAiGenerated : undefined,
         }),
       });
 
@@ -1701,7 +1703,7 @@ export default function CreatePostPage() {
               {/* Publish Control Card */}
               <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
                 {publishStatus !== "idle" && (
-                  <div className="p-4 bg-zinc-900/80 rounded-md border border-[#e4e4e0] dark:border-[#262623] text-xs space-y-2">
+                  <div className="p-4 bg-[#fafaf9] dark:bg-[#111110] rounded-md border border-[#e4e4e0] dark:border-[#262623] text-xs space-y-2">
                     <div className="flex items-center gap-2 font-medium">
                       {publishStatus === "published" ? (
                         <CheckCircle2 className="w-4 h-4 text-emerald-400" />
@@ -1748,8 +1750,29 @@ export default function CreatePostPage() {
                   </div>
                 )}
 
+                {/* Meta v27.0 Made-With-AI Disclosure */}
+                {postType !== "STORIES" && !scheduledFor && (
+                  <label className="p-3.5 bg-[#fafaf9] dark:bg-[#111110] rounded-md border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#0f0f0e] dark:text-white">
+                        <Sparkles className="w-3.5 h-3.5 text-[#fc4c02] shrink-0" />
+                        <span>Made with AI Label</span>
+                      </div>
+                      <p className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88] mt-0.5">
+                        Adds Meta&apos;s official AI-generated disclosure tag on publish.
+                      </p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={isAiGenerated}
+                      onChange={(e) => setIsAiGenerated(e.target.checked)}
+                      className="w-4 h-4 accent-[#fc4c02] rounded cursor-pointer shrink-0"
+                    />
+                  </label>
+                )}
+
                 {/* Post Scheduling Controls */}
-                <div className="p-4 bg-zinc-900/80 rounded-md border border-[#e4e4e0] dark:border-[#262623] space-y-3">
+                <div className="p-4 bg-[#fafaf9] dark:bg-[#111110] rounded-md border border-[#e4e4e0] dark:border-[#262623] space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-purple-400" />

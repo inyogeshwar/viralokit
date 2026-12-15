@@ -7,11 +7,12 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const ip = getClientIp(request.headers);
 
-  // Skip middleware rate-limiting and cookie session overhead for webhooks and cron triggers
+  // Skip middleware rate-limiting and cookie session overhead for webhooks, cron triggers, and external MCP clients
   if (
     pathname.startsWith("/api/meta/webhook") ||
     pathname.startsWith("/api/cron/") ||
-    pathname === "/api/mcp"
+    pathname === "/api/mcp" ||
+    (pathname.startsWith("/api/mcp/") && pathname !== "/api/mcp/key")
   ) {
     return NextResponse.next({ request });
   }
@@ -106,7 +107,7 @@ export async function middleware(request: NextRequest) {
       !pathname.startsWith("/api/meta/docs")) ||
     pathname.startsWith("/api/cloudinary") ||
     pathname.startsWith("/api/ai") ||
-    pathname.startsWith("/api/mcp/key");
+    pathname === "/api/mcp/key";
 
   if (isApiProtected && !user) {
     return NextResponse.json(
