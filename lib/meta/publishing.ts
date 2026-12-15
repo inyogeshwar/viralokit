@@ -253,7 +253,8 @@ export async function publishReel(
   userId: string,
   accessToken: string,
   locationId?: string,
-  isAiGenerated?: boolean
+  isAiGenerated?: boolean,
+  audioConfig?: { audioId: string; audioVolume?: number; videoVolume?: number }
 ): Promise<PublishResult> {
   if (!userId || !accessToken) {
     throw new MetaApiError("Missing Instagram credentials.");
@@ -269,6 +270,15 @@ export async function publishReel(
       share_to_feed: "true",
       ...(locationId && /^\d+$/.test(locationId) ? { location_id: locationId } : {}),
       ...(isAiGenerated ? { is_ai_generated: "true" } : {}),
+      ...(audioConfig?.audioId
+        ? {
+            audio_configuration: JSON.stringify({
+              audio_id: audioConfig.audioId,
+              audio_volume: Math.min(100, Math.max(1, audioConfig.audioVolume ?? 100)),
+              video_volume: Math.min(100, Math.max(1, audioConfig.videoVolume ?? 100)),
+            }),
+          }
+        : {}),
     },
     accessToken
   );

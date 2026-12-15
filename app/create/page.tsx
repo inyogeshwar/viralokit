@@ -30,6 +30,9 @@ import {
   Info,
   Clock,
   Link as LinkIcon,
+  Music,
+  Volume2,
+  MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -165,9 +168,32 @@ export default function CreatePostPage() {
   const [isAiGenerated, setIsAiGenerated] = useState<boolean>(false);
   const [locationId, setLocationId] = useState<string>("");
   const [locationQuery, setLocationQuery] = useState<string>("");
-  const [locationResults, setLocationResults] = useState<Array<{ id: string; name: string; city?: string; country?: string }>>([]);
+  const [locationResults, setLocationResults] = useState<Array<{ id: string; name: string; city?: string; country?: string; hasCoordinates?: boolean }>>([]);
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [locationNote, setLocationNote] = useState<string>("");
+  const [audioQuery, setAudioQuery] = useState<string>("");
+  const [audioType, setAudioType] = useState<"music" | "original_sound">("music");
+  const [audioTracks, setAudioTracks] = useState<
+    Array<{
+      audio_id: string;
+      title: string;
+      display_artist: string;
+      duration_in_ms: number;
+      audio_type: string;
+      cover_artwork_thumbnail_uri?: string | null;
+      download_url?: string | null;
+    }>
+  >([]);
+  const [selectedAudio, setSelectedAudio] = useState<{
+    audioId: string;
+    title: string;
+    artist: string;
+    audioVolume: number;
+    videoVolume: number;
+  } | null>(null);
+  const [isSearchingAudio, setIsSearchingAudio] = useState(false);
+  const [audioNote, setAudioNote] = useState<string>("");
+  const [audioRequiresFb, setAudioRequiresFb] = useState(false);
   const [captionPresets, setCaptionPresets] = useState<Array<{ id: string; label: string; caption: string; hashtags: string[] }>>([]);
   const [bulkLinksText, setBulkLinksText] = useState<string>("");
   const [showBulkQueue, setShowBulkQueue] = useState(false);
@@ -573,14 +599,41 @@ export default function CreatePostPage() {
     try {
       const res = await fetch(`/api/meta/locations?q=${encodeURIComponent(trimmed)}`);
       const data = await res.json();
-      setLocationResults(data.places || []);
-      if (data.message && (!data.places || data.places.length === 0)) {
+      const places = data.places || [];
+      setLocationResults(places);
+      if (places.length === 1 && (trimmed.includes("facebook.com") || trimmed.includes("fb.com"))) {
+        setLocationId(places[0].id);
+        setLocationNote(`Selected: ${places[0].name} (ID: ${places[0].id})`);
+      } else if (data.message && places.length === 0) {
         setLocationNote(data.message);
       }
     } catch {
       setLocationNote("Could not search locations.");
     } finally {
       setIsSearchingLocation(false);
+    }
+  };
+
+  const handleSearchAudio = async (q = audioQuery) => {
+    setIsSearchingAudio(true);
+    setAudioNote("");
+    setAudioRequiresFb(false);
+    try {
+      const res = await fetch(
+        `/api/meta/audio?audioType=${audioType}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`
+      );
+      const data = await res.json();
+      setAudioTracks(data.tracks || []);
+      if (data.requiresFacebookLogin) {
+        setAudioRequiresFb(true);
+      }
+      if (data.message && (!data.tracks || data.tracks.length === 0)) {
+        setAudioNote(data.message);
+      }
+    } catch {
+      setAudioNote("Could not search Reels audio.");
+    } finally {
+      setIsSearchingAudio(false);
     }
   };
 
@@ -785,6 +838,14 @@ export default function CreatePostPage() {
           scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : undefined,
           locationId: postType !== "STORIES" && /^\d+$/.test(locationId.trim()) ? locationId.trim() : undefined,
           isAiGenerated: postType !== "STORIES" && !scheduledFor ? isAiGenerated : undefined,
+          audioConfig:
+            postType === "REELS" && selectedAudio && !scheduledFor
+              ? {
+                  audioId: selectedAudio.audioId,
+                  audioVolume: selectedAudio.audioVolume,
+                  videoVolume: selectedAudio.videoVolume,
+                }
+              : undefined,
         }),
       });
 
@@ -1515,93 +1576,276 @@ export default function CreatePostPage() {
                   />
                 </div>
 
-                {/* Optional Location Tag (Search by Place Name or Numeric Meta ID) */}
+                {/* Optional Location Tag (Search by Place, Facebook Page URL, or Numeric Meta ID) */}
                 <div className="space-y-2 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.08]">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#3a3a37] dark:text-zinc-300">Location (Optional)</span>
-                    {locationId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLocationId("");
-                          setLocationQuery("");
-                          setLocationResults([]);
-                          setLocationNote("");
-                        }}
-                        className="text-[11px] text-red-400 hover:underline cursor-pointer"
-                      >
-                        Clear ({locationId})
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={locationQuery}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setLocationQuery(val);
-                        if (/^\d+$/.test(val.trim())) {
-                          setLocationId(val.trim());
-                        } else if (!val.trim()) {
-                          setLocationId("");
-                          setLocationResults([]);
-                          setLocationNote("");
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleSearchLocation(locationQuery);
-                        }
-                      }}
-                      placeholder="Search city or place (e.g. Mumbai, Delhi)..."
-                      className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
-                    />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => handleSearchLocation(locationQuery)}
-                      disabled={isSearchingLocation || locationQuery.trim().length < 2}
-                      className="text-xs h-9 px-3.5"
-                    >
-                      {isSearchingLocation ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Search"}
-                    </Button>
-                  </div>
-                  {locationResults.length > 0 && (
-                    <div className="rounded-md border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] divide-y divide-[#e4e4e0] dark:divide-[#262623] max-h-40 overflow-y-auto">
-                      {locationResults.map((place) => (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[#3a3a37] dark:text-zinc-300 flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-[#fc4c02]" />
+                        Location Tag (Optional)
+                      </span>
+                      {locationId && (
                         <button
-                          key={place.id}
                           type="button"
                           onClick={() => {
-                            setLocationId(place.id);
-                            setLocationQuery(
-                              [place.name, place.city, place.country].filter(Boolean).join(", ")
-                            );
+                            setLocationId("");
+                            setLocationQuery("");
                             setLocationResults([]);
-                            setLocationNote(`Selected: ${place.name} (ID: ${place.id})`);
+                            setLocationNote("");
                           }}
-                          className="w-full text-left px-3 py-2 text-xs hover:bg-[#fc4c02]/10 transition-colors cursor-pointer flex items-center justify-between gap-2"
+                          className="text-[11px] text-red-400 hover:underline cursor-pointer"
                         >
-                          <span className="font-medium text-[#0f0f0e] dark:text-zinc-100 truncate">
-                            {place.name}
-                            {(place.city || place.country) && (
-                              <span className="text-zinc-500 font-normal">
-                                {" "}· {[place.city, place.country].filter(Boolean).join(", ")}
-                              </span>
-                            )}
-                          </span>
-                          <span className="text-[10px] font-mono text-zinc-500 shrink-0">{place.id}</span>
+                          Clear ({locationId})
                         </button>
-                      ))}
+                      )}
                     </div>
-                  )}
-                  {locationNote && (
-                    <p className="text-[11px] text-zinc-500">{locationNote}</p>
-                  )}
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={locationQuery}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setLocationQuery(val);
+                          if (/^\d+$/.test(val.trim())) {
+                            setLocationId(val.trim());
+                          } else if (!val.trim()) {
+                            setLocationId("");
+                            setLocationResults([]);
+                            setLocationNote("");
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSearchLocation(locationQuery);
+                          }
+                        }}
+                        placeholder="Search place, paste Facebook Place URL, or enter Page ID..."
+                        className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleSearchLocation(locationQuery)}
+                        disabled={isSearchingLocation || locationQuery.trim().length < 2}
+                        className="text-xs h-9 px-3.5"
+                      >
+                        {isSearchingLocation ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Find"}
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-zinc-500 leading-relaxed">
+                      Tip (same as Make.com): Instagram tags locations using a physical <strong>Facebook Page ID</strong>. Search a place name or paste any Facebook Place URL/numeric Page ID directly.
+                    </p>
+                    {locationResults.length > 0 && (
+                      <div className="rounded-md border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] divide-y divide-[#e4e4e0] dark:divide-[#262623] max-h-40 overflow-y-auto">
+                        {locationResults.map((place) => (
+                          <button
+                            key={place.id}
+                            type="button"
+                            onClick={() => {
+                              setLocationId(place.id);
+                              setLocationQuery(
+                                [place.name, place.city, place.country].filter(Boolean).join(", ")
+                              );
+                              setLocationResults([]);
+                              setLocationNote(`Selected: ${place.name} (ID: ${place.id})`);
+                            }}
+                            className="w-full text-left px-3 py-2 text-xs hover:bg-[#fc4c02]/10 transition-colors cursor-pointer flex items-center justify-between gap-2"
+                          >
+                            <span className="font-medium text-[#0f0f0e] dark:text-zinc-100 truncate">
+                              {place.name}
+                              {(place.city || place.country) && (
+                                <span className="text-zinc-500 font-normal">
+                                  {" "}· {[place.city, place.country].filter(Boolean).join(", ")}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[10px] font-mono text-zinc-500 shrink-0">{place.id}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {locationNote && (
+                      <p className="text-[11px] text-[#fc4c02]">{locationNote}</p>
+                    )}
                 </div>
+
+                {/* Reels Music / Trending Audio (Meta Official Instagram Audio API) */}
+                {postType === "REELS" && (
+                  <div className="space-y-2.5 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.08]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-[#3a3a37] dark:text-zinc-300 flex items-center gap-1.5">
+                        <Music className="w-3.5 h-3.5 text-[#fc4c02]" />
+                        Reels Song / Audio (Optional)
+                      </span>
+                      <div className="inline-flex rounded-md border border-[#e4e4e0] dark:border-[#262623] p-0.5 bg-[#fafaf9] dark:bg-[#111110] text-[10px]">
+                        {(["music", "original_sound"] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setAudioType(t)}
+                            className={`px-2 py-0.5 rounded cursor-pointer ${
+                              audioType === t
+                                ? "bg-[#fc4c02] text-white font-medium"
+                                : "text-zinc-500"
+                            }`}
+                          >
+                            {t === "music" ? "Music" : "Original Audio"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {selectedAudio ? (
+                      <div className="p-3 rounded-lg bg-[#fafaf9] dark:bg-[#111110] border border-[#fc4c02]/40 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-medium text-[#0f0f0e] dark:text-white truncate">
+                              🎵 {selectedAudio.title}
+                            </div>
+                            <div className="text-[11px] text-zinc-500 truncate">
+                              {selectedAudio.artist}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAudio(null)}
+                            className="text-[11px] text-red-400 hover:underline shrink-0 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px]">
+                          <label className="space-y-1">
+                            <span className="flex items-center justify-between text-zinc-500">
+                              <span className="flex items-center gap-1">
+                                <Volume2 className="w-3 h-3" /> Song Volume
+                              </span>
+                              <span className="font-mono">{selectedAudio.audioVolume}%</span>
+                            </span>
+                            <input
+                              type="range"
+                              min={1}
+                              max={100}
+                              value={selectedAudio.audioVolume}
+                              onChange={(e) =>
+                                setSelectedAudio({
+                                  ...selectedAudio,
+                                  audioVolume: Number(e.target.value),
+                                })
+                              }
+                              className="w-full accent-[#fc4c02]"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="flex items-center justify-between text-zinc-500">
+                              <span>Video Original Volume</span>
+                              <span className="font-mono">{selectedAudio.videoVolume}%</span>
+                            </span>
+                            <input
+                              type="range"
+                              min={1}
+                              max={100}
+                              value={selectedAudio.videoVolume}
+                              onChange={(e) =>
+                                setSelectedAudio({
+                                  ...selectedAudio,
+                                  videoVolume: Number(e.target.value),
+                                })
+                              }
+                              className="w-full accent-[#fc4c02]"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={audioQuery}
+                            onChange={(e) => setAudioQuery(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleSearchAudio(audioQuery);
+                              }
+                            }}
+                            placeholder="Search song/artist (leave blank for Trending)..."
+                            className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-md px-3.5 py-2 text-xs text-[#0f0f0e] dark:text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#fc4c02]"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleSearchAudio(audioQuery)}
+                            disabled={isSearchingAudio}
+                            className="text-xs h-9 px-3.5 shrink-0"
+                          >
+                            {isSearchingAudio ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : audioQuery.trim() ? (
+                              "Search"
+                            ) : (
+                              "Trending"
+                            )}
+                          </Button>
+                        </div>
+                        {audioTracks.length > 0 && (
+                          <div className="rounded-md border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] divide-y divide-[#e4e4e0] dark:divide-[#262623] max-h-56 overflow-y-auto">
+                            {audioTracks.map((t) => (
+                              <div key={t.audio_id} className="p-2.5 space-y-1.5 text-xs">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <div className="font-medium text-[#0f0f0e] dark:text-white truncate">
+                                      {t.title}
+                                    </div>
+                                    <div className="text-[11px] text-zinc-500 truncate">
+                                      {t.display_artist} · {Math.round(t.duration_in_ms / 1000)}s
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="accent"
+                                    onClick={() =>
+                                      setSelectedAudio({
+                                        audioId: t.audio_id,
+                                        title: t.title,
+                                        artist: t.display_artist,
+                                        audioVolume: 100,
+                                        videoVolume: 20,
+                                      })
+                                    }
+                                    className="text-[11px] h-7 px-2.5 shrink-0"
+                                  >
+                                    Use Track
+                                  </Button>
+                                </div>
+                                {t.download_url && (
+                                  <audio controls src={t.download_url} className="w-full h-7" />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {audioNote && (
+                          <div className="p-2.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-[11px] text-amber-700 dark:text-amber-300 space-y-1.5">
+                            <p>{audioNote}</p>
+                            {audioRequiresFb && (
+                              <a
+                                href="/api/meta/oauth/start?provider=facebook&next=channels"
+                                className="inline-flex items-center gap-1 font-medium text-[#fc4c02] hover:underline"
+                              >
+                                Connect Facebook Page Login →
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Interactive Hashtag Manager */}
                 <div className="space-y-3 pt-4 border-t border-[#e4e4e0] dark:border-white/[0.08]">

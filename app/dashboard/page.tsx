@@ -18,6 +18,7 @@ import {
   Send,
   ShieldCheck,
   Bot,
+  Sparkles,
 } from "lucide-react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -28,6 +29,11 @@ import { Button } from "@/components/ui/button";
 import { formatNumber, formatDate } from "@/lib/utils";
 import { InstagramMediaItem } from "@/lib/meta/types";
 import { PostInsightsModal } from "@/components/posts/post-insights-modal";
+import {
+  MilestoneCelebrationModal,
+  formatMilestoneLabel,
+  getMilestoneProgress,
+} from "@/components/dashboard/milestone-celebration-modal";
 
 const AUTO_DM_TEMPLATES = [
   {
@@ -64,6 +70,7 @@ const AUTO_DM_TEMPLATES = [
 export default function DashboardPage() {
   const router = useRouter();
   const [selectedPostForInsights, setSelectedPostForInsights] = useStateSafe<InstagramMediaItem | null>(null);
+  const [showMilestoneModal, setShowMilestoneModal] = useStateSafe<boolean>(false);
 
   const { data: authData } = useQuery({
     queryKey: ["auth-me"],
@@ -110,14 +117,33 @@ export default function DashboardPage() {
   const username = capabilities?.username || "Creator";
   const dmsSent = funnelsData?.stats?.dmsSent ?? 0;
   const followersGained = funnelsData?.stats?.followersGained ?? 0;
+  const realFollowersRaw = capabilities?.followersCount ?? analytics?.account?.followersCount ?? null;
+  const realFollowers = typeof realFollowersRaw === "number" ? realFollowersRaw : null;
+  const milestoneInfo = getMilestoneProgress(realFollowers);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !capabilities?.userId || !milestoneInfo.reached) return;
+    const key = `viralokit_celebrated_milestone_${capabilities.userId}`;
+    const lastCelebrated = Number(localStorage.getItem(key) || "0");
+    if (milestoneInfo.reached > lastCelebrated) {
+      localStorage.setItem(key, String(milestoneInfo.reached));
+      setShowMilestoneModal(true);
+    }
+  }, [capabilities?.userId, milestoneInfo.reached]);
 
   const statCards = [
     {
-      title: "Followers",
-      value: formatNumber(capabilities?.followersCount ?? analytics?.account?.followersCount),
+      title: "Real Followers",
+      value: realFollowers !== null ? realFollowers.toLocaleString() : "—",
       icon: Users,
       color: "text-[#0f0f0e] dark:text-[#f5f5f3]",
-      sub: "Live Instagram profile",
+      sub: milestoneInfo.reached
+        ? `${formatMilestoneLabel(milestoneInfo.reached)} milestone reached${milestoneInfo.next ? ` · Next: ${formatMilestoneLabel(milestoneInfo.next)}` : ""}`
+        : milestoneInfo.next
+          ? `Live count · Next goal: ${formatMilestoneLabel(milestoneInfo.next)}`
+          : "Live Instagram profile",
+      actionLabel: capabilities?.connected ? "Celebrate & Share" : undefined,
+      onAction: () => setShowMilestoneModal(true),
     },
     {
       title: "Auto-DMs Sent",
@@ -195,7 +221,7 @@ export default function DashboardPage() {
 
           {/* Creator Outcome Stats */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            {statCards.map((stat, i) => {
+            {statCards.map((stat: any, i) => {
               const Icon = stat.icon;
               return (
                 <Card key={i}>
@@ -203,11 +229,21 @@ export default function DashboardPage() {
                     <span className="text-xs font-medium text-[#6b6b66] dark:text-[#8e8e88]">{stat.title}</span>
                     <Icon className={`w-4 h-4 ${stat.color}`} />
                   </CardHeader>
-                  <CardContent className="space-y-1 p-4 sm:p-6 pt-0 sm:pt-0">
+                  <CardContent className="space-y-1.5 p-4 sm:p-6 pt-0 sm:pt-0">
                     <div className="text-xl sm:text-2xl font-mono font-medium text-[#0f0f0e] dark:text-[#f5f5f3] tracking-tight tabular-nums">
                       {stat.value || "0"}
                     </div>
-                    <p className="text-[11px] text-[#6b6b66]">{stat.sub}</p>
+                    <p className="text-[11px] text-[#6b6b66] leading-snug">{stat.sub}</p>
+                    {stat.actionLabel && (
+                      <button
+                        type="button"
+                        onClick={stat.onAction}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#fc4c02] hover:underline pt-0.5 cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>{stat.actionLabel}</span>
+                      </button>
+                    )}
                   </CardContent>
                 </Card>
               );
@@ -419,6 +455,14 @@ export default function DashboardPage() {
           onClose={() => setSelectedPostForInsights(null)}
         />
       )}
+
+      <MilestoneCelebrationModal
+        open={showMilestoneModal}
+        onClose={() => setShowMilestoneModal(false)}
+        username={username}
+        followersCount={realFollowers ?? 0}
+        defaultMilestone={milestoneInfo.reached}
+      />
 
       <MobileNav />
     </div>

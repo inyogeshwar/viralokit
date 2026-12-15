@@ -422,6 +422,68 @@ export async function sendButtonTemplate({
 }
 
 /**
+ * Send an Instagram Generic Template card or horizontal carousel (up to 10 elements, 3 buttons each).
+ */
+export async function sendGenericTemplate({
+  recipientId,
+  commentId,
+  elements,
+  pageId,
+  accessToken,
+}: {
+  recipientId?: string;
+  commentId?: string;
+  elements: Array<{
+    title: string;
+    subtitle?: string;
+    imageUrl?: string;
+    defaultActionUrl?: string;
+    buttons?: Array<{ title: string; url?: string; payload?: string; type?: "web_url" | "postback" }>;
+  }>;
+  pageId: string;
+  accessToken: string;
+}) {
+  const formattedElements = elements.slice(0, 10).map((el) => {
+    const formattedButtons = (el.buttons || []).slice(0, 3).map((b) =>
+      b.type === "postback" || (!b.url && b.payload)
+        ? { type: "postback", title: b.title.slice(0, 20), payload: b.payload || b.title }
+        : { type: "web_url", title: b.title.slice(0, 20), url: b.url }
+    );
+
+    const card: Record<string, any> = {
+      title: el.title.slice(0, 80),
+    };
+    if (el.subtitle) card.subtitle = el.subtitle.slice(0, 80);
+    if (el.imageUrl) card.image_url = el.imageUrl;
+    if (el.defaultActionUrl) {
+      card.default_action = { type: "web_url", url: el.defaultActionUrl };
+    }
+    if (formattedButtons.length > 0) card.buttons = formattedButtons;
+    return card;
+  });
+
+  const recipient = commentId ? { comment_id: commentId } : { id: recipientId };
+  return graphRequest({
+    endpoint: `/${pageId}/messages`,
+    method: "POST",
+    data: {
+      recipient,
+      message: {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "generic",
+            elements: formattedElements,
+          },
+        },
+      },
+    },
+    isJson: true,
+    accessToken,
+  });
+}
+
+/**
  * Manage Instagram DM Ice Breakers (tap-to-send FAQ starters on empty chat screens).
  */
 export async function manageIceBreakers({

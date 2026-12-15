@@ -1,4 +1,9 @@
-import { graphRequest, sendButtonTemplate, sendInstagramDM } from "./messaging";
+import {
+  graphRequest,
+  sendButtonTemplate,
+  sendGenericTemplate,
+  sendInstagramDM,
+} from "./messaging";
 
 export type FunnelAttachmentType = "audio" | "file" | "image" | "video";
 
@@ -210,8 +215,37 @@ export async function deliverFunnelDmToUser({
   });
 
   const buttonBatches = chunkButtons(buttons, 3);
+  let consumedImageIndex = -1;
 
-  if (buttonBatches.length > 0) {
+  // Use Meta Generic Template when we have 1 image + <=3 buttons + compact text (<=160 chars)
+  if (
+    buttonBatches.length === 1 &&
+    mediaAttachments.length === 1 &&
+    mediaAttachments[0].type === "image" &&
+    unlockedText.length <= 160
+  ) {
+    try {
+      await sendGenericTemplate({
+        recipientId,
+        elements: [
+          {
+            title: unlockedText.slice(0, 80) || "Here is your link!",
+            subtitle: unlockedText.length > 80 ? unlockedText.slice(80, 160) : undefined,
+            imageUrl: mediaAttachments[0].url,
+            defaultActionUrl: buttonBatches[0][0]?.url,
+            buttons: buttonBatches[0],
+          },
+        ],
+        pageId,
+        accessToken,
+      });
+      consumedImageIndex = 0;
+    } catch {
+      // Fallback smoothly to Button Template + separate image DM below
+    }
+  }
+
+  if (consumedImageIndex === -1 && buttonBatches.length > 0) {
     for (let i = 0; i < buttonBatches.length; i++) {
       const batch = buttonBatches[i];
       const batchText = i === 0 ? unlockedText || "Here is your link!" : "Additional files:";
@@ -229,11 +263,13 @@ export async function deliverFunnelDmToUser({
         await sendInstagramDM({ recipientId, messageText: combined, pageId, accessToken });
       }
     }
-  } else if (unlockedText) {
+  } else if (consumedImageIndex === -1 && unlockedText) {
     await sendInstagramDM({ recipientId, messageText: unlockedText, pageId, accessToken });
   }
 
-  for (const mediaAtt of mediaAttachments) {
+  for (let i = 0; i < mediaAttachments.length; i++) {
+    if (i === consumedImageIndex) continue;
+    const mediaAtt = mediaAttachments[i];
     try {
       await sendInstagramDM({
         recipientId,
@@ -319,8 +355,38 @@ async function sendCommentPrivateMessages(params: {
   const effectiveText = (params.text || "") + overflowText;
 
   let usedCommentReply = false;
+  let consumedCommentImage = false;
 
-  if (firstBatch.length > 0) {
+  if (
+    firstBatch.length > 0 &&
+    overflowButtons.length === 0 &&
+    mediaAttachments.length === 1 &&
+    mediaAttachments[0].type === "image" &&
+    effectiveText.length <= 160
+  ) {
+    try {
+      await sendGenericTemplate({
+        commentId: params.commentId,
+        elements: [
+          {
+            title: effectiveText.slice(0, 80) || "Here is your link!",
+            subtitle: effectiveText.length > 80 ? effectiveText.slice(80, 160) : undefined,
+            imageUrl: mediaAttachments[0].url,
+            defaultActionUrl: firstBatch[0]?.url,
+            buttons: firstBatch,
+          },
+        ],
+        pageId: params.pageId,
+        accessToken: params.accessToken,
+      });
+      usedCommentReply = true;
+      consumedCommentImage = true;
+    } catch {
+      // Fallback to Button Template below
+    }
+  }
+
+  if (!usedCommentReply && firstBatch.length > 0) {
     try {
       await sendButtonTemplate({
         commentId: params.commentId,
@@ -336,13 +402,14 @@ async function sendCommentPrivateMessages(params: {
       await sendPrivateReply({ text: combinedText });
       usedCommentReply = true;
     }
-  } else if (effectiveText.trim()) {
+  } else if (!usedCommentReply && effectiveText.trim()) {
     await sendPrivateReply({ text: effectiveText });
     usedCommentReply = true;
   }
 
   // Send native media attachments (image, video, audio) sequentially
   for (let i = 0; i < mediaAttachments.length; i++) {
+    if (consumedCommentImage && i === 0) continue;
     const mediaAtt = mediaAttachments[i];
     if (!usedCommentReply && i === 0) {
       await sendPrivateReply({

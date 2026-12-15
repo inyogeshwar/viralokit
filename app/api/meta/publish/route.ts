@@ -16,6 +16,13 @@ const publishSchema = z.object({
   scheduledFor: z.string().datetime().optional(),
   locationId: z.string().regex(/^\d+$/, "Location ID must be numeric").optional(),
   isAiGenerated: z.boolean().optional(),
+  audioConfig: z
+    .object({
+      audioId: z.string().regex(/^\d+$/),
+      audioVolume: z.number().int().min(1).max(100).optional(),
+      videoVolume: z.number().int().min(1).max(100).optional(),
+    })
+    .optional(),
 });
 
 export const dynamic = "force-dynamic";
@@ -49,7 +56,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const { mediaType, caption, imageUrls, scheduledFor, locationId, isAiGenerated } = validated.data;
+    const { mediaType, caption, imageUrls, scheduledFor, locationId, isAiGenerated, audioConfig } =
+      validated.data;
 
     // Security Problem #3 & #8: SSRF validation for all image URLs
     for (const url of imageUrls) {
@@ -139,7 +147,8 @@ export async function POST(request: Request) {
         credentials.instagramUserId,
         credentials.accessToken,
         locationId,
-        isAiGenerated
+        isAiGenerated,
+        audioConfig
       );
     } else if (mediaType === "STORIES") {
       if (imageUrls.length < 1) {

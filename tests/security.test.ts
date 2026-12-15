@@ -27,6 +27,8 @@ describe("Unauthenticated Rejection", () => {
     { method: "GET", path: "/api/meta/dm" },
     { method: "GET", path: "/api/meta/conversations" },
     { method: "GET", path: "/api/meta/posts" },
+    { method: "GET", path: "/api/meta/locations" },
+    { method: "GET", path: "/api/meta/audio" },
     { method: "POST", path: "/api/meta/channels/connect" },
     { method: "GET", path: "/api/meta/basics" },
     { method: "GET", path: "/api/mcp/key" },
