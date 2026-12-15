@@ -29,6 +29,7 @@ export async function uploadImageBuffer(
 
   const isVideo = Boolean(mimeType?.startsWith("video/"));
   const isAudio = Boolean(mimeType?.startsWith("audio/"));
+  const isPdf = mimeType === "application/pdf";
 
   return new Promise((resolve, reject) => {
     let finished = false;
@@ -42,8 +43,14 @@ export async function uploadImageBuffer(
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: isVideo || isAudio ? "video" : "auto",
-        ...(isAudio ? { format: "m4a" } : isVideo ? {} : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
+        resource_type: isPdf ? "raw" : isVideo || isAudio ? "video" : "auto",
+        ...(isPdf
+          ? { format: "pdf" }
+          : isAudio
+            ? { format: "m4a" }
+            : isVideo
+              ? {}
+              : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
       },
       (error, result) => {
         if (finished) return;

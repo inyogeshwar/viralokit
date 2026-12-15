@@ -25,6 +25,7 @@ import {
   Pause,
   RotateCcw,
   Pencil,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -169,6 +170,33 @@ function AutomationsWorkspace() {
     queryFn: async () => (await fetch("/api/meta/auto-reply")).json(),
   });
   const [isAutoReplySaving, setIsAutoReplySaving] = useState(false);
+  const [isUploadingFlowMedia, setIsUploadingFlowMedia] = useState(false);
+
+  const handleUploadFlowAttachment = async (file: File) => {
+    setIsUploadingFlowMedia(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/cloudinary/upload", { method: "POST", body: form });
+      const data = await res.json();
+      const url = data?.assets?.[0]?.secureUrl || data?.asset?.secureUrl;
+      if (res.ok && data?.success && url) {
+        const mime = (file.type || "").toLowerCase();
+        if (mime === "application/pdf") setAttachmentType("file");
+        else if (mime.startsWith("video/")) setAttachmentType("video");
+        else if (mime.startsWith("image/")) setAttachmentType("image");
+        else if (mime.startsWith("audio/")) setAttachmentType("audio");
+        setAttachmentUrl(url);
+        toast.success("Attachment uploaded & ready!");
+      } else {
+        toast.error(data?.error || "Failed to upload file.");
+      }
+    } catch {
+      toast.error("Network error uploading file.");
+    } finally {
+      setIsUploadingFlowMedia(false);
+    }
+  };
 
   const activeFunnels = funnelsData?.funnels || [];
   const funnelStats = funnelsData?.stats || { dmsSent: 0, followersGained: 0, followGateSent: 0 };
@@ -1086,7 +1114,7 @@ function AutomationsWorkspace() {
                   </div>
 
                   {/* Optional Media Attachment */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#e4e4e0] dark:border-[#262623]">
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#e4e4e0] dark:border-[#262623]">
                     <select
                       value={attachmentType}
                       onChange={(e) => setAttachmentType(e.target.value as any)}
@@ -1105,6 +1133,20 @@ function AutomationsWorkspace() {
                       placeholder="Optional media file HTTPS URL..."
                       className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
                     />
+                    <label className="flex items-center justify-center gap-1.5 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02] rounded-[10px] px-3 py-2 text-xs font-medium text-[#0f0f0e] dark:text-white cursor-pointer">
+                      <Upload className="w-3.5 h-3.5 text-[#fc4c02] shrink-0" />
+                      <span className="truncate">{isUploadingFlowMedia ? "Uploading..." : "Upload File"}</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,.m4a,.mp3,.wav,application/pdf,video/*,image/*,audio/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleUploadFlowAttachment(f);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
                   </div>
 
                   <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

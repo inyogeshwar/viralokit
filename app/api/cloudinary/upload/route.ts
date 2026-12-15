@@ -60,6 +60,8 @@ export async function POST(request: Request) {
       "image/jpg",
       "video/mp4",
       "video/quicktime",
+      "video/webm",
+      "application/pdf",
       "audio/mpeg",
       "audio/mp3",
       "audio/mp4",
@@ -85,7 +87,8 @@ export async function POST(request: Request) {
       const isMp3OrAdts = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
       const isOgg = buf.subarray(0, 4).toString("ascii") === "OggS";
       const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
-      return isJpeg || isPng || isWebp || isWav || isIsoBmff || isId3Mp3 || isMp3OrAdts || isOgg || isWebm;
+      const isPdfDoc = buf.subarray(0, 5).toString("ascii") === "%PDF-";
+      return isJpeg || isPng || isWebp || isWav || isIsoBmff || isId3Mp3 || isMp3OrAdts || isOgg || isWebm || isPdfDoc;
     };
 
     const uploadedAssets = [];
@@ -102,7 +105,7 @@ export async function POST(request: Request) {
       const baseMime = (file.type || "").split(";")[0].trim().toLowerCase();
       if (!baseMime || !ALLOWED_MIME_TYPES.includes(baseMime)) {
         return NextResponse.json(
-          { error: `File "${file.name}" has an unsupported or missing format. Supported: JPG, PNG, WEBP, MP4, MOV, M4A, MP3, WAV, WEBM.` },
+          { error: `File "${file.name}" has an unsupported or missing format. Supported: JPG, PNG, WEBP, MP4, MOV, WEBM, PDF, M4A, MP3, WAV.` },
           { status: 400 }
         );
       }

@@ -18,6 +18,7 @@ import {
   Square,
   Upload,
   Clock,
+  Film,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -33,13 +34,13 @@ export default function MessagesPage() {
   const [recipientUsername, setRecipientUsername] = useState("");
   const [inputText, setInputText] = useState("");
   const [isSending, setIsSending] = useState(false);
-  const [attachmentMode, setAttachmentMode] = useState<"none" | "audio" | "file">("none");
+  const [attachmentMode, setAttachmentMode] = useState<"none" | "audio" | "file" | "video" | "image">("none");
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [activeMessageMenu, setActiveMessageMenu] = useState<string | null>(null);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
   const [isRecording, setIsRecording] = useState(false);
-  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
   const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
   const audioChunksRef = React.useRef<Blob[]>([]);
 
@@ -142,14 +143,11 @@ export default function MessagesPage() {
     setIsSending(true);
     try {
       let finalMessageText = text;
-      let finalAttachmentType: "audio" | "file" | undefined = undefined;
+      let finalAttachmentType: "audio" | "file" | "video" | "image" | undefined = undefined;
       let finalAttachmentUrl: string | undefined = undefined;
 
-      if (attachmentMode === "audio" && attachUrl) {
-        finalAttachmentType = "audio";
-        finalAttachmentUrl = attachUrl;
-      } else if (attachmentMode === "file" && attachUrl) {
-        finalAttachmentType = "file";
+      if (attachmentMode !== "none" && attachUrl) {
+        finalAttachmentType = attachmentMode;
         finalAttachmentUrl = attachUrl;
       }
 
@@ -231,8 +229,11 @@ export default function MessagesPage() {
     }
   };
 
-  const uploadAudioFile = async (file: File) => {
-    setIsUploadingAudio(true);
+  const uploadAttachmentFile = async (
+    file: File,
+    preferredMode: "audio" | "file" | "video" | "image"
+  ) => {
+    setIsUploadingAttachment(true);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -240,16 +241,33 @@ export default function MessagesPage() {
       const data = await res.json();
       const url = data?.assets?.[0]?.secureUrl || data?.asset?.secureUrl;
       if (res.ok && data?.success && url) {
-        setAttachmentMode("audio");
+        const mime = (file.type || "").toLowerCase();
+        const detectedMode: "audio" | "file" | "video" | "image" =
+          mime.startsWith("image/")
+            ? "image"
+            : mime.startsWith("video/")
+              ? "video"
+              : mime.startsWith("audio/")
+                ? "audio"
+                : preferredMode;
+        setAttachmentMode(detectedMode);
         setAttachmentUrl(url);
-        toast.success("Voice note uploaded & converted to M4A — click Send!");
+        const label =
+          detectedMode === "audio"
+            ? "Voice note"
+            : detectedMode === "file"
+              ? "PDF file"
+              : detectedMode === "video"
+                ? "Video"
+                : "Photo";
+        toast.success(`${label} uploaded & ready — click Send!`);
       } else {
-        toast.error(data?.error || "Failed to upload audio.");
+        toast.error(data?.error || "Failed to upload file.");
       }
     } catch {
-      toast.error("Network error uploading audio.");
+      toast.error("Network error uploading file.");
     } finally {
-      setIsUploadingAudio(false);
+      setIsUploadingAttachment(false);
     }
   };
 
@@ -282,7 +300,7 @@ export default function MessagesPage() {
           return;
         }
         const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mime });
-        await uploadAudioFile(file);
+        await uploadAttachmentFile(file, "audio");
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
@@ -813,7 +831,7 @@ export default function MessagesPage() {
                         <button
                           type="button"
                           onClick={handleToggleRecording}
-                          disabled={isUploadingAudio}
+                          disabled={isUploadingAttachment}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer ${
                             isRecording
                               ? "bg-red-500/20 border-red-500 text-red-400 animate-pulse"
@@ -826,18 +844,74 @@ export default function MessagesPage() {
 
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
                           <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
-                          <span>{isUploadingAudio ? "Converting to M4A..." : "Upload Audio (.mp3/.m4a/.wav)"}</span>
+                          <span>{isUploadingAttachment ? "Converting to M4A..." : "Upload Audio (.mp3/.m4a/.wav)"}</span>
                           <input
                             type="file"
                             accept=".m4a,.mp3,.wav,.aac,.ogg,.webm,audio/*"
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file) uploadAudioFile(file);
+                              if (file) uploadAttachmentFile(file, "audio");
                               e.target.value = "";
                             }}
                           />
                         </label>
+                      </div>
+                    )}
+
+                    {attachmentMode === "file" && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
+                          <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
+                          <span>{isUploadingAttachment ? "Uploading PDF..." : "Upload PDF (.pdf)"}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,application/pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) uploadAttachmentFile(file, "file");
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    {(attachmentMode === "video" || attachmentMode === "image") && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
+                          <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
+                          <span>
+                            {isUploadingAttachment ? "Uploading media..." : "Upload Video or Photo (.mp4/.mov/.jpg/.png)"}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,video/*,image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) uploadAttachmentFile(file, "video");
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        <div className="inline-flex rounded-lg border border-[#e4e4e0] dark:border-[#262623] p-0.5 bg-white dark:bg-[#111110] text-[10px]">
+                          {(["video", "image"] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              onClick={() => setAttachmentMode(m)}
+                              className={`px-2 py-0.5 rounded capitalize cursor-pointer ${
+                                attachmentMode === m
+                                  ? "bg-[#fc4c02] text-white font-medium"
+                                  : "text-[#6b6b66] dark:text-[#8e8e88]"
+                              }`}
+                            >
+                              {m}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
 
@@ -849,7 +923,11 @@ export default function MessagesPage() {
                         placeholder={
                           attachmentMode === "audio"
                             ? "Voice note URL (.m4a, .mp3, .wav — auto-converted for IG DM)"
-                            : "Public file URL (.pdf)"
+                            : attachmentMode === "video"
+                              ? "Public video URL (.mp4, .mov)"
+                              : attachmentMode === "image"
+                                ? "Public image URL (.jpg, .png)"
+                                : "Public PDF URL (.pdf)"
                         }
                         className="w-full bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
                       />
@@ -876,7 +954,7 @@ export default function MessagesPage() {
                         ? "bg-[#fc4c02]/15 border-[#fc4c02] text-[#fc4c02]"
                         : "border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88]"
                     }`}
-                    title="Attach Voice Note"
+                    title="Voice Note (Record or Upload Audio)"
                   >
                     <Volume2 className="w-4 h-4" />
                   </button>
@@ -889,9 +967,26 @@ export default function MessagesPage() {
                         ? "bg-[#fc4c02]/15 border-[#fc4c02] text-[#fc4c02]"
                         : "border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88]"
                     }`}
-                    title="Attach File (.pdf)"
+                    title="Attach PDF File"
                   >
                     <FileText className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAttachmentMode(
+                        attachmentMode === "video" || attachmentMode === "image" ? "none" : "video"
+                      )
+                    }
+                    className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-[10px] border transition-colors cursor-pointer ${
+                      attachmentMode === "video" || attachmentMode === "image"
+                        ? "bg-[#fc4c02]/15 border-[#fc4c02] text-[#fc4c02]"
+                        : "border-[#e4e4e0] dark:border-[#262623] bg-white dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88]"
+                    }`}
+                    title="Attach Video or Photo"
+                  >
+                    <Film className="w-4 h-4" />
                   </button>
 
                   <input
