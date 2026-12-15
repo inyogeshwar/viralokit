@@ -85,6 +85,7 @@ export interface InstagramPostInsights {
     fromProfile: number;
     fromOther: number;
     viewers: number;
+    avgWatchTimeMs?: number | null;
   };
   interactions: {
     total: number;

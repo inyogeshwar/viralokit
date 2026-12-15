@@ -628,7 +628,11 @@ function AutomationsWorkspace() {
                           {selectedPost?.media_url || selectedPost?.thumbnail_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
-                              src={selectedPost.media_url || selectedPost.thumbnail_url}
+                              src={
+                                selectedPost.media_type === "VIDEO" || selectedPost.media_type === "REELS"
+                                  ? selectedPost.thumbnail_url || selectedPost.media_url
+                                  : selectedPost.media_url || selectedPost.thumbnail_url
+                              }
                               alt="Selected reel"
                               className="w-full h-full object-cover"
                             />

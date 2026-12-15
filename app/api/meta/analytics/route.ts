@@ -5,7 +5,7 @@ import { getUserInstagramCredentials } from "@/lib/meta/user-account";
 
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
 
-export async function GET() {
+export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json(
@@ -22,7 +22,10 @@ export async function GET() {
         { status: 404 }
       );
     }
-    const analytics = await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken);
+    const { searchParams } = new URL(request.url);
+    const range = searchParams.get("range");
+    const days = range === "7d" ? 7 : 30;
+    const analytics = await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken, days);
     if (!analytics) {
       return NextResponse.json(
         { error: "Unable to retrieve Instagram analytics. Check account connection." },

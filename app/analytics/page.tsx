@@ -32,9 +32,9 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState("30d");
 
   const { data: analytics, isLoading, error } = useQuery({
-    queryKey: ["meta-analytics"],
+    queryKey: ["meta-analytics", timeRange],
     queryFn: async () => {
-      const res = await fetch("/api/meta/analytics");
+      const res = await fetch(`/api/meta/analytics?range=${encodeURIComponent(timeRange)}`);
       if (!res.ok) throw new Error("Failed to fetch analytics");
       return res.json();
     },
@@ -93,9 +93,9 @@ export default function AnalyticsPage() {
             <div>
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#fc4c02] bg-[#fc4c02]/10 border border-[#fc4c02]/20 px-2 py-0.5 rounded-md">
-                  Insights Telemetry
+                  Account Insights
                 </span>
-                <span className="text-[11px] text-zinc-500">• Meta Graph v27.0 Verified</span>
+                <span className="text-[11px] text-zinc-500">• Synced with Instagram</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-normal tracking-[-0.025em] text-[#0f0f0e] dark:text-white font-headline flex items-center gap-2">
                 Creator Analytics
@@ -274,10 +274,10 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
 
-                <div className="p-3 bg-[#fafaf9] dark:bg-[#111110] rounded-md border border-[#e4e4e0] dark:border-[#262623] text-xs text-zinc-400 flex items-start gap-2.5 mt-3">
+                <div className="p-3 bg-[#fafaf9] dark:bg-[#111110] rounded-md border border-[#e4e4e0] dark:border-[#262623] text-xs text-[#6b6b66] dark:text-zinc-400 flex items-start gap-2.5 mt-3">
                   <Info className="w-4 h-4 text-[#fc4c02] shrink-0 mt-0.5" />
                   <span className="leading-relaxed text-[11px]">
-                    Metrics refreshed directly from official Instagram Graph Insights API (<code className="text-[#3a3a37] dark:text-zinc-300 font-mono bg-white dark:bg-[#181816] px-1 py-0.5 rounded">instagram_manage_insights</code>).
+                    Synced directly from your connected Instagram account (30-day rolling window; brand-new posts can take up to 48 hours to finish updating).
                   </span>
                 </div>
               </div>
@@ -446,14 +446,28 @@ export default function AnalyticsPage() {
                     key={post.id}
                     className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg overflow-hidden group hover:border-zinc-700 transition-colors flex flex-col"
                   >
-                    {/* Post Image with Rank Badge */}
+                    {/* Post Image / Video Cover with Rank Badge */}
                     <div className="relative aspect-[4/3] w-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
                       <img
-                        src={post.media_url || post.thumbnail_url}
-                        alt="Thumbnail"
+                        src={
+                          post.media_type === "VIDEO" || post.media_type === "REELS"
+                            ? post.thumbnail_url || post.media_url
+                            : post.media_url || post.thumbnail_url
+                        }
+                        alt={post.caption || "Instagram post thumbnail"}
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src =
+                            "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22300%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20fill%3D%22%2318181b%22%20width%3D%22400%22%20height%3D%22300%22%2F%3E%3Ctext%20fill%3D%22%2371717a%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3EInstagram%20Media%3C%2Ftext%3E%3C%2Fsvg%3E";
+                        }}
                         className="w-full h-full object-cover"
                         loading="lazy"
                       />
+                      {(post.media_type === "VIDEO" || post.media_type === "REELS") && (
+                        <div className="absolute bottom-3 left-3 px-2 py-0.5 rounded bg-black/75 text-[10px] font-semibold text-white uppercase tracking-wider">
+                          {post.media_type === "REELS" ? "Reel" : "Video"}
+                        </div>
+                      )}
                       <div className="absolute top-3 left-3 px-2.5 py-0.5 rounded bg-[#fc4c02] text-white font-black text-xs">
                         #{idx + 1}
                       </div>

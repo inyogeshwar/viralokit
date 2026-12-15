@@ -27,9 +27,17 @@ export async function GET(req: NextRequest) {
     const likeCount = searchParams.get("likeCount");
     const commentsCount = searchParams.get("commentsCount");
     const permalink = searchParams.get("permalink") || undefined;
+    const mediaType = searchParams.get("mediaType") as
+      | "IMAGE"
+      | "VIDEO"
+      | "CAROUSEL_ALBUM"
+      | "REELS"
+      | "STORIES"
+      | null;
 
     const mediaItem = {
       id: mediaId,
+      media_type: mediaType || undefined,
       like_count: likeCount !== null ? parseInt(likeCount, 10) : undefined,
       comments_count: commentsCount !== null ? parseInt(commentsCount, 10) : undefined,
       permalink,

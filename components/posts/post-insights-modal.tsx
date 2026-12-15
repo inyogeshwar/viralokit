@@ -11,7 +11,6 @@ import {
   MoreHorizontal,
   Info,
   ExternalLink,
-  Sparkles,
   TrendingUp,
   Loader2,
 } from "lucide-react";
@@ -49,6 +48,7 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
       if (!post) return null;
       const params = new URLSearchParams({
         mediaId: post.id,
+        mediaType: post.media_type,
         likeCount: (post.like_count ?? 0).toString(),
         commentsCount: (post.comments_count ?? 0).toString(),
       });
@@ -65,16 +65,19 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
 
   if (!post) return null;
 
+  const isVideoMedia = post.media_type === "REELS" || post.media_type === "VIDEO";
+
   const fallbackInsights: InstagramPostInsights = {
     mediaId: post.id,
     views: {
       total: post.like_count ?? 0,
-      followersPercent: (post.like_count ?? 0) > 0 ? 100 : 0,
+      followersPercent: 0,
       nonFollowersPercent: 0,
-      fromHome: post.like_count ?? 0,
+      fromHome: 0,
       fromProfile: 0,
       fromOther: 0,
       viewers: 0,
+      avgWatchTimeMs: null,
     },
     interactions: {
       total: (post.like_count ?? 0) + (post.comments_count ?? 0),
@@ -117,14 +120,30 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
         {/* Left: Media Showcase */}
         <div className="flex-1 bg-black flex items-center justify-center relative p-4 md:p-8 min-h-[300px] md:min-h-0 select-none">
           <div className="relative max-h-full max-w-full flex items-center justify-center">
-            <img
-              src={post.media_url || post.thumbnail_url}
-              alt={post.caption || "Instagram Media"}
-              className="max-h-[75vh] max-w-full object-contain rounded-lg shadow-2xl"
-            />
+            {isVideoMedia && post.media_url ? (
+              <video
+                src={post.media_url}
+                poster={post.thumbnail_url || undefined}
+                controls
+                playsInline
+                preload="metadata"
+                className="max-h-[75vh] max-w-full rounded-lg shadow-2xl bg-black"
+              />
+            ) : (
+              <img
+                src={isVideoMedia ? post.thumbnail_url || post.media_url : post.media_url || post.thumbnail_url}
+                alt={post.caption || "Instagram Media"}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src =
+                    "data:image/svg+xml;charset=UTF-8,%3Csvg%20width%3D%22400%22%20height%3D%22500%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20500%22%3E%3Crect%20fill%3D%22%2318181b%22%20width%3D%22400%22%20height%3D%22500%22%2F%3E%3Ctext%20fill%3D%22%2371717a%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20x%3D%2250%25%22%20y%3D%2250%25%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%3EPreview%20unavailable%3C%2Ftext%3E%3C%2Fsvg%3E";
+                }}
+                className="max-h-[75vh] max-w-full object-contain rounded-lg shadow-2xl"
+              />
+            )}
 
             {/* Right side floating action buttons (Instagram UI) */}
-            <div className="absolute right-3 bottom-6 flex flex-col items-center gap-4 text-[#0f0f0e] dark:text-white drop-shadow-md">
+            <div className={`absolute right-3 ${isVideoMedia ? "bottom-16" : "bottom-6"} flex flex-col items-center gap-4 text-white drop-shadow-md pointer-events-none`}>
               {/* Like */}
               <div className="flex flex-col items-center">
                 <button className="p-2 rounded-full hover:bg-white/20 transition-all active:scale-90">
@@ -165,11 +184,11 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
           {/* Header */}
           <div className="p-5 border-b border-zinc-800/60 sticky top-0 bg-[#0c0c0e]/95 backdrop-blur-md z-10 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#0f0f0e] dark:text-white tracking-tight flex items-center gap-2">
+              <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
                 Post Insights
                 {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-zinc-500" />}
               </h2>
-              <p className="text-[11px] text-zinc-400">Meta Graph API v27.0 Verified Data</p>
+              <p className="text-[11px] text-zinc-400">Live insights from your connected Instagram account</p>
             </div>
 
             {post.permalink && (
@@ -185,68 +204,39 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             )}
           </div>
 
-          <div className="p-5 space-y-6 text-[#0f0f0e] dark:text-zinc-100">
+          <div className="p-5 space-y-6 text-zinc-100">
             
             {/* 1. Views Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Views</span>
+                <span className="text-base font-semibold text-white">Views</span>
                 <Info className="w-3.5 h-3.5 text-zinc-500" />
               </div>
 
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-zinc-400 font-medium">Views</span>
-                <span className="text-sm font-semibold text-[#0f0f0e] dark:text-white">
+                <span className="text-sm font-semibold text-white">
                   {formatNumber(insights.views.total)}
                 </span>
               </div>
 
-              {/* Followers vs Non-followers Progress Bar */}
-              <div className="space-y-1.5 pt-1">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-zinc-400 font-medium">Viewers (Reach)</span>
+                <span className="font-semibold text-white">{formatNumber(insights.views.viewers)}</span>
+              </div>
+
+              {typeof insights.views.avgWatchTimeMs === "number" && insights.views.avgWatchTimeMs > 0 && (
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">Followers</span>
-                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.views.followersPercent}%</span>
+                  <span className="text-zinc-400 font-medium">Avg. watch time</span>
+                  <span className="font-semibold text-white">
+                    {(insights.views.avgWatchTimeMs / 1000).toFixed(1)}s
+                  </span>
                 </div>
-                <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-white h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(insights.views.followersPercent, 2)}%` }}
-                  />
-                </div>
+              )}
 
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-zinc-400">Non-followers</span>
-                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.views.nonFollowersPercent}%</span>
-                </div>
-                <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-[#9333ea] h-full rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(147,51,234,0.5)]"
-                    style={{ width: `${insights.views.nonFollowersPercent}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Sub Breakdown */}
-              <div className="pt-2 space-y-2 text-xs">
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">From Home</span>
-                  <span>{formatNumber(insights.views.fromHome)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">From Profile</span>
-                  <span>{formatNumber(insights.views.fromProfile)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">From Other</span>
-                  <span>{formatNumber(insights.views.fromOther)}</span>
-                </div>
-              </div>
-
-              {/* Viewers */}
-              <div className="pt-2 flex items-center justify-between text-xs border-t border-zinc-800/40">
-                <span className="text-zinc-400 font-medium">Viewers</span>
-                <span className="font-semibold text-[#0f0f0e] dark:text-white">{formatNumber(insights.views.viewers)}</span>
-              </div>
+              <p className="text-[11px] text-zinc-500 leading-relaxed pt-1">
+                Instagram&apos;s API reports total views and unique viewers per post; follower vs. non-follower percentages are only visible in the Instagram mobile app.
+              </p>
             </div>
 
             <div className="border-t border-zinc-800/60" />
@@ -254,61 +244,36 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
             {/* 2. Interactions Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Interactions</span>
+                <span className="text-base font-semibold text-white">Interactions</span>
                 <Info className="w-3.5 h-3.5 text-zinc-500" />
               </div>
 
               <div className="flex items-baseline justify-between">
                 <span className="text-xs text-zinc-400 font-medium">Interactions</span>
-                <span className="text-sm font-semibold text-[#0f0f0e] dark:text-white">
+                <span className="text-sm font-semibold text-white">
                   {formatNumber(insights.interactions.total)}
                 </span>
               </div>
 
-              {/* Followers vs Non-followers Progress Bar */}
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">Followers</span>
-                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.interactions.followersPercent}%</span>
-                </div>
-                <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-white h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(insights.interactions.followersPercent, 3)}%` }}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-zinc-400">Non-followers</span>
-                  <span className="font-medium text-[#0f0f0e] dark:text-white">{insights.interactions.nonFollowersPercent}%</span>
-                </div>
-                <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-[#9333ea] h-full rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(147,51,234,0.5)]"
-                    style={{ width: `${insights.interactions.nonFollowersPercent}%` }}
-                  />
-                </div>
-              </div>
-
               {/* Sub Breakdown */}
-              <div className="pt-2 space-y-2 text-xs">
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
+              <div className="pt-1 space-y-2 text-xs">
+                <div className="flex items-center justify-between text-zinc-300">
                   <span className="text-zinc-400">Post interactions</span>
                   <span>{formatNumber(insights.interactions.postInteractions)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
+                <div className="flex items-center justify-between text-zinc-300">
                   <span className="text-zinc-400">Likes</span>
                   <span>{formatNumber(insights.interactions.likes)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
+                <div className="flex items-center justify-between text-zinc-300">
                   <span className="text-zinc-400">Shares</span>
                   <span>{formatNumber(insights.interactions.shares)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
+                <div className="flex items-center justify-between text-zinc-300">
                   <span className="text-zinc-400">Saves</span>
                   <span>{formatNumber(insights.interactions.saves)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
+                <div className="flex items-center justify-between text-zinc-300">
                   <span className="text-zinc-400">Comments</span>
                   <span>{formatNumber(insights.interactions.comments)}</span>
                 </div>
@@ -317,63 +282,39 @@ export function PostInsightsModal({ post, onClose }: PostInsightsModalProps) {
               {/* Accounts engaged */}
               <div className="pt-2 flex items-center justify-between text-xs border-t border-zinc-800/40">
                 <span className="text-zinc-400 font-medium">Accounts engaged</span>
-                <span className="font-semibold text-[#0f0f0e] dark:text-white">
+                <span className="font-semibold text-white">
                   {formatNumber(insights.interactions.accountsEngaged)}
                 </span>
               </div>
             </div>
 
-            <div className="border-t border-zinc-800/60" />
+            {!isVideoMedia && (
+              <>
+                <div className="border-t border-zinc-800/60" />
 
-            {/* 3. Profile Section */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-1.5 text-zinc-400">
-                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Profile</span>
-              </div>
+                {/* 3. Profile Section (Feed Posts) */}
+                <div className="space-y-3 pb-4">
+                  <div className="flex items-center gap-1.5 text-zinc-400">
+                    <span className="text-base font-semibold text-white">Profile</span>
+                  </div>
 
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">Profile activity</span>
-                  <span>{formatNumber(insights.profile.activity)}</span>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between text-zinc-300">
+                      <span className="text-zinc-400">Profile activity</span>
+                      <span>{formatNumber(insights.profile.activity)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-zinc-300">
+                      <span className="text-zinc-400">Profile visits</span>
+                      <span>{formatNumber(insights.profile.visits)}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-zinc-300">
+                      <span className="text-zinc-400">Follows</span>
+                      <span>{formatNumber(insights.profile.follows)}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">Profile visits</span>
-                  <span>{formatNumber(insights.profile.visits)}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">External link taps</span>
-                  <span>{insights.profile.externalLinkTaps}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">Business address taps</span>
-                  <span>{insights.profile.businessAddressTaps}</span>
-                </div>
-                <div className="flex items-center justify-between text-[#3a3a37] dark:text-zinc-300">
-                  <span className="text-zinc-400">Follows</span>
-                  <span>{insights.profile.follows}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-zinc-800/60" />
-
-            {/* 4. Ad Section */}
-            <div className="space-y-3 pt-1 pb-4">
-              <div className="flex items-center justify-between">
-                <span className="text-base font-semibold text-[#0f0f0e] dark:text-white">Ad</span>
-                <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-semibold">Promotion</span>
-              </div>
-
-              <a
-                href={insights.boostUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#f09433] via-[#dc2743] to-[#bc1888] hover:opacity-95 text-white text-xs font-semibold transition-all shadow-lg shadow-[#fc4c02]/10 active:scale-[0.98]"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Boost this post</span>
-              </a>
-            </div>
+              </>
+            )}
 
           </div>
         </div>

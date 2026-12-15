@@ -56,11 +56,16 @@ export async function fetchRecentMedia(
 
 export async function fetchAccountAnalytics(
   userId: string,
-  accessToken: string
+  accessToken: string,
+  days = 28
 ): Promise<NormalizedAccountAnalytics | null> {
   if (!userId || !accessToken) {
     return null;
   }
+
+  const windowDays = Math.min(Math.max(Math.round(days), 1), 30);
+  const untilTs = Math.floor(Date.now() / 1000);
+  const sinceTs = untilTs - windowDays * 86400;
 
   try {
     // 1. Fetch Profile Data
@@ -73,7 +78,7 @@ export async function fetchAccountAnalytics(
       throw new Error(userData.error?.message || "Failed to fetch profile");
     }
 
-    // 2. Fetch Insights (day period)
+    // 2. Fetch Insights across explicit since/until window (Meta defaults to 24h when omitted)
     let reach: number | null = null;
     let impressions: number | null = null;
     let profileViews: number | null = null;
@@ -83,11 +88,19 @@ export async function fetchAccountAnalytics(
 
     try {
       const insightsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
-      const insightsUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=day&access_token=${encodeURIComponent(accessToken)}`;
+      const insightsUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=day&metric_type=total_value&since=${sinceTs}&until=${untilTs}&access_token=${encodeURIComponent(accessToken)}`;
       const insightsRes = await fetch(insightsUrl);
       const insightsData = await insightsRes.json();
       if (insightsRes.ok && Array.isArray(insightsData.data)) {
         reach = extractMetricValue(insightsData.data, "reach");
+      }
+      if (reach === null) {
+        const fallbackReachUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=${windowDays <= 7 ? "week" : "days_28"}&access_token=${encodeURIComponent(accessToken)}`;
+        const fbRes = await fetch(fallbackReachUrl);
+        const fbData = await fbRes.json();
+        if (fbRes.ok && Array.isArray(fbData.data)) {
+          reach = extractMetricValue(fbData.data, "reach");
+        }
       }
     } catch {
       // Metric not supported for this account type
@@ -95,7 +108,7 @@ export async function fetchAccountAnalytics(
 
     try {
       const interactionsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
-      const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=views,accounts_engaged,total_interactions,profile_links_taps&period=day&metric_type=total_value&access_token=${encodeURIComponent(accessToken)}`;
+      const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=views,accounts_engaged,total_interactions,profile_links_taps&period=day&metric_type=total_value&since=${sinceTs}&until=${untilTs}&access_token=${encodeURIComponent(accessToken)}`;
       const interRes = await fetch(interactionsUrl);
       const interData = await interRes.json();
       if (interRes.ok && Array.isArray(interData.data)) {
@@ -237,11 +250,18 @@ export async function fetchMediaInsights(
   let views: number | null = null;
   let reach: number | null = null;
   let saved: number | null = null;
+  let shares: number | null = null;
   let totalInteractions: number | null = null;
+  let follows: number | null = null;
+  let profileVisits: number | null = null;
+  let profileActivity: number | null = null;
+  let avgWatchTimeMs: number | null = null;
+
+  const isReelOrVideo = mediaItem?.media_type === "REELS" || mediaItem?.media_type === "VIDEO";
 
   if (accessToken && mediaId) {
     try {
-      const metricParams = "reach,saved,total_interactions,views";
+      const metricParams = "reach,saved,total_interactions,views,shares";
       const url = `${getMetaGraphUrl(`${mediaId}/insights`, accessToken)}?metric=${metricParams}&access_token=${encodeURIComponent(accessToken)}`;
       const res = await fetch(url);
       const data = await res.json();
@@ -249,6 +269,7 @@ export async function fetchMediaInsights(
         views = extractMetricValue(data.data, "views") ?? extractMetricValue(data.data, "plays") ?? extractMetricValue(data.data, "impressions");
         reach = extractMetricValue(data.data, "reach");
         saved = extractMetricValue(data.data, "saved");
+        shares = extractMetricValue(data.data, "shares");
         totalInteractions = extractMetricValue(data.data, "total_interactions");
       } else if (data.error) {
         console.warn("Meta media insights warning:", data.error.message);
@@ -256,22 +277,45 @@ export async function fetchMediaInsights(
     } catch (e) {
       console.warn("Could not fetch raw Meta media insights:", e);
     }
+
+    // Extra metrics supported per media type (fails safely when Meta restricts a field)
+    try {
+      if (isReelOrVideo) {
+        const reelUrl = `${getMetaGraphUrl(`${mediaId}/insights`, accessToken)}?metric=ig_reels_avg_watch_time&access_token=${encodeURIComponent(accessToken)}`;
+        const reelRes = await fetch(reelUrl);
+        const reelData = await reelRes.json();
+        if (reelRes.ok && Array.isArray(reelData.data)) {
+          avgWatchTimeMs = extractMetricValue(reelData.data, "ig_reels_avg_watch_time");
+        }
+      } else {
+        const feedUrl = `${getMetaGraphUrl(`${mediaId}/insights`, accessToken)}?metric=follows,profile_visits,profile_activity&access_token=${encodeURIComponent(accessToken)}`;
+        const feedRes = await fetch(feedUrl);
+        const feedData = await feedRes.json();
+        if (feedRes.ok && Array.isArray(feedData.data)) {
+          follows = extractMetricValue(feedData.data, "follows");
+          profileVisits = extractMetricValue(feedData.data, "profile_visits");
+          profileActivity = extractMetricValue(feedData.data, "profile_activity");
+        }
+      }
+    } catch {
+      // Optional per-type metrics
+    }
   }
 
   // 100% REAL data from Instagram
   const likesCount = typeof mediaItem?.like_count === "number" ? mediaItem.like_count : 0;
   const commentsCount = typeof mediaItem?.comments_count === "number" ? mediaItem.comments_count : 0;
   const savesCount = typeof saved === "number" ? saved : 0;
-  const sharesCount = 0; // Meta Graph API does not expose organic shares on standard endpoints
+  const sharesCount = typeof shares === "number" ? shares : 0;
 
   // Real total interactions from Meta or real sum of interactions
   const interactionsTotal = typeof totalInteractions === "number" && totalInteractions >= 0
     ? totalInteractions
-    : (likesCount + commentsCount + savesCount);
+    : (likesCount + commentsCount + savesCount + sharesCount);
 
-  // Accounts engaged
+  // Accounts engaged (Graph media insights does not always expose accounts_engaged separately)
   const accountsEngaged = interactionsTotal > 0
-    ? Math.min(interactionsTotal, likesCount + commentsCount)
+    ? Math.min(interactionsTotal, likesCount + commentsCount + savesCount + sharesCount)
     : 0;
 
   // Real Views: use Meta views metric if returned, else real reach or real likes
@@ -281,32 +325,23 @@ export async function fetchMediaInsights(
 
   const viewers = typeof reach === "number" ? reach : 0;
 
-  // Real views distribution
-  const fromHome = totalViews;
-  const fromProfile = 0;
-  const fromOther = 0;
-
-  const followersViewPercent = totalViews > 0 ? 100 : 0;
-  const nonFollowersViewPercent = 0;
-
-  const followersIntPercent = interactionsTotal > 0 ? 100 : 0;
-  const nonFollowersIntPercent = 0;
-
   return {
     mediaId,
     views: {
       total: totalViews,
-      followersPercent: followersViewPercent,
-      nonFollowersPercent: nonFollowersViewPercent,
-      fromHome,
-      fromProfile,
-      fromOther,
+      // Meta's GET /{media-id}/insights does not expose follower-vs-non-follower split or traffic sources
+      followersPercent: 0,
+      nonFollowersPercent: 0,
+      fromHome: 0,
+      fromProfile: 0,
+      fromOther: 0,
       viewers,
+      avgWatchTimeMs,
     },
     interactions: {
       total: interactionsTotal,
-      followersPercent: followersIntPercent,
-      nonFollowersPercent: nonFollowersIntPercent,
+      followersPercent: 0,
+      nonFollowersPercent: 0,
       postInteractions: interactionsTotal,
       likes: likesCount,
       shares: sharesCount,
@@ -315,11 +350,11 @@ export async function fetchMediaInsights(
       accountsEngaged,
     },
     profile: {
-      activity: 0,
-      visits: 0,
+      activity: typeof profileActivity === "number" ? profileActivity : 0,
+      visits: typeof profileVisits === "number" ? profileVisits : 0,
       externalLinkTaps: 0,
       businessAddressTaps: 0,
-      follows: 0,
+      follows: typeof follows === "number" ? follows : 0,
     },
     boostUrl: mediaItem?.permalink || "https://www.instagram.com",
   };
