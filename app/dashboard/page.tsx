@@ -275,7 +275,15 @@ export default function DashboardPage() {
               </div>
             ) : recentMedia.length > 0 ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                {recentMedia.slice(0, 4).map((post: any) => (
+                {recentMedia.slice(0, 4).map((post: any) => {
+                  const activeRules = (funnelsData?.funnels || []).filter((f: any) => f.is_active);
+                  const specificRule = activeRules.find(
+                    (f: any) => String(f.target_media_id || "") === String(post.id)
+                  );
+                  const globalRule = activeRules.find((f: any) => !f.target_media_id);
+                  const matchedRule = specificRule || globalRule;
+
+                  return (
                   <div
                     key={post.id}
                     className="rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] overflow-hidden flex flex-col justify-between"
@@ -292,6 +300,19 @@ export default function DashboardPage() {
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                         loading="lazy"
                       />
+                      {matchedRule && (
+                        <span
+                          className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold flex items-center gap-1 ${
+                            specificRule
+                              ? "bg-[#fc4c02] text-white"
+                              : "bg-black/70 text-white border border-white/15"
+                          }`}
+                        >
+                          <Zap className="w-2.5 h-2.5" />
+                          {matchedRule.keyword}
+                          {!specificRule ? " (All)" : ""}
+                        </span>
+                      )}
                       <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-mono text-white flex items-center gap-1">
                         <BarChart3 className="w-3 h-3 text-[#fc4c02]" /> Insights
                       </span>
@@ -309,13 +330,16 @@ export default function DashboardPage() {
 
                       <Link href={`/automations?mediaId=${post.id}`} className="block">
                         <Button variant="secondary" className="w-full h-9 text-xs font-medium justify-between px-3">
-                          <span>Set up Auto-DM</span>
+                          <span>
+                            {specificRule ? `Auto-DM Active (${specificRule.keyword})` : "Set up Auto-DM"}
+                          </span>
                           <ArrowRight className="w-3.5 h-3.5 text-[#fc4c02]" />
                         </Button>
                       </Link>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="p-8 sm:p-10 text-center rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">

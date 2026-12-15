@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
+import { getMetaGraphUrl } from "@/lib/config";
 import {
   FunnelAttachment,
   normalizeFunnelAttachments,
@@ -126,6 +127,52 @@ export async function GET() {
 
           followersGained = convertedUsers.size;
           existingFollowers = preExistingUsers.size;
+        }
+
+        // Hydrate live thumbnails & captions for rules bound to specific posts
+        const targetIds = Array.from(
+          new Set(
+            funnels
+              .map((f) => f.target_media_id)
+              .filter((id): id is string => Boolean(id && id !== "NEXT_POST" && isValidMetaId(id)))
+          )
+        ).slice(0, 20);
+
+        if (targetIds.length > 0) {
+          const creds = await getUserInstagramCredentials(user.id);
+          if (creds?.accessToken) {
+            const mediaMap = new Map<
+              string,
+              { id: string; mediaType?: string; thumbnailUrl?: string; caption?: string; permalink?: string }
+            >();
+            await Promise.allSettled(
+              targetIds.map(async (mid) => {
+                const url = `${getMetaGraphUrl(mid, creds.accessToken)}?fields=id,media_type,media_url,thumbnail_url,caption,permalink&access_token=${encodeURIComponent(
+                  creds.accessToken
+                )}`;
+                const res = await fetch(url);
+                const m = await res.json();
+                if (res.ok && m?.id) {
+                  const thumb =
+                    m.media_type === "VIDEO" || m.media_type === "REELS"
+                      ? m.thumbnail_url || m.media_url
+                      : m.media_url || m.thumbnail_url;
+                  mediaMap.set(String(mid), {
+                    id: String(m.id),
+                    mediaType: m.media_type,
+                    thumbnailUrl: thumb || undefined,
+                    caption: m.caption || undefined,
+                    permalink: m.permalink || undefined,
+                  });
+                }
+              })
+            );
+            funnels = funnels.map((f) =>
+              f.target_media_id && mediaMap.has(String(f.target_media_id))
+                ? { ...f, targetMedia: mediaMap.get(String(f.target_media_id)) }
+                : f
+            );
+          }
         }
       }
     } catch (err) {

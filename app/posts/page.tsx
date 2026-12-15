@@ -19,6 +19,7 @@ import {
   BarChart3,
   CheckCircle2,
   AlertTriangle,
+  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -49,6 +50,17 @@ export default function PostsPage() {
   });
 
   const posts: InstagramMediaItem[] = publishedData?.posts || [];
+
+  const { data: funnelsData } = useQuery({
+    queryKey: ["growth-funnels"],
+    queryFn: async () => (await fetch("/api/meta/growth-funnel")).json(),
+  });
+  const activeFunnels: any[] = (funnelsData?.funnels || []).filter((f: any) => f.is_active);
+  const getPostFunnels = (postId: string) => {
+    const specific = activeFunnels.filter((f) => String(f.target_media_id || "") === String(postId));
+    const globalAll = activeFunnels.filter((f) => !f.target_media_id);
+    return { specific, globalAll };
+  };
 
   // 2. Fetch Scheduled Posts Queue from Supabase with 12s live polling
   const { data: scheduledData, isLoading: isScheduledLoading, refetch: refetchScheduled } = useQuery({
@@ -306,6 +318,33 @@ export default function PostsPage() {
                         />
 
                         {/* Top Bar on Image */}
+                        {(() => {
+                          const { specific, globalAll } = getPostFunnels(post.id);
+                          const badgeRule = specific[0] || globalAll[0];
+                          if (!badgeRule) return null;
+                          return (
+                            <Link
+                              href="/automations?tab=flows"
+                              onClick={(e) => e.stopPropagation()}
+                              title={
+                                specific.length > 0
+                                  ? `Auto-DM "${specific.map((s) => s.keyword).join(", ")}" active on this post`
+                                  : `Global Auto-DM "${badgeRule.keyword}" applies to all posts`
+                              }
+                              className={`absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold shadow-sm ${
+                                specific.length > 0
+                                  ? "bg-[#fc4c02] text-white"
+                                  : "bg-black/75 backdrop-blur-sm text-white border border-white/15"
+                              }`}
+                            >
+                              <Zap className="w-2.5 h-2.5 shrink-0" />
+                              <span>
+                                {badgeRule.keyword}
+                                {specific.length === 0 ? " (All)" : ""}
+                              </span>
+                            </Link>
+                          );
+                        })()}
                         <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
                           <Badge variant="secondary" className="text-[10px] py-0 px-1.5 bg-black/60 backdrop-blur-sm text-white border-0">
                             {post.media_type}
@@ -362,6 +401,15 @@ export default function PostsPage() {
                               <span>Insights</span>
                             </Button>
 
+                            <Link
+                              href={`/automations?mediaId=${post.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-[11px] h-7 px-2 rounded-md text-[#fc4c02] hover:bg-[#fc4c02]/10 font-medium"
+                            >
+                              <Zap className="w-3 h-3" />
+                              <span>Auto-DM</span>
+                            </Link>
+
                             <Button
                               size="sm"
                               variant="ghost"
@@ -409,10 +457,28 @@ export default function PostsPage() {
                         </div>
 
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
+                          <div className="flex items-center gap-2 mb-1 flex-wrap">
                             <Badge variant="secondary" className="text-[9px] py-0">
                               {post.media_type}
                             </Badge>
+                            {(() => {
+                              const { specific, globalAll } = getPostFunnels(post.id);
+                              const badgeRule = specific[0] || globalAll[0];
+                              if (!badgeRule) return null;
+                              return (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0 rounded-full text-[9px] font-mono font-semibold ${
+                                    specific.length > 0
+                                      ? "bg-[#fc4c02] text-white"
+                                      : "bg-zinc-800 text-zinc-200"
+                                  }`}
+                                >
+                                  <Zap className="w-2.5 h-2.5" />
+                                  {badgeRule.keyword}
+                                  {specific.length === 0 ? " (All)" : ""}
+                                </span>
+                              );
+                            })()}
                             <span className="text-[10px] text-zinc-500">{formatDate(post.timestamp)}</span>
                           </div>
                           <p className="text-xs text-[#3a3a37] dark:text-zinc-200 truncate group-hover:text-purple-300 transition-colors">

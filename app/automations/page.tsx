@@ -160,7 +160,7 @@ function AutomationsWorkspace() {
 
   const { data: postsData, isLoading: isPostsLoading, refetch: refetchPosts } = useQuery({
     queryKey: ["recent-posts-picker"],
-    queryFn: async () => (await fetch("/api/meta/posts?limit=12")).json(),
+    queryFn: async () => (await fetch("/api/meta/posts?limit=30")).json(),
   });
 
   const { data: basicsData, refetch: refetchBasics } = useQuery({
@@ -1411,7 +1411,24 @@ function AutomationsWorkspace() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {activeFunnels.map((funnel: any) => (
+                  {activeFunnels.map((funnel: any) => {
+                    const matchedPost =
+                      funnel.targetMedia ||
+                      (funnel.target_media_id && funnel.target_media_id !== "NEXT_POST"
+                        ? recentPosts.find((p: any) => String(p.id) === String(funnel.target_media_id))
+                        : null);
+                    const targetThumb = matchedPost
+                      ? matchedPost.thumbnailUrl ||
+                        (matchedPost.media_type === "VIDEO" || matchedPost.media_type === "REELS"
+                          ? matchedPost.thumbnail_url || matchedPost.media_url
+                          : matchedPost.media_url || matchedPost.thumbnail_url)
+                      : null;
+                    const targetPermalink =
+                      matchedPost?.permalink || funnel.target_media_permalink || null;
+                    const targetCaption =
+                      matchedPost?.caption || funnel.target_media_caption || null;
+
+                    return (
                     <div
                       key={funnel.id}
                       className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] flex flex-col justify-between space-y-4"
@@ -1425,6 +1442,53 @@ function AutomationsWorkspace() {
                             {funnel.is_active ? "Live" : "Paused"}
                           </Badge>
                         </div>
+
+                        {/* Attached Post / Reel Thumbnail Strip */}
+                        {funnel.target_media_id && funnel.target_media_id !== "NEXT_POST" ? (
+                          <div className="p-2 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] flex items-center gap-2.5">
+                            <div className="w-11 h-11 rounded-lg bg-[#181816] overflow-hidden shrink-0 border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-center">
+                              {targetThumb ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={targetThumb}
+                                  alt={targetCaption || "Attached post"}
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <ImageIcon className="w-4 h-4 text-[#6b6b66]" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <span className="text-[10px] font-mono uppercase text-[#fc4c02] block">
+                                {(matchedPost?.mediaType || matchedPost?.media_type || "POST")} · Specific Post
+                              </span>
+                              <p className="text-[11px] text-[#3a3a37] dark:text-[#c9c9c4] truncate">
+                                {targetCaption || `Media ID: ${funnel.target_media_id}`}
+                              </p>
+                            </div>
+                            {targetPermalink && (
+                              <a
+                                href={targetPermalink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Open post on Instagram"
+                                className="p-1.5 rounded-lg text-[#6b6b66] hover:text-[#fc4c02] shrink-0"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="px-2.5 py-1.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[10px] font-mono text-[#6b6b66] dark:text-[#8e8e88] flex items-center gap-1.5">
+                            <ImageIcon className="w-3 h-3 text-[#fc4c02] shrink-0" />
+                            <span>
+                              {funnel.target_media_id === "NEXT_POST"
+                                ? "Applies to your next uploaded post"
+                                : "Applies to ALL Posts & Reels"}
+                            </span>
+                          </div>
+                        )}
 
                         <p className="text-xs text-[#3a3a37] dark:text-[#c9c9c4] line-clamp-2 leading-relaxed">
                           {funnel.unlocked_content_text}
@@ -1507,7 +1571,8 @@ function AutomationsWorkspace() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
