@@ -26,7 +26,10 @@ export async function GET(request: Request) {
 
   const origin = process.env.NODE_ENV === "production" ? config.app.url : reqUrl.origin;
   const providerTag = useFacebookLogin ? "facebook" : "instagram";
-  const nextTarget = reqUrl.searchParams.get("next") === "settings" ? "settings" : "dashboard";
+  const nextParam = reqUrl.searchParams.get("next");
+  const nextTarget =
+    nextParam === "settings" || nextParam === "channels" ? nextParam : "dashboard";
+  const rerequest = reqUrl.searchParams.get("rerequest") === "1";
 
   // Bind the CSRF state to the authenticated user & OAuth provider so a state
   // cannot be replayed across users or providers.
@@ -48,7 +51,7 @@ export async function GET(request: Request) {
           "instagram_content_publish",
           "instagram_manage_insights",
         ].join(",")
-      )}&state=${state}`
+      )}${rerequest ? "&auth_type=rerequest" : ""}&state=${state}`
     : `https://www.instagram.com/oauth/authorize?enable_fb_login=0&force_reauth=true&client_id=${appId}&redirect_uri=${encodeURIComponent(
         redirectUri
       )}&response_type=code&scope=${encodeURIComponent(

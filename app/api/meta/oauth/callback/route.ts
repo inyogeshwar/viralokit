@@ -19,6 +19,16 @@ export async function GET(request: NextRequest) {
   const error = searchParams.get("error");
   const errorMessage = searchParams.get("error_message");
 
+  const cookieState = request.cookies.get("oauth_state")?.value;
+  const [nonce, stateUserId, stateProvider, stateNext] = (state || "").split(":");
+  const successDest =
+    stateNext === "settings"
+      ? "/settings"
+      : stateNext === "channels"
+        ? "/channels?tab=facebook"
+        : "/dashboard";
+  const errorDestBase = stateNext === "channels" ? "/channels?tab=facebook&" : "/settings?";
+
   // State is single-use: clear it immediately on any exit path.
   const redirectWithClearedState = (target: string) => {
     const res = NextResponse.redirect(target);
@@ -28,16 +38,13 @@ export async function GET(request: NextRequest) {
 
   if (error) {
     console.error("Meta OAuth Error:", error, errorMessage);
-    return redirectWithClearedState(`${origin}/settings?error=${encodeURIComponent(errorMessage || error)}`);
+    return redirectWithClearedState(`${origin}${errorDestBase}error=${encodeURIComponent(errorMessage || error)}`);
   }
 
   if (!code) {
-    return redirectWithClearedState(`${origin}/settings?error=Missing+authorization+code`);
+    return redirectWithClearedState(`${origin}${errorDestBase}error=Missing+authorization+code`);
   }
 
-  const cookieState = request.cookies.get("oauth_state")?.value;
-  const [nonce, stateUserId, stateProvider, stateNext] = (state || "").split(":");
-  const successDest = stateNext === "settings" ? "/settings" : "/dashboard";
   if (!nonce || stateUserId !== user.id || state !== cookieState) {
     return redirectWithClearedState(`${origin}/connect?error=Invalid+state+parameter`);
   }
@@ -59,7 +66,9 @@ export async function GET(request: NextRequest) {
       pageId?: string | null;
       pageName?: string | null;
       pageAccessToken?: string | null;
+      preserveExistingIgAuth?: boolean;
     } | null = null;
+    let fbDiagnosticError: string | null = null;
 
     let igTokenData: any = null;
     let igTokenOk = false;
@@ -173,8 +182,40 @@ export async function GET(request: NextRequest) {
       const accountsRes = await fetch(accountsUrl);
       const accountsData = await accountsRes.json();
 
-      if (accountsData.data && Array.isArray(accountsData.data)) {
-        for (const page of accountsData.data) {
+      const pages: any[] = Array.isArray(accountsData?.data) ? accountsData.data : [];
+
+      if (stateNext === "channels") {
+        // Channel connect mode: preserve existing Instagram account & token, attach Facebook Page
+        const supabaseCheck = await createClient();
+        const { data: currentRow } = await supabaseCheck
+          .from("instagram_accounts")
+          .select("instagram_user_id, username, profile_picture_url")
+          .eq("user_id", user.id)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (pages.length > 0 && currentRow?.instagram_user_id) {
+          const matchingPage =
+            pages.find((p) => {
+              const igNode = p.instagram_business_account || p.connected_instagram_account;
+              return igNode?.id && String(igNode.id) === String(currentRow.instagram_user_id);
+            }) || pages[0];
+
+          igAccount = {
+            id: String(currentRow.instagram_user_id),
+            username: currentRow.username || undefined,
+            profile_picture_url: currentRow.profile_picture_url || null,
+            pageId: matchingPage.id ? String(matchingPage.id) : null,
+            pageName: matchingPage.name || null,
+            pageAccessToken: matchingPage.access_token || longLivedToken,
+            preserveExistingIgAuth: true,
+          };
+        }
+      }
+
+      if (!igAccount && pages.length > 0) {
+        for (const page of pages) {
           const igNode = page.instagram_business_account || page.connected_instagram_account;
           if (igNode?.id) {
             igAccount = {
@@ -191,9 +232,9 @@ export async function GET(request: NextRequest) {
         }
 
         // If user already has an Instagram Login row and Facebook returned a Page without instagram_business_account,
-        // attach the Facebook Page credentials to their existing connected IG account.
-        if (!igAccount && accountsData.data.length > 0) {
-          const firstPage = accountsData.data[0];
+        // attach the Facebook Page credentials while keeping their working Instagram token intact.
+        if (!igAccount) {
+          const firstPage = pages[0];
           const supabaseCheck = await createClient();
           const { data: currentRow } = await supabaseCheck
             .from("instagram_accounts")
@@ -211,16 +252,40 @@ export async function GET(request: NextRequest) {
               pageId: String(firstPage.id),
               pageName: firstPage.name || null,
               pageAccessToken: firstPage.access_token || null,
+              preserveExistingIgAuth: true,
             };
           }
         }
       }
 
       if (!igAccount) {
+        let declinedPerms: string[] = [];
+        try {
+          const permRes = await fetch(
+            `${getMetaGraphUrl("me/permissions")}?access_token=${encodeURIComponent(longLivedToken)}`
+          );
+          const permData = await permRes.json();
+          if (Array.isArray(permData?.data)) {
+            declinedPerms = permData.data
+              .filter((p: any) => p?.status === "declined")
+              .map((p: any) => String(p.permission));
+          }
+        } catch {}
+
+        if (pages.length === 0) {
+          fbDiagnosticError = declinedPerms.length > 0
+            ? `Facebook permissions declined (${declinedPerms.join(", ")}). Reconnect and allow Page permissions.`
+            : "Facebook returned 0 Pages for this login. In the Facebook prompt, click 'Edit settings' and tick your Facebook Page (or make sure this Facebook profile owns/admins a Page).";
+        } else {
+          fbDiagnosticError =
+            "Facebook returned a Page, but no Instagram Professional account is linked to it yet. Connect Instagram first in Settings, or link this Page to your IG Professional account.";
+        }
+
         console.warn(
-          "[OAuth Callback] Facebook me/accounts returned no linked IG account:",
+          "[OAuth Callback] Facebook me/accounts unresolved:",
           JSON.stringify({
-            pagesCount: Array.isArray(accountsData?.data) ? accountsData.data.length : 0,
+            pagesCount: pages.length,
+            declinedPerms,
             error: accountsData?.error?.message || null,
           })
         );
@@ -229,8 +294,9 @@ export async function GET(request: NextRequest) {
 
     if (!igAccount || !isValidMetaId(igAccount.id)) {
       return redirectWithClearedState(
-        `${origin}/settings?error=${encodeURIComponent(
-          "No Facebook Page linked to an Instagram Professional account was returned. In Facebook Login, select your Page and ensure your Instagram is linked to that Page."
+        `${origin}${errorDestBase}error=${encodeURIComponent(
+          fbDiagnosticError ||
+            "No Facebook Page linked to an Instagram Professional account was returned. In Facebook Login, select your Page and ensure your Instagram is linked to that Page."
         )}`
       );
     }
@@ -273,11 +339,15 @@ export async function GET(request: NextRequest) {
           await supabase
             .from("instagram_accounts")
             .update({
-              instagram_user_id: igAccount.id,
-              username: igAccount.username || null,
-              profile_picture_url: igAccount.profile_picture_url || null,
-              access_token_encrypted: encryptedToken,
-              token_expires_at: expiresAt,
+              ...(igAccount.preserveExistingIgAuth
+                ? {}
+                : {
+                    instagram_user_id: igAccount.id,
+                    username: igAccount.username || null,
+                    profile_picture_url: igAccount.profile_picture_url || null,
+                    access_token_encrypted: encryptedToken,
+                    token_expires_at: expiresAt,
+                  }),
               ...(Object.keys(mergedCapabilities).length > 0 ? { capabilities_json: mergedCapabilities } : {}),
               updated_at: new Date().toISOString(),
             })
@@ -307,12 +377,13 @@ export async function GET(request: NextRequest) {
       throw new Error(persistError.message);
     }
 
-    // Success: clear cookie and redirect straight into studio or settings
-    return redirectWithClearedState(`${origin}${successDest}?success=Account+connected`);
+    // Success: clear cookie and redirect straight into studio, channels, or settings
+    const sep = successDest.includes("?") ? "&" : "?";
+    return redirectWithClearedState(`${origin}${successDest}${sep}success=Account+connected`);
   } catch (err: any) {
     console.error("Meta OAuth Callback Error:", err);
     return redirectWithClearedState(
-      `${origin}/settings?error=${encodeURIComponent(sanitizeErrorMessage(err, "Failed to connect account"))}`
+      `${origin}${errorDestBase}error=${encodeURIComponent(sanitizeErrorMessage(err, "Failed to connect account"))}`
     );
   }
 }

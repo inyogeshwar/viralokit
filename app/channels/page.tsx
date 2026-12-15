@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Share2,
@@ -27,6 +27,26 @@ import { Badge } from "@/components/ui/badge";
 
 export default function ChannelsPage() {
   const [activeTab, setActiveTab] = useState<"threads" | "facebook">("threads");
+  const [oauthAlert, setOauthAlert] = useState<{ type: "error" | "success"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab === "facebook" || tab === "threads") {
+      setActiveTab(tab);
+    }
+    const err = params.get("error");
+    const ok = params.get("success");
+    if (err) {
+      setOauthAlert({ type: "error", text: err });
+      setActiveTab("facebook");
+      toast.error(err);
+    } else if (ok) {
+      setOauthAlert({ type: "success", text: ok });
+      toast.success(ok);
+    }
+  }, []);
 
   // Threads State
   const [threadText, setThreadText] = useState("");
@@ -57,11 +77,13 @@ export default function ChannelsPage() {
 
   // Fetch capabilities & user
   const { data: authData } = useQuery({
-    queryKey: ["auth-me"],
+    queryKey: ["auth-user"],
     queryFn: async () => {
       const res = await fetch("/api/auth/me");
       return res.json();
     },
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const { data: capabilities, refetch: refetchCapabilities } = useQuery({
@@ -749,7 +771,7 @@ export default function ChannelsPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          window.location.href = "/api/meta/oauth/start?provider=facebook";
+                          window.location.href = "/api/meta/oauth/start?provider=facebook&next=channels&rerequest=1";
                         }}
                         className="text-xs h-9 border-zinc-700 text-[#3a3a37] dark:text-zinc-200 hover:bg-zinc-800"
                       >
@@ -764,6 +786,25 @@ export default function ChannelsPage() {
                         Verify & Save Page
                       </Button>
                     </div>
+                    {oauthAlert?.type === "error" && (
+                      <div className="p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-700 dark:text-red-300 space-y-2">
+                        <p>{oauthAlert.text}</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.location.href = "/api/meta/oauth/start?provider=facebook&next=channels&rerequest=1";
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#fc4c02] hover:bg-[#e04300] text-white font-medium cursor-pointer"
+                        >
+                          Re-select Facebook Pages
+                        </button>
+                      </div>
+                    )}
+                    {oauthAlert?.type === "success" && (
+                      <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-700 dark:text-emerald-300">
+                        {oauthAlert.text}
+                      </div>
+                    )}
                   </form>
                 )}
               </div>

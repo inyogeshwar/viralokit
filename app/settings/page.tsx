@@ -39,6 +39,8 @@ export default function SettingsPage() {
   const [creatorTheme, setCreatorTheme] = useState("Creator Content, Product Storytelling & Reels");
   const [isRefreshingToken, setIsRefreshingToken] = useState(false);
 
+  const [oauthBanner, setOauthBanner] = useState<{ type: "error" | "success"; text: string } | null>(null);
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const savedKey = localStorage.getItem("viralokit_gemini_api_key");
@@ -59,8 +61,10 @@ export default function SettingsPage() {
       const oauthErr = params.get("error");
       const oauthSuccess = params.get("success");
       if (oauthErr) {
+        setOauthBanner({ type: "error", text: oauthErr });
         toast.error(oauthErr);
       } else if (oauthSuccess) {
+        setOauthBanner({ type: "success", text: oauthSuccess });
         toast.success(oauthSuccess);
       }
     }
@@ -72,13 +76,15 @@ export default function SettingsPage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
 
-  // 1. Fetch system & user status
-  const { data: authData, refetch: refetchAuth } = useQuery({
-    queryKey: ["auth-me"],
+  // 1. Fetch system & user status (share ["auth-user"] key with Header so UI stays in sync)
+  const { data: authData, isLoading: isAuthLoading, refetch: refetchAuth } = useQuery({
+    queryKey: ["auth-user"],
     queryFn: async () => {
       const res = await fetch("/api/auth/me");
       return res.json();
     },
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   useEffect(() => {
@@ -304,6 +310,26 @@ export default function SettingsPage() {
             </p>
           </div>
 
+          {oauthBanner && (
+            <div
+              className={`rounded-[12px] p-4 border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                oauthBanner.type === "error"
+                  ? "bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300"
+                  : "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+              }`}
+            >
+              <span>{oauthBanner.text}</span>
+              {oauthBanner.type === "error" && (
+                <a
+                  href="/api/meta/oauth/start?provider=facebook&next=settings&rerequest=1"
+                  className="inline-flex items-center justify-center px-3 py-1.5 rounded-md bg-[#fc4c02] hover:bg-[#e04300] text-white font-medium shrink-0"
+                >
+                  Re-select Facebook Pages
+                </a>
+              )}
+            </div>
+          )}
+
           {/* Instagram Account Integration */}
           <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-[14px] p-5 sm:p-7 space-y-5">
             <div className="flex items-center justify-between pb-4 border-b border-[#e4e4e0] dark:border-[#262623]">
@@ -408,7 +434,9 @@ export default function SettingsPage() {
                   </div>
                 ) : (
                   <div>
-                    <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">Creator Workspace</p>
+                    <p className="font-semibold text-sm text-[#0f0f0e] dark:text-white">
+                      {isAuthLoading ? "Loading Account..." : "Creator Workspace"}
+                    </p>
                     <p className="text-[#6b6b66] dark:text-[#8e8e88] text-xs">Authenticated session</p>
                   </div>
                 )}
@@ -420,7 +448,7 @@ export default function SettingsPage() {
                   >
                     Agent MCP
                   </a>
-                  {authData?.user ? (
+                  {isAuthLoading ? null : authData?.user ? (
                     <form action="/api/auth/logout" method="POST">
                       <Button type="submit" variant="secondary" size="sm" className="text-xs h-9 px-3.5 gap-2">
                         <LogOut className="w-3.5 h-3.5" />
