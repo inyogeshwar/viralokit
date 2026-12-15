@@ -83,12 +83,11 @@ export async function fetchAccountAnalytics(
 
     try {
       const insightsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
-      const insightsUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach,views&period=day&access_token=${encodeURIComponent(accessToken)}`;
+      const insightsUrl = `${getMetaGraphUrl(insightsTarget, accessToken)}?metric=reach&period=day&access_token=${encodeURIComponent(accessToken)}`;
       const insightsRes = await fetch(insightsUrl);
       const insightsData = await insightsRes.json();
       if (insightsRes.ok && Array.isArray(insightsData.data)) {
         reach = extractMetricValue(insightsData.data, "reach");
-        impressions = extractMetricValue(insightsData.data, "views") ?? extractMetricValue(insightsData.data, "impressions");
       }
     } catch {
       // Metric not supported for this account type
@@ -96,11 +95,12 @@ export async function fetchAccountAnalytics(
 
     try {
       const interactionsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
-      const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=profile_views,accounts_engaged,total_interactions&period=day&metric_type=total_value&access_token=${encodeURIComponent(accessToken)}`;
+      const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=views,accounts_engaged,total_interactions,profile_links_taps&period=day&metric_type=total_value&access_token=${encodeURIComponent(accessToken)}`;
       const interRes = await fetch(interactionsUrl);
       const interData = await interRes.json();
       if (interRes.ok && Array.isArray(interData.data)) {
-        profileViews = extractMetricValue(interData.data, "profile_views");
+        impressions = extractMetricValue(interData.data, "views");
+        profileViews = extractMetricValue(interData.data, "profile_links_taps");
         accountsEngaged = extractMetricValue(interData.data, "accounts_engaged");
         totalInteractions = extractMetricValue(interData.data, "total_interactions");
       }

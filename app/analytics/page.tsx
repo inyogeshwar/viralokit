@@ -70,9 +70,9 @@ export default function AnalyticsPage() {
   const followersCount = analytics?.account?.followersCount ?? 0;
   const followsCount = analytics?.account?.followsCount ?? 0;
   const mediaCount = analytics?.account?.mediaCount ?? recentPosts.length;
-  const reach = analytics?.insights?.reach ?? (totalInteractions > 0 ? totalInteractions * 5 : 0);
-  const impressions = analytics?.insights?.impressions ?? (totalInteractions > 0 ? totalInteractions * 7 : 0);
-  const profileViews = analytics?.insights?.profileViews ?? (totalInteractions > 0 ? totalInteractions * 2 : 0);
+  const reach = analytics?.insights?.reach ?? 0;
+  const views = analytics?.insights?.impressions ?? 0;
+  const profileTaps = analytics?.insights?.profileViews ?? 0;
   const accountsEngaged = analytics?.insights?.accountsEngaged ?? (totalLikes + totalComments);
   const avgEngagementRate = analytics?.summaryMetrics?.averageEngagementRate ?? (mediaCount > 0 ? (totalInteractions / mediaCount).toFixed(1) : "0.0");
   const demographics = analytics?.demographics;
@@ -190,7 +190,7 @@ export default function AnalyticsPage() {
                 color: "text-indigo-400",
                 bg: "bg-indigo-500/10",
                 border: "border-indigo-500/20",
-                sub: `Impressions: ${formatNumber(impressions)}`,
+                sub: `Content Views: ${formatNumber(views)}`,
                 badge: "Organic",
               },
             ].map((stat, i) => (
@@ -246,15 +246,15 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
 
-                {/* Total Impressions */}
+                {/* Content Views (replaces deprecated Impressions) */}
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-[#3a3a37] dark:text-zinc-300 font-medium">
-                    <span>Total Impressions</span>
-                    <span className="font-bold text-[#0f0f0e] dark:text-white">{formatNumber(impressions)}</span>
+                    <span>Content Views</span>
+                    <span className="font-bold text-[#0f0f0e] dark:text-white">{formatNumber(views)}</span>
                   </div>
                   <div className="w-full h-3 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] overflow-hidden">
                     <div
-                      style={{ width: `${Math.min(100, Math.max(15, impressions * 8))}%` }}
+                      style={{ width: `${views > 0 ? Math.min(100, Math.max(10, views / 25)) : 0}%` }}
                       className="h-full bg-purple-600 rounded-full transition-all"
                     />
                   </div>
@@ -305,11 +305,11 @@ export default function AnalyticsPage() {
                   <span className="text-[10px] text-zinc-500 block mt-1">Direct interactions</span>
                 </div>
                 <div className="p-4 rounded-md bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]">
-                  <span className="text-xs font-medium text-zinc-400 block mb-1">Profile Views</span>
+                  <span className="text-xs font-medium text-zinc-400 block mb-1">Profile Link Taps</span>
                   <span className="text-2xl sm:text-3xl font-extrabold text-indigo-400 font-headline block">
-                    {formatNumber(profileViews)}
+                    {formatNumber(profileTaps)}
                   </span>
-                  <span className="text-[10px] text-zinc-500 block mt-1">Profile visits</span>
+                  <span className="text-[10px] text-zinc-500 block mt-1">Bio CTA taps</span>
                 </div>
               </div>
 
