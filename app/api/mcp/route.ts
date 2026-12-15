@@ -17,6 +17,7 @@ import {
   getConversationMessages,
   sendInstagramDM,
   sendButtonTemplate,
+  sendGenericTemplate,
   manageIceBreakers,
   managePersistentMenu,
 } from "@/lib/meta/messaging";
@@ -26,7 +27,14 @@ import {
   setInstagramCommentsEnabled,
   getTagsAndMentions,
 } from "@/lib/meta/interactions";
-import { runCommentGrowthFunnel } from "@/lib/meta/funnel";
+import {
+  FunnelAttachment,
+  normalizeFunnelAttachments,
+  runCommentGrowthFunnel,
+} from "@/lib/meta/funnel";
+import { transcodeAudioUrlToM4a } from "@/lib/cloudinary/upload";
+import { deleteSupabaseAssetsByUrls } from "@/lib/storage/supabase-assets";
+import { config as appConfig, getMetaGraphUrl, getMetaGraphVersion } from "@/lib/config";
 import {
   discoverBusinessProfile,
   getContentPublishingLimit,
@@ -78,8 +86,43 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: "get_instagram_account_insights",
-    description: "Fetch live Instagram profile metrics and 28-day account insights (followers, reach, views, interactions).",
+    description:
+      "Fetch live Instagram profile metrics (exact followers, media count) and account insights (reach, views, interactions, content breakdowns) for 7, 14, 28, or 30 days.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "number", enum: [7, 14, 28, 30], default: 28 },
+      },
+    },
+  },
+  {
+    name: "list_instagram_stories",
+    description: "List currently live 24-hour Instagram Stories on the connected account with Story IDs and media URLs for Story Automation.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "search_instagram_locations",
+    description:
+      "Search physical Facebook Place IDs or resolve a Facebook Place URL for Instagram post/reel location_id tagging (Make.com method).",
+    inputSchema: {
+      type: "object",
+      required: ["query"],
+      properties: {
+        query: { type: "string", description: "Place name/city, numeric Page ID, or Facebook Place URL." },
+      },
+    },
+  },
+  {
+    name: "search_instagram_audio",
+    description:
+      "Search official Meta Reels Audio Library (/ig_audio) for trending songs or original sounds (Facebook Login connected accounts only).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Optional song/artist query; leave empty for trending audio." },
+        audioType: { type: "string", enum: ["music", "original_sound"], default: "music" },
+      },
+    },
   },
   {
     name: "list_instagram_media",
@@ -128,7 +171,8 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: "publish_instagram_reel",
-    description: "Publish an Instagram Reel from a public HTTPS MP4/MOV video URL.",
+    description:
+      "Publish an Instagram Reel from a public HTTPS MP4/MOV video URL, with optional locationId, AI disclosure, and official Meta Reels audioId.",
     inputSchema: {
       type: "object",
       required: ["videoUrl"],
@@ -137,6 +181,9 @@ const MCP_TOOLS: McpToolDef[] = [
         caption: { type: "string" },
         locationId: { type: "string", description: "Optional numeric Facebook Place ID for location tagging." },
         isAiGenerated: { type: "boolean", description: "Optional Meta v27.0 AI self-disclosure label." },
+        audioId: { type: "string", description: "Optional Reels audio_id from search_instagram_audio (Facebook Login only)." },
+        audioVolume: { type: "number", minimum: 1, maximum: 100, default: 100 },
+        videoVolume: { type: "number", minimum: 1, maximum: 100, default: 100 },
       },
     },
   },
@@ -151,24 +198,81 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: "list_growth_funnels",
-    description: "List all Auto-DM comment-to-DM funnel rules configured by the user along with trigger counts.",
+    description:
+      "List all Auto-DM funnel rules (Posts, Reels, Story Replies, Story Mentions) and accurate Follow-Gate conversion stats.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "create_growth_funnel",
-    description: "Create a new Auto-DM comment funnel rule with optional follow-gate, rotating comment replies, and URL CTA button.",
+    description:
+      "Create an Auto-DM rule for Post/Reel comments, Story Replies ('ALL_STORIES' or storyId), or Story @Mentions ('STORY_MENTION'), supporting follow-gate and multiple attachments.",
     inputSchema: {
       type: "object",
       required: ["keyword", "dmText"],
       properties: {
+        keyword: { type: "string", description: "Trigger word, '*' for any Story reply, or 'STORY_MENTION' for mentions." },
+        dmText: { type: "string" },
+        buttonLabel: { type: "string" },
+        buttonUrl: { type: "string" },
+        attachments: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            required: ["type", "url"],
+            properties: {
+              type: { type: "string", enum: ["file", "image", "video", "audio"] },
+              url: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+        },
+        requireFollow: { type: "boolean" },
+        followGateMessage: { type: "string" },
+        publicReply: { type: "string" },
+        publicReplyVariations: { type: "array", items: { type: "string" }, maxItems: 3 },
+        excludedKeywords: { type: "string" },
+        targetMediaId: {
+          type: "string",
+          description: "Numeric post/story ID, 'NEXT_POST', 'ALL_STORIES', or 'STORY_MENTION'.",
+        },
+        funnelType: { type: "string", enum: ["keyword", "wishlink", "story_reply", "story_mention"] },
+      },
+    },
+  },
+  {
+    name: "update_growth_funnel",
+    description: "Update an existing Auto-DM rule by ruleId (keyword, DM text, active status, Story scope, attachments).",
+    inputSchema: {
+      type: "object",
+      required: ["ruleId"],
+      properties: {
+        ruleId: { type: "string" },
         keyword: { type: "string" },
         dmText: { type: "string" },
         buttonLabel: { type: "string" },
         buttonUrl: { type: "string" },
+        attachments: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            required: ["type", "url"],
+            properties: {
+              type: { type: "string", enum: ["file", "image", "video", "audio"] },
+              url: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+        },
         requireFollow: { type: "boolean" },
+        followGateMessage: { type: "string" },
         publicReply: { type: "string" },
+        publicReplyVariations: { type: "array", items: { type: "string" }, maxItems: 3 },
         excludedKeywords: { type: "string" },
         targetMediaId: { type: "string" },
+        funnelType: { type: "string", enum: ["keyword", "wishlink", "story_reply", "story_mention"] },
+        isActive: { type: "boolean" },
       },
     },
   },
@@ -193,6 +297,19 @@ const MCP_TOOLS: McpToolDef[] = [
         dmText: { type: "string" },
         buttonLabel: { type: "string" },
         buttonUrl: { type: "string" },
+        attachments: {
+          type: "array",
+          maxItems: 5,
+          items: {
+            type: "object",
+            required: ["type", "url"],
+            properties: {
+              type: { type: "string", enum: ["file", "image", "video", "audio"] },
+              url: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+        },
         requireFollow: { type: "boolean" },
         publicReply: { type: "string" },
       },
@@ -208,15 +325,35 @@ const MCP_TOOLS: McpToolDef[] = [
   },
   {
     name: "send_instagram_dm",
-    description: "Send an Instagram DM (plain text or clickable URL button template) to a recipient IGSID.",
+    description:
+      "Send an Instagram DM (text, Button Template, Generic Card Template, or multiple PDF/image/video/audio attachments) to a recipient IGSID inside the active 24h messaging window.",
     inputSchema: {
       type: "object",
-      required: ["recipientId", "messageText"],
+      required: ["recipientId"],
       properties: {
         recipientId: { type: "string" },
         messageText: { type: "string" },
         buttonLabel: { type: "string" },
         buttonUrl: { type: "string" },
+        cardTitle: { type: "string", description: "Optional Generic Card headline (max 80 chars)." },
+        cardSubtitle: { type: "string", description: "Optional Generic Card subtitle (max 80 chars)." },
+        cardImageUrl: { type: "string", description: "Optional Generic Card HTTPS image URL." },
+        attachments: {
+          type: "array",
+          maxItems: 6,
+          items: {
+            type: "object",
+            required: ["type", "url"],
+            properties: {
+              type: { type: "string", enum: ["file", "image", "video", "audio"] },
+              url: { type: "string" },
+              name: { type: "string" },
+            },
+          },
+        },
+        attachmentType: { type: "string", enum: ["file", "image", "video", "audio"] },
+        attachmentUrl: { type: "string" },
+        replyToMessageId: { type: "string" },
       },
     },
   },
@@ -471,8 +608,105 @@ async function executeMcpTool(
           : INSTAGRAM_DATA_FIELDS.filter((f) => f.scope === scope);
       return { count: fields.length, fields };
     }
-    case "get_instagram_account_insights":
-      return await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken);
+    case "get_instagram_account_insights": {
+      const allowedDays = [7, 14, 28, 30];
+      const requested = Number(args.days || 28);
+      const days = allowedDays.includes(requested) ? requested : 28;
+      return await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken, days);
+    }
+    case "list_instagram_stories": {
+      const token = credentials.accessToken;
+      const isIg = token.startsWith("IG") || token.startsWith("AQ");
+      const endpoint = isIg ? "me/stories" : `${credentials.instagramUserId}/stories`;
+      const url = `${getMetaGraphUrl(
+        endpoint,
+        token
+      )}?fields=id,media_type,media_url,thumbnail_url,caption,timestamp,permalink&limit=20&access_token=${encodeURIComponent(
+        token
+      )}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        throw new Error(data?.error?.message || "Failed to fetch live Instagram stories.");
+      }
+      return { stories: Array.isArray(data.data) ? data.data : [] };
+    }
+    case "search_instagram_locations": {
+      const q = String(args.query || "").trim();
+      if (q.length < 2) throw new Error("query must be at least 2 characters.");
+      const version = getMetaGraphVersion();
+      const isIgToken = (tk?: string | null) => !tk || tk.startsWith("IG") || tk.startsWith("AQ");
+      const tokens: string[] = [];
+      if (!isIgToken(credentials.accessToken)) tokens.push(credentials.accessToken);
+      if (!isIgToken(credentials.pageAccessToken) && credentials.pageAccessToken) tokens.push(credentials.pageAccessToken);
+      if (appConfig.meta.appId && appConfig.meta.appSecret) tokens.push(`${appConfig.meta.appId}|${appConfig.meta.appSecret}`);
+
+      if (/^\d{5,}$/.test(q)) {
+        return { places: [{ id: q, name: `Facebook Place ID ${q}`, hasCoordinates: true }] };
+      }
+
+      if (q.startsWith("http://") || q.startsWith("https://")) {
+        const u = new URL(q);
+        if (u.hostname.includes("facebook.com") || u.hostname.includes("fb.com")) {
+          const idFromQuery = u.searchParams.get("id");
+          const parts = u.pathname.split("/").filter(Boolean);
+          const digits = idFromQuery || parts[parts.length - 1]?.match(/(\d{6,})$/)?.[1];
+          if (digits) return { places: [{ id: digits, name: `Facebook Place ID ${digits}`, hasCoordinates: true }] };
+        }
+      }
+
+      for (const tk of tokens) {
+        const res = await fetch(
+          `https://graph.facebook.com/${version}/pages/search?q=${encodeURIComponent(
+            q
+          )}&fields=id,name,location,link&limit=15&access_token=${encodeURIComponent(tk)}`
+        );
+        const data = await res.json();
+        if (res.ok && !data.error) {
+          const places = (data.data || [])
+            .filter((p: any) => Boolean(p?.id && (p?.location?.latitude != null || p?.location?.city || p?.location?.country)))
+            .map((p: any) => ({
+              id: String(p.id),
+              name: String(p.name || "Place"),
+              city: p.location?.city || "",
+              country: p.location?.country || "",
+              hasCoordinates: Boolean(p.location?.latitude && p.location?.longitude),
+            }));
+          return { places };
+        }
+      }
+      return {
+        places: [],
+        note: "Meta requires 'Page Public Content Access' for live pages/search or pass a numeric Facebook Place ID / URL directly (Make.com method).",
+      };
+    }
+    case "search_instagram_audio": {
+      const fbToken =
+        !credentials.accessToken.startsWith("IG") && !credentials.accessToken.startsWith("AQ")
+          ? credentials.accessToken
+          : credentials.pageAccessToken && !credentials.pageAccessToken.startsWith("IG")
+            ? credentials.pageAccessToken
+            : null;
+      if (!fbToken) {
+        return {
+          tracks: [],
+          requiresFacebookLogin: true,
+          note: "Meta /ig_audio requires Facebook Login for Business (not Instagram-only login).",
+        };
+      }
+      const version = getMetaGraphVersion();
+      const targetIg = credentials.igProfessionalId || credentials.instagramUserId;
+      const audioType = args.audioType === "original_sound" ? "original_sound" : "music";
+      const url = new URL(`https://graph.facebook.com/${version}/ig_audio`);
+      url.searchParams.set("audio_type", audioType);
+      url.searchParams.set("user_id", targetIg);
+      if (args.query) url.searchParams.set("search_query", String(args.query).trim());
+      url.searchParams.set("access_token", fbToken);
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data?.error?.message || "Failed to fetch /ig_audio tracks.");
+      return { tracks: Array.isArray(data.audio) ? data.audio : [] };
+    }
     case "list_instagram_media": {
       const limit = Math.min(Math.max(Number(args.limit) || 12, 1), 50);
       return await fetchRecentMedia(limit, credentials.instagramUserId, credentials.accessToken);
@@ -510,13 +744,22 @@ async function executeMcpTool(
     case "publish_instagram_reel": {
       await assertPublicUrl(String(args.videoUrl || ""), "videoUrl");
       const locationId = args.locationId && /^\d+$/.test(String(args.locationId)) ? String(args.locationId) : undefined;
+      const audioConfig =
+        args.audioId && /^\d+$/.test(String(args.audioId))
+          ? {
+              audioId: String(args.audioId),
+              audioVolume: Number(args.audioVolume) || 100,
+              videoVolume: Number(args.videoVolume) || 100,
+            }
+          : undefined;
       return await publishReel(
         String(args.videoUrl),
         String(args.caption || ""),
         credentials.instagramUserId,
         credentials.accessToken,
         locationId,
-        Boolean(args.isAiGenerated)
+        Boolean(args.isAiGenerated),
+        audioConfig
       );
     }
     case "publish_instagram_story": {
@@ -537,7 +780,42 @@ async function executeMcpTool(
         .eq("user_id", credentials.userId)
         .order("created_at", { ascending: false });
       if (error) throw new Error(error.message);
-      return { funnels: data || [] };
+
+      const funnels = (data || []).map((row: any) => ({
+        ...row,
+        attachments: normalizeFunnelAttachments(row.attachments, row.attachment_type, row.attachment_url),
+      }));
+
+      let dmsSent = 0;
+      let followersGained = 0;
+      let followGateSent = 0;
+      if (funnels.length > 0) {
+        const { data: logs } = await supabase
+          .from("funnel_logs")
+          .select("commenter_id, commenter_username, status, is_follower, created_at")
+          .in(
+            "funnel_id",
+            funnels.map((f: any) => f.id)
+          )
+          .order("created_at", { ascending: true });
+        const gated = new Set<string>();
+        const converted = new Set<string>();
+        for (const entry of logs || []) {
+          if (entry.status === "UNLOCKED_CONTENT_SENT" || entry.status === "FOLLOW_GATE_SENT") dmsSent++;
+          if (entry.status === "FOLLOW_GATE_SENT") followGateSent++;
+          const uk = entry.commenter_id
+            ? `id:${entry.commenter_id}`
+            : entry.commenter_username
+              ? `u:${String(entry.commenter_username).toLowerCase()}`
+              : null;
+          if (!uk) continue;
+          if (entry.status === "FOLLOW_GATE_SENT" || !entry.is_follower) gated.add(uk);
+          else if (entry.is_follower && entry.status === "UNLOCKED_CONTENT_SENT" && gated.has(uk)) converted.add(uk);
+        }
+        followersGained = converted.size;
+      }
+
+      return { funnels, stats: { dmsSent, followersGained, followGateSent } };
     }
     case "create_growth_funnel": {
       if (!credentials.userId) throw new Error("Missing user context");
@@ -547,9 +825,37 @@ async function executeMcpTool(
         throw new Error("keyword and dmText are required.");
       }
       if (args.buttonUrl) await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
-      if (args.targetMediaId && args.targetMediaId !== "NEXT_POST" && !isValidMetaId(String(args.targetMediaId))) {
+      const targetId = args.targetMediaId ? String(args.targetMediaId).trim() : null;
+      const isAllowedTarget =
+        !targetId ||
+        targetId === "NEXT_POST" ||
+        targetId === "ALL_STORIES" ||
+        targetId === "STORY_MENTION" ||
+        isValidMetaId(targetId);
+      if (!isAllowedTarget) {
         throw new Error("Invalid targetMediaId");
       }
+
+      const normalizedAtts = normalizeFunnelAttachments(args.attachments, args.attachmentType, args.attachmentUrl);
+      for (const att of normalizedAtts) {
+        await assertPublicUrl(att.url, "attachments[].url");
+      }
+      const cleanVariations = Array.isArray(args.publicReplyVariations)
+        ? args.publicReplyVariations.map((v: any) => String(v || "").trim()).filter(Boolean).slice(0, 3)
+        : args.publicReply
+          ? [String(args.publicReply).trim()]
+          : [];
+
+      const funnelType =
+        args.funnelType ||
+        (targetId === "STORY_MENTION"
+          ? "story_mention"
+          : targetId === "ALL_STORIES"
+            ? "story_reply"
+            : targetId
+              ? "wishlink"
+              : "keyword");
+
       const supabase = createServiceRoleClient();
       const { data, error } = await supabase
         .from("growth_funnels")
@@ -558,13 +864,18 @@ async function executeMcpTool(
           instagram_account_id: credentials.instagramUserId,
           keyword,
           excluded_keywords: args.excludedKeywords ? String(args.excludedKeywords).trim() : null,
-          public_reply_template: args.publicReply ? String(args.publicReply) : null,
+          public_reply_template: cleanVariations[0] || null,
+          public_reply_variations: cleanVariations,
           require_follow: args.requireFollow !== false,
+          follow_gate_message: args.followGateMessage ? String(args.followGateMessage) : null,
           unlocked_content_text: dmText,
           button_label: args.buttonLabel ? String(args.buttonLabel).slice(0, 20) : null,
           button_url: args.buttonUrl ? String(args.buttonUrl) : null,
-          target_media_id: args.targetMediaId ? String(args.targetMediaId) : null,
-          funnel_type: args.targetMediaId ? "wishlink" : "keyword",
+          attachment_type: normalizedAtts[0]?.type || null,
+          attachment_url: normalizedAtts[0]?.url || null,
+          attachments: normalizedAtts,
+          target_media_id: targetId,
+          funnel_type: funnelType,
           is_active: true,
         })
         .select()
@@ -572,11 +883,91 @@ async function executeMcpTool(
       if (error) throw new Error(error.message);
       return { success: true, rule: data };
     }
+    case "update_growth_funnel": {
+      if (!credentials.userId) throw new Error("Missing user context");
+      const ruleId = String(args.ruleId || "").trim();
+      if (!UUID_REGEX.test(ruleId)) throw new Error("Invalid ruleId format");
+
+      const supabase = createServiceRoleClient();
+      const { data: existing, error: readErr } = await supabase
+        .from("growth_funnels")
+        .select("*")
+        .eq("id", ruleId)
+        .eq("user_id", credentials.userId)
+        .maybeSingle();
+      if (readErr || !existing) throw new Error("Automation rule not found or not owned by this user.");
+
+      const patch: Record<string, any> = { updated_at: new Date().toISOString() };
+      if (args.keyword !== undefined) patch.keyword = String(args.keyword).trim().toUpperCase();
+      if (args.dmText !== undefined) patch.unlocked_content_text = String(args.dmText).trim();
+      if (args.excludedKeywords !== undefined) patch.excluded_keywords = args.excludedKeywords ? String(args.excludedKeywords).trim() : null;
+      if (args.requireFollow !== undefined) patch.require_follow = Boolean(args.requireFollow);
+      if (args.followGateMessage !== undefined) patch.follow_gate_message = args.followGateMessage ? String(args.followGateMessage) : null;
+      if (args.buttonLabel !== undefined) patch.button_label = args.buttonLabel ? String(args.buttonLabel).slice(0, 20) : null;
+      if (args.buttonUrl !== undefined) {
+        if (args.buttonUrl) await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
+        patch.button_url = args.buttonUrl ? String(args.buttonUrl) : null;
+      }
+      if (args.isActive !== undefined) patch.is_active = Boolean(args.isActive);
+      if (args.funnelType !== undefined) patch.funnel_type = String(args.funnelType);
+      if (args.targetMediaId !== undefined) {
+        const tid = args.targetMediaId ? String(args.targetMediaId).trim() : null;
+        if (tid && tid !== "NEXT_POST" && tid !== "ALL_STORIES" && tid !== "STORY_MENTION" && !isValidMetaId(tid)) {
+          throw new Error("Invalid targetMediaId");
+        }
+        patch.target_media_id = tid;
+      }
+      if (args.publicReplyVariations !== undefined || args.publicReply !== undefined) {
+        const cleanVars = Array.isArray(args.publicReplyVariations)
+          ? args.publicReplyVariations.map((v: any) => String(v || "").trim()).filter(Boolean).slice(0, 3)
+          : args.publicReply
+            ? [String(args.publicReply).trim()]
+            : [];
+        patch.public_reply_variations = cleanVars;
+        patch.public_reply_template = cleanVars[0] || null;
+      }
+
+      let removedUrls: string[] = [];
+      if (args.attachments !== undefined) {
+        const normalizedAtts = normalizeFunnelAttachments(args.attachments);
+        for (const att of normalizedAtts) {
+          await assertPublicUrl(att.url, "attachments[].url");
+        }
+        patch.attachments = normalizedAtts;
+        patch.attachment_type = normalizedAtts[0]?.type || null;
+        patch.attachment_url = normalizedAtts[0]?.url || null;
+        const oldUrls = normalizeFunnelAttachments(existing.attachments, existing.attachment_type, existing.attachment_url).map((a) => a.url);
+        const nextSet = new Set(normalizedAtts.map((a) => a.url));
+        removedUrls = oldUrls.filter((u) => !nextSet.has(u));
+      }
+
+      const { data: updated, error: updErr } = await supabase
+        .from("growth_funnels")
+        .update(patch)
+        .eq("id", ruleId)
+        .eq("user_id", credentials.userId)
+        .select()
+        .single();
+      if (updErr) throw new Error(updErr.message);
+
+      if (removedUrls.length > 0) {
+        await deleteSupabaseAssetsByUrls(removedUrls, credentials.userId).catch(() => 0);
+      }
+
+      return { success: true, rule: updated };
+    }
     case "delete_growth_funnel": {
       if (!credentials.userId) throw new Error("Missing user context");
       const ruleId = String(args.ruleId || "").trim();
       if (!UUID_REGEX.test(ruleId)) throw new Error("Invalid ruleId format");
       const supabase = createServiceRoleClient();
+      const { data: existingRule } = await supabase
+        .from("growth_funnels")
+        .select("attachment_type, attachment_url, attachments")
+        .eq("id", ruleId)
+        .eq("user_id", credentials.userId)
+        .maybeSingle();
+
       const { data, error } = await supabase
         .from("growth_funnels")
         .delete()
@@ -587,6 +978,31 @@ async function executeMcpTool(
       if (!data || data.length === 0) {
         throw new Error("Automation rule not found or not owned by this user.");
       }
+
+      if (existingRule) {
+        const candidateUrls = normalizeFunnelAttachments(
+          existingRule.attachments,
+          existingRule.attachment_type,
+          existingRule.attachment_url
+        ).map((a) => a.url);
+        if (candidateUrls.length > 0) {
+          const { data: otherRules } = await supabase
+            .from("growth_funnels")
+            .select("id, attachment_type, attachment_url, attachments")
+            .eq("user_id", credentials.userId);
+          const stillUsed = new Set<string>();
+          for (const r of otherRules || []) {
+            for (const a of normalizeFunnelAttachments(r.attachments, r.attachment_type, r.attachment_url)) {
+              stillUsed.add(a.url);
+            }
+          }
+          const toDelete = candidateUrls.filter((u) => !stillUsed.has(u));
+          if (toDelete.length > 0) {
+            await deleteSupabaseAssetsByUrls(toDelete, credentials.userId).catch(() => 0);
+          }
+        }
+      }
+
       return { success: true, deletedId: ruleId };
     }
     case "run_growth_funnel": {
@@ -600,6 +1016,14 @@ async function executeMcpTool(
         throw new Error("Invalid mediaId");
       }
       if (args.buttonUrl) await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
+      const normalizedAtts: FunnelAttachment[] = normalizeFunnelAttachments(
+        args.attachments,
+        args.attachmentType,
+        args.attachmentUrl
+      );
+      for (const att of normalizedAtts) {
+        await assertPublicUrl(att.url, "attachments[].url");
+      }
       return await runCommentGrowthFunnel({
         mediaId,
         keyword,
@@ -608,6 +1032,9 @@ async function executeMcpTool(
         unlockedContentText: dmText,
         buttonLabel: args.buttonLabel ? String(args.buttonLabel) : undefined,
         buttonUrl: args.buttonUrl ? String(args.buttonUrl) : undefined,
+        attachments: normalizedAtts,
+        attachmentType: normalizedAtts[0]?.type,
+        attachmentUrl: normalizedAtts[0]?.url,
         pageId: dmPageId,
         instagramId: credentials.instagramUserId,
         accessToken: dmToken,
@@ -622,22 +1049,114 @@ async function executeMcpTool(
     case "send_instagram_dm": {
       const recipientId = String(args.recipientId || "");
       if (!isValidMetaId(recipientId)) throw new Error("Invalid recipientId");
-      if (args.buttonLabel && args.buttonUrl) {
-        await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
-        return await sendButtonTemplate({
-          recipientId,
-          text: String(args.messageText || ""),
-          buttons: [{ type: "web_url", title: String(args.buttonLabel), url: String(args.buttonUrl) }],
-          pageId: dmPageId,
-          accessToken: dmToken,
-        });
+
+      const msgText = String(args.messageText || "").trim();
+      const normalizedAtts = normalizeFunnelAttachments(
+        args.attachments,
+        args.attachmentType,
+        args.attachmentUrl
+      );
+      for (const att of normalizedAtts) {
+        await assertPublicUrl(att.url, "attachments[].url");
       }
-      return await sendInstagramDM({
-        recipientId,
-        messageText: String(args.messageText || ""),
-        pageId: dmPageId,
-        accessToken: dmToken,
-      });
+
+      if (args.cardImageUrl) {
+        await assertPublicUrl(String(args.cardImageUrl), "cardImageUrl");
+      }
+      if (args.buttonUrl) {
+        await assertPublicUrl(String(args.buttonUrl), "buttonUrl");
+      }
+
+      const buttons =
+        args.buttonLabel && args.buttonUrl
+          ? [{ type: "web_url" as const, title: String(args.buttonLabel), url: String(args.buttonUrl) }]
+          : [];
+
+      const results: any[] = [];
+      if (args.cardTitle || args.cardImageUrl) {
+        results.push(
+          await sendGenericTemplate({
+            recipientId,
+            elements: [
+              {
+                title: String(args.cardTitle || msgText || "Instagram Card"),
+                subtitle: args.cardSubtitle ? String(args.cardSubtitle) : undefined,
+                imageUrl: args.cardImageUrl ? String(args.cardImageUrl) : undefined,
+                defaultActionUrl: args.buttonUrl ? String(args.buttonUrl) : undefined,
+                buttons: buttons.length > 0 ? buttons : undefined,
+              },
+            ],
+            pageId: dmPageId,
+            accessToken: dmToken,
+          })
+        );
+      } else if (buttons.length > 0) {
+        results.push(
+          await sendButtonTemplate({
+            recipientId,
+            text: msgText || "Here is your link!",
+            buttons,
+            pageId: dmPageId,
+            accessToken: dmToken,
+          })
+        );
+      } else if (msgText) {
+        results.push(
+          await sendInstagramDM({
+            recipientId,
+            messageText: msgText,
+            replyToMessageId: args.replyToMessageId ? String(args.replyToMessageId) : undefined,
+            pageId: dmPageId,
+            accessToken: dmToken,
+          })
+        );
+      }
+
+      for (const att of normalizedAtts) {
+        let urlToSend = att.url;
+        if (att.type === "audio" && !/\.(m4a|wav|aac|mp4)(\?.*)?$/i.test(urlToSend)) {
+          urlToSend = await transcodeAudioUrlToM4a(urlToSend);
+        }
+        if (att.type === "file") {
+          try {
+            results.push(
+              await sendInstagramDM({
+                recipientId,
+                attachmentType: "file",
+                attachmentUrl: urlToSend,
+                pageId: dmPageId,
+                accessToken: dmToken,
+              })
+            );
+          } catch {
+            results.push(
+              await sendButtonTemplate({
+                recipientId,
+                text: att.name ? `PDF: ${att.name}` : "Open your PDF document:",
+                buttons: [{ type: "web_url", title: att.name?.replace(/\.pdf$/i, "").slice(0, 20) || "Open PDF", url: urlToSend }],
+                pageId: dmPageId,
+                accessToken: dmToken,
+              })
+            );
+          }
+        } else {
+          results.push(
+            await sendInstagramDM({
+              recipientId,
+              attachmentType: att.type,
+              attachmentUrl: urlToSend,
+              pageId: dmPageId,
+              accessToken: dmToken,
+            })
+          );
+        }
+      }
+
+      if (results.length === 0) {
+        throw new Error("Provide messageText, cardTitle, buttonUrl, or attachments.");
+      }
+
+      return results.length === 1 ? results[0] : { success: true, sent: results.length, results };
     }
     case "reply_to_comment": {
       const commentId = String(args.commentId || "");
