@@ -85,6 +85,24 @@ const FLOW_TEMPLATES = [
       "Discount sent!",
     ],
   },
+  {
+    id: "story_reply_vip",
+    name: "Story Reply Auto-DM",
+    scope: "story_reply" as const,
+    keyword: "*",
+    dmText: "Hey @{username}! Thanks for replying to my story — here is the link you wanted!",
+    buttonLabel: "Open Link",
+    publicReplies: [],
+  },
+  {
+    id: "story_mention_thanks",
+    name: "Story Mention Reward",
+    scope: "story_mention" as const,
+    keyword: "STORY_MENTION",
+    dmText: "OMG thank you for mentioning me in your story @{username}! Here is a special gift for you.",
+    buttonLabel: "Claim Reward",
+    publicReplies: [],
+  },
 ];
 
 function AutomationsWorkspace() {
@@ -100,8 +118,12 @@ function AutomationsWorkspace() {
   const [showMobilePreview, setShowMobilePreview] = useState(false);
 
   // Flow Builder State
-  const [postScope, setPostScope] = useState<"specific" | "next" | "all">("specific");
+  const [postScope, setPostScope] = useState<
+    "specific" | "next" | "all" | "story_reply" | "story_mention"
+  >("specific");
   const [selectedPost, setSelectedPost] = useState<any | null>(null);
+  const [storyScope, setStoryScope] = useState<"all_stories" | "specific_story">("all_stories");
+  const [selectedStory, setSelectedStory] = useState<any | null>(null);
   const [keyword, setKeyword] = useState("LINK");
   const [excludedWords, setExcludedWords] = useState("");
   const [enablePublicReply, setEnablePublicReply] = useState(true);
@@ -161,6 +183,11 @@ function AutomationsWorkspace() {
   const { data: postsData, isLoading: isPostsLoading, refetch: refetchPosts } = useQuery({
     queryKey: ["recent-posts-picker"],
     queryFn: async () => (await fetch("/api/meta/posts?limit=30")).json(),
+  });
+
+  const { data: storiesData, isLoading: isStoriesLoading, refetch: refetchStories } = useQuery({
+    queryKey: ["active-stories-picker"],
+    queryFn: async () => (await fetch("/api/meta/stories")).json(),
   });
 
   const { data: basicsData, refetch: refetchBasics } = useQuery({
@@ -228,6 +255,7 @@ function AutomationsWorkspace() {
   const activeFunnels = funnelsData?.funnels || [];
   const funnelStats = funnelsData?.stats || { dmsSent: 0, followersGained: 0, followGateSent: 0 };
   const recentPosts = postsData?.posts || [];
+  const liveStories = storiesData?.stories || [];
 
   // Hydrate post & template from deep links (?mediaId=...&template=...)
   useEffect(() => {
@@ -266,20 +294,32 @@ function AutomationsWorkspace() {
     }
   }, [basicsData]);
 
-  const applyTemplate = (tmpl: typeof FLOW_TEMPLATES[0]) => {
+  const applyTemplate = (tmpl: any) => {
+    if (tmpl.scope === "story_reply" || tmpl.scope === "story_mention") {
+      setPostScope(tmpl.scope);
+      setEnablePublicReply(false);
+    } else if (postScope === "story_reply" || postScope === "story_mention") {
+      setPostScope("specific");
+      setEnablePublicReply(true);
+    }
     setKeyword(tmpl.keyword);
     setDmText(tmpl.dmText);
     setButtonLabel(tmpl.buttonLabel);
     setPublicReplies([
-      tmpl.publicReplies[0] || "",
-      tmpl.publicReplies[1] || "",
-      tmpl.publicReplies[2] || "",
+      tmpl.publicReplies?.[0] || "Sent you the link in DM @{username}!",
+      tmpl.publicReplies?.[1] || "Check your inbox @{username}!",
+      tmpl.publicReplies?.[2] || "Just DM'd you the link!",
     ]);
   };
 
   const handleActivateFlow = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!keyword.trim()) {
+    const isStoryFlow = postScope === "story_reply" || postScope === "story_mention";
+    const resolvedKeyword =
+      postScope === "story_mention"
+        ? "STORY_MENTION"
+        : keyword.trim() || (postScope === "story_reply" ? "*" : "");
+    if (!resolvedKeyword) {
       toast.error("Please type a trigger keyword like LINK or BUY.");
       return;
     }
@@ -291,11 +331,37 @@ function AutomationsWorkspace() {
       toast.error("Pick a post/reel in Step 1, or choose 'Any post or reel'.");
       return;
     }
+    if (postScope === "story_reply" && storyScope === "specific_story" && !selectedStory) {
+      toast.error("Pick a live story or choose 'Any active Story'.");
+      return;
+    }
 
     const validAttachments = attachments
       .map((a) => ({ ...a, url: a.url.trim() }))
       .filter((a) => a.url.length > 0)
       .slice(0, 5);
+
+    const resolvedTargetMediaId =
+      postScope === "story_mention"
+        ? "STORY_MENTION"
+        : postScope === "story_reply"
+          ? storyScope === "specific_story"
+            ? selectedStory?.id
+            : "ALL_STORIES"
+          : postScope === "specific"
+            ? selectedPost?.id
+            : postScope === "next"
+              ? "NEXT_POST"
+              : undefined;
+
+    const resolvedFunnelType =
+      postScope === "story_mention"
+        ? "story_mention"
+        : postScope === "story_reply"
+          ? "story_reply"
+          : buttonUrl.trim()
+            ? "wishlink"
+            : "keyword";
 
     setIsSaving(true);
     try {
@@ -305,12 +371,13 @@ function AutomationsWorkspace() {
         body: JSON.stringify({
           action: editingRuleId ? "update_rule" : "save_rule",
           ...(editingRuleId ? { ruleId: editingRuleId } : {}),
-          keyword: keyword.trim().toUpperCase(),
+          keyword: resolvedKeyword.toUpperCase(),
           excludedKeywords: excludedWords.trim() || undefined,
-          publicReplyTemplate: enablePublicReply ? publicReplies[0].trim() : undefined,
-          publicReplyVariations: enablePublicReply
-            ? publicReplies.map((r) => r.trim()).filter(Boolean)
-            : [],
+          publicReplyTemplate: !isStoryFlow && enablePublicReply ? publicReplies[0].trim() : undefined,
+          publicReplyVariations:
+            !isStoryFlow && enablePublicReply
+              ? publicReplies.map((r) => r.trim()).filter(Boolean)
+              : [],
           requireFollow,
           followGateMessage: followGateMsg.trim(),
           unlockedContentText: dmText.trim(),
@@ -319,17 +386,20 @@ function AutomationsWorkspace() {
           attachments: validAttachments,
           attachmentType: validAttachments[0]?.type || undefined,
           attachmentUrl: validAttachments[0]?.url || undefined,
-          targetMediaId:
-            postScope === "specific"
-              ? selectedPost?.id
-              : postScope === "next"
-              ? "NEXT_POST"
-              : undefined,
+          targetMediaId: resolvedTargetMediaId,
           targetMediaCaption:
-            postScope === "specific" ? selectedPost?.caption?.slice(0, 100) : undefined,
+            postScope === "specific"
+              ? selectedPost?.caption?.slice(0, 100)
+              : postScope === "story_reply" && storyScope === "specific_story"
+                ? selectedStory?.caption?.slice(0, 100) || "Instagram Story"
+                : undefined,
           targetMediaPermalink:
-            postScope === "specific" ? selectedPost?.permalink : undefined,
-          funnelType: buttonUrl.trim() ? "wishlink" : "keyword",
+            postScope === "specific"
+              ? selectedPost?.permalink
+              : postScope === "story_reply" && storyScope === "specific_story"
+                ? selectedStory?.permalink
+                : undefined,
+          funnelType: resolvedFunnelType,
         }),
       });
 
@@ -398,7 +468,28 @@ function AutomationsWorkspace() {
     } else {
       setAttachments([]);
     }
-    if (funnel.target_media_id === "NEXT_POST") {
+    if (funnel.funnel_type === "story_mention" || funnel.target_media_id === "STORY_MENTION") {
+      setPostScope("story_mention");
+      setSelectedPost(null);
+      setSelectedStory(null);
+    } else if (funnel.funnel_type === "story_reply" || funnel.target_media_id === "ALL_STORIES") {
+      setPostScope("story_reply");
+      setSelectedPost(null);
+      if (funnel.target_media_id && funnel.target_media_id !== "ALL_STORIES") {
+        setStoryScope("specific_story");
+        const matchedStory = liveStories.find((s: any) => String(s.id) === String(funnel.target_media_id));
+        setSelectedStory(
+          matchedStory || {
+            id: funnel.target_media_id,
+            caption: funnel.target_media_caption || "Instagram Story",
+            permalink: funnel.target_media_permalink || "",
+          }
+        );
+      } else {
+        setStoryScope("all_stories");
+        setSelectedStory(null);
+      }
+    } else if (funnel.target_media_id === "NEXT_POST") {
       setPostScope("next");
       setSelectedPost(null);
     } else if (funnel.target_media_id) {
@@ -715,7 +806,14 @@ function AutomationsWorkspace() {
                     {previewScreen === "post" && (
                       <div className="space-y-3">
                         <div className="aspect-square rounded-[10px] bg-[#1c1c1a] border border-white/10 overflow-hidden flex items-center justify-center">
-                          {selectedPost?.media_url || selectedPost?.thumbnail_url ? (
+                          {(postScope === "story_reply" && (selectedStory?.media_url || selectedStory?.thumbnail_url)) ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={selectedStory.thumbnail_url || selectedStory.media_url}
+                              alt="Selected story"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : selectedPost?.media_url || selectedPost?.thumbnail_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={
@@ -730,11 +828,17 @@ function AutomationsWorkspace() {
                             <div className="text-center p-4 space-y-1.5">
                               <ImageIcon className="w-7 h-7 text-[#6b6b66] mx-auto" />
                               <p className="text-[11px] text-[#8e8e88]">
-                                {postScope === "all"
-                                  ? "Applies to every post & reel"
-                                  : postScope === "next"
-                                  ? "Applies to your next post"
-                                  : "Pick a post on the right"}
+                                {postScope === "story_mention"
+                                  ? "Triggers when anyone @mentions you in their Story"
+                                  : postScope === "story_reply"
+                                    ? storyScope === "all_stories"
+                                      ? "Applies to replies on any live Story"
+                                      : "Pick a live Story on the right"
+                                    : postScope === "all"
+                                      ? "Applies to every post & reel"
+                                      : postScope === "next"
+                                        ? "Applies to your next post"
+                                        : "Pick a post on the right"}
                               </p>
                             </div>
                           )}
@@ -906,7 +1010,7 @@ function AutomationsWorkspace() {
                     </span>
                     <span className="text-[11px] text-[#6b6b66]">Click to pre-fill steps</span>
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                     {FLOW_TEMPLATES.map((t) => (
                       <button
                         key={t.id}
@@ -916,14 +1020,14 @@ function AutomationsWorkspace() {
                       >
                         <span className="font-medium text-[#0f0f0e] dark:text-[#f5f5f3] block truncate">{t.name}</span>
                         <span className="font-mono text-[10px] text-[#fc4c02]">
-                          Keyword: {t.keyword}
+                          {t.keyword === "*" ? "Any Story Reply" : t.keyword === "STORY_MENTION" ? "Auto on @Mention" : `Keyword: ${t.keyword}`}
                         </span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* STEP 1: WHEN SOMEONE COMMENTS ON */}
+                {/* STEP 1: TRIGGER SOURCE (POST / REEL / STORY REPLY / STORY MENTION) */}
                 <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
@@ -931,34 +1035,46 @@ function AutomationsWorkspace() {
                         1
                       </span>
                       <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
-                        When someone comments on
+                        When someone interacts on
                       </h2>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => refetchPosts()}
+                      onClick={() => {
+                        refetchPosts();
+                        refetchStories();
+                      }}
                       className="text-[11px] text-[#8e8e88] hover:text-[#0f0f0e] dark:text-white inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <RefreshCw className={`w-3 h-3 ${isPostsLoading ? "animate-spin" : ""}`} />
-                      Refresh posts
+                      <RefreshCw className={`w-3 h-3 ${isPostsLoading || isStoriesLoading ? "animate-spin" : ""}`} />
+                      Refresh
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
                     {[
-                      { id: "specific", label: "Specific post / reel" },
-                      { id: "next", label: "Next post I publish" },
-                      { id: "all", label: "Any post or reel" },
+                      { id: "specific", label: "Specific post" },
+                      { id: "next", label: "Next post" },
+                      { id: "all", label: "All posts" },
+                      { id: "story_reply", label: "Story Reply" },
+                      { id: "story_mention", label: "Story @Mention" },
                     ].map((opt) => (
                       <button
                         key={opt.id}
                         type="button"
                         onClick={() => {
                           setPostScope(opt.id as any);
+                          if (opt.id === "story_mention") {
+                            setKeyword("STORY_MENTION");
+                          } else if (opt.id === "story_reply" && keyword === "STORY_MENTION") {
+                            setKeyword("*");
+                          } else if (keyword === "STORY_MENTION" || keyword === "*") {
+                            setKeyword("LINK");
+                          }
                           setPreviewScreen("post");
                         }}
-                        className={`py-2 px-3 rounded-[10px] border text-center font-medium transition-colors cursor-pointer ${
+                        className={`py-2 px-2.5 rounded-[10px] border text-center font-medium transition-colors cursor-pointer truncate ${
                           postScope === opt.id
                             ? "bg-[#0f0f0e] text-white border-[#0f0f0e] dark:bg-[#fafaf9] dark:text-[#0f0f0e] dark:border-[#fafaf9]"
                             : "bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] border-[#e4e4e0] dark:border-[#262623] hover:text-[#0f0f0e] dark:text-white"
@@ -968,6 +1084,89 @@ function AutomationsWorkspace() {
                       </button>
                     ))}
                   </div>
+
+                  {postScope === "story_mention" && (
+                    <div className="p-3 rounded-[10px] bg-[#fc4c02]/10 border border-[#fc4c02]/25 text-xs text-[#0f0f0e] dark:text-[#f5f5f3]">
+                      Triggers automatically whenever any user <span className="font-mono font-semibold text-[#fc4c02]">@mentions</span> your account in their Instagram Story — no keyword needed!
+                    </div>
+                  )}
+
+                  {postScope === "story_reply" && (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStoryScope("all_stories");
+                            setSelectedStory(null);
+                          }}
+                          className={`py-2 px-3 rounded-[10px] border font-medium cursor-pointer ${
+                            storyScope === "all_stories"
+                              ? "border-[#fc4c02] bg-[#fc4c02]/10 text-[#0f0f0e] dark:text-white"
+                              : "border-[#e4e4e0] dark:border-[#262623] text-[#8e8e88]"
+                          }`}
+                        >
+                          Any Active Story
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStoryScope("specific_story")}
+                          className={`py-2 px-3 rounded-[10px] border font-medium cursor-pointer ${
+                            storyScope === "specific_story"
+                              ? "border-[#fc4c02] bg-[#fc4c02]/10 text-[#0f0f0e] dark:text-white"
+                              : "border-[#e4e4e0] dark:border-[#262623] text-[#8e8e88]"
+                          }`}
+                        >
+                          Specific Live Story ({liveStories.length})
+                        </button>
+                      </div>
+
+                      {storyScope === "specific_story" && (
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1">
+                          {isStoriesLoading ? (
+                            <div className="col-span-full py-5 text-center text-xs text-[#8e8e88]">
+                              Loading your active 24h Stories...
+                            </div>
+                          ) : liveStories.length === 0 ? (
+                            <div className="col-span-full py-5 text-center text-xs text-[#8e8e88]">
+                              No active Instagram Stories right now (Stories stay live for 24h) — use &quot;Any Active Story&quot; to automate every Story automatically!
+                            </div>
+                          ) : (
+                            liveStories.map((st: any) => {
+                              const isSel = selectedStory?.id === st.id;
+                              return (
+                                <button
+                                  key={st.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedStory(st);
+                                    setPreviewScreen("post");
+                                  }}
+                                  className={`relative aspect-[9/16] rounded-[10px] overflow-hidden border-2 transition-all cursor-pointer ${
+                                    isSel
+                                      ? "border-[#fc4c02] ring-2 ring-[#fc4c02]/30"
+                                      : "border-[#e4e4e0] dark:border-[#262623] opacity-80 hover:opacity-100"
+                                  }`}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={st.thumbnail_url || st.media_url}
+                                    alt={st.caption || "Instagram Story"}
+                                    className="w-full h-full object-cover"
+                                  />
+                                  {isSel && (
+                                    <span className="absolute top-1 right-1 w-5 h-5 rounded-full bg-[#fc4c02] text-white flex items-center justify-center">
+                                      <Check className="w-3 h-3" />
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {postScope === "specific" && (
                     <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 max-h-48 overflow-y-auto p-1">
@@ -1015,97 +1214,101 @@ function AutomationsWorkspace() {
                   )}
                 </div>
 
-                {/* STEP 2: AND THEIR COMMENT INCLUDES */}
-                <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
-                      2
-                    </span>
-                    <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
-                      And their comment includes
-                    </h2>
-                  </div>
+                {/* STEP 2: AND THEIR COMMENT / REPLY INCLUDES */}
+                {postScope !== "story_mention" && (
+                  <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-4">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-6 h-6 rounded-full bg-[#0f0f0e] text-white dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-mono text-xs font-semibold flex items-center justify-center">
+                        2
+                      </span>
+                      <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-[#f5f5f3]">
+                        {postScope === "story_reply" ? "And their Story reply includes" : "And their comment includes"}
+                      </h2>
+                    </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="space-y-1.5">
-                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
-                        Trigger word (case-insensitive)
-                      </label>
-                      <input
-                        type="text"
-                        value={keyword}
-                        onFocus={() => setPreviewScreen("comment")}
-                        onChange={(e) => setKeyword(e.target.value)}
-                        placeholder="LINK"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
-                        required
-                      />
-                      <div className="flex flex-wrap gap-1 pt-0.5">
-                        {["LINK", "BUY", "GUIDE", "PRICE", "CODE", "DETAILS"].map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => {
-                              setKeyword(k);
-                              setPreviewScreen("comment");
-                            }}
-                            className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#8e8e88] hover:text-[#0f0f0e] dark:text-white cursor-pointer"
-                          >
-                            {k}
-                          </button>
-                        ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="space-y-1.5">
+                        <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
+                          {postScope === "story_reply" ? "Trigger word (or * for Any Reply)" : "Trigger word (case-insensitive)"}
+                        </label>
+                        <input
+                          type="text"
+                          value={keyword}
+                          onFocus={() => setPreviewScreen("comment")}
+                          onChange={(e) => setKeyword(e.target.value)}
+                          placeholder={postScope === "story_reply" ? "*" : "LINK"}
+                          className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white font-mono uppercase focus:outline-none focus:border-[#fc4c02]"
+                          required
+                        />
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {(postScope === "story_reply" ? ["*", "LINK", "YES", "PRICE", "GUIDE"] : ["LINK", "BUY", "GUIDE", "PRICE", "CODE", "DETAILS"]).map((k) => (
+                            <button
+                              key={k}
+                              type="button"
+                              onClick={() => {
+                                setKeyword(k);
+                                setPreviewScreen("comment");
+                              }}
+                              className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#8e8e88] hover:text-[#0f0f0e] dark:text-white cursor-pointer"
+                            >
+                              {k === "*" ? "* (Any Reply)" : k}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
+                          Excluded words (optional, comma-separated)
+                        </label>
+                        <input
+                          type="text"
+                          value={excludedWords}
+                          onChange={(e) => setExcludedWords(e.target.value)}
+                          placeholder="e.g. spam, scam, fake"
+                          className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                        />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="text-[#3a3a37] dark:text-[#c9c9c4] font-medium block">
-                        Excluded words (optional, comma-separated)
-                      </label>
-                      <input
-                        type="text"
-                        value={excludedWords}
-                        onChange={(e) => setExcludedWords(e.target.value)}
-                        placeholder="e.g. spam, scam, fake"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* 3 Rotating Public Comment Replies */}
-                  <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#262623] space-y-2.5 text-xs">
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-medium text-[#3a3a37] dark:text-[#c9c9c4]">
-                        Also reply publicly to their comment (3 rotating replies so it feels natural)
-                      </span>
-                      <input
-                        type="checkbox"
-                        checked={enablePublicReply}
-                        onChange={(e) => setEnablePublicReply(e.target.checked)}
-                        className="accent-[#fc4c02] w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    {enablePublicReply && (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        {[0, 1, 2].map((i) => (
+                    {/* 3 Rotating Public Comment Replies (posts/reels only) */}
+                    {postScope !== "story_reply" && (
+                      <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#262623] space-y-2.5 text-xs">
+                        <label className="flex items-center justify-between cursor-pointer">
+                          <span className="font-medium text-[#3a3a37] dark:text-[#c9c9c4]">
+                            Also reply publicly to their comment (3 rotating replies so it feels natural)
+                          </span>
                           <input
-                            key={i}
-                            type="text"
-                            value={publicReplies[i]}
-                            onFocus={() => setPreviewScreen("comment")}
-                            onChange={(e) => {
-                              const next = [...publicReplies] as [string, string, string];
-                              next[i] = e.target.value;
-                              setPublicReplies(next);
-                            }}
-                            placeholder={`Variation ${i + 1}`}
-                            className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                            type="checkbox"
+                            checked={enablePublicReply}
+                            onChange={(e) => setEnablePublicReply(e.target.checked)}
+                            className="accent-[#fc4c02] w-4 h-4 cursor-pointer"
                           />
-                        ))}
+                        </label>
+
+                        {enablePublicReply && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {[0, 1, 2].map((i) => (
+                              <input
+                                key={i}
+                                type="text"
+                                value={publicReplies[i]}
+                                onFocus={() => setPreviewScreen("comment")}
+                                onChange={(e) => {
+                                  const next = [...publicReplies] as [string, string, string];
+                                  next[i] = e.target.value;
+                                  setPublicReplies(next);
+                                }}
+                                placeholder={`Variation ${i + 1}`}
+                                className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-2.5 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                              />
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                </div>
+                )}
 
                 {/* STEP 3: PRE-DM FOLLOW GATE */}
                 <div className="p-5 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3 text-xs">
@@ -1443,8 +1646,18 @@ function AutomationsWorkspace() {
                           </Badge>
                         </div>
 
-                        {/* Attached Post / Reel Thumbnail Strip */}
-                        {funnel.target_media_id && funnel.target_media_id !== "NEXT_POST" ? (
+                        {/* Attached Post / Reel / Story Thumbnail Strip */}
+                        {funnel.funnel_type === "story_mention" || funnel.target_media_id === "STORY_MENTION" ? (
+                          <div className="px-2.5 py-1.5 rounded-[8px] bg-[#fc4c02]/10 border border-[#fc4c02]/25 text-[10px] font-mono text-[#fc4c02] flex items-center gap-1.5">
+                            <Sparkles className="w-3 h-3 shrink-0" />
+                            <span>Story @Mention Auto-DM (Triggers on any Story tag)</span>
+                          </div>
+                        ) : funnel.target_media_id === "ALL_STORIES" ? (
+                          <div className="px-2.5 py-1.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[10px] font-mono text-[#fc4c02] flex items-center gap-1.5">
+                            <ImageIcon className="w-3 h-3 shrink-0" />
+                            <span>Story Reply · Applies to ANY live Story</span>
+                          </div>
+                        ) : funnel.target_media_id && funnel.target_media_id !== "NEXT_POST" ? (
                           <div className="p-2 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] flex items-center gap-2.5">
                             <div className="w-11 h-11 rounded-lg bg-[#181816] overflow-hidden shrink-0 border border-[#e4e4e0] dark:border-[#262623] flex items-center justify-center">
                               {targetThumb ? (
@@ -1461,7 +1674,9 @@ function AutomationsWorkspace() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <span className="text-[10px] font-mono uppercase text-[#fc4c02] block">
-                                {(matchedPost?.mediaType || matchedPost?.media_type || "POST")} · Specific Post
+                                {funnel.funnel_type === "story_reply"
+                                  ? "STORY · Story Reply"
+                                  : `${matchedPost?.mediaType || matchedPost?.media_type || "POST"} · Specific Post`}
                               </span>
                               <p className="text-[11px] text-[#3a3a37] dark:text-[#c9c9c4] truncate">
                                 {targetCaption || `Media ID: ${funnel.target_media_id}`}
@@ -1528,11 +1743,15 @@ function AutomationsWorkspace() {
                           <span>{funnel.require_follow ? "Follow Gate ON" : "Instant DM"}</span>
                           <span>·</span>
                           <span>
-                            {funnel.target_media_id === "NEXT_POST"
-                              ? "Next Post"
-                              : funnel.target_media_id
-                              ? "Specific Post"
-                              : "All Posts"}
+                            {funnel.funnel_type === "story_mention" || funnel.target_media_id === "STORY_MENTION"
+                              ? "Story Mention"
+                              : funnel.funnel_type === "story_reply" || funnel.target_media_id === "ALL_STORIES"
+                                ? "Story Reply"
+                                : funnel.target_media_id === "NEXT_POST"
+                                  ? "Next Post"
+                                  : funnel.target_media_id
+                                    ? "Specific Post"
+                                    : "All Posts"}
                           </span>
                         </div>
                       </div>

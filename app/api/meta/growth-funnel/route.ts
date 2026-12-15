@@ -330,7 +330,13 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
+      const isAllowedTarget =
+        !targetMediaId ||
+        targetMediaId === "NEXT_POST" ||
+        targetMediaId === "ALL_STORIES" ||
+        targetMediaId === "STORY_MENTION" ||
+        isValidMetaId(targetMediaId);
+      if (!isAllowedTarget) {
         return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
       }
       const checkedAtts = await validateAttachmentsInput(attachments, attachmentType, attachmentUrl);
@@ -361,10 +367,21 @@ export async function POST(request: Request) {
         attachment_type: checkedAtts.list[0]?.type || null,
         attachment_url: checkedAtts.list[0]?.url || null,
         attachments: checkedAtts.list,
-        target_media_id: targetMediaId || null,
+        target_media_id:
+          targetMediaId === "ALL_STORIES" || targetMediaId === "STORY_MENTION"
+            ? targetMediaId
+            : targetMediaId || null,
         target_media_caption: targetMediaCaption || null,
         target_media_permalink: targetMediaPermalink || null,
-        funnel_type: funnelType || (targetMediaId ? "wishlink" : "keyword"),
+        funnel_type:
+          funnelType ||
+          (targetMediaId === "STORY_MENTION"
+            ? "story_mention"
+            : targetMediaId === "ALL_STORIES"
+              ? "story_reply"
+              : targetMediaId
+                ? "wishlink"
+                : "keyword"),
         is_active: true,
       };
 
@@ -414,7 +431,13 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
+      const isAllowedTarget =
+        !targetMediaId ||
+        targetMediaId === "NEXT_POST" ||
+        targetMediaId === "ALL_STORIES" ||
+        targetMediaId === "STORY_MENTION" ||
+        isValidMetaId(targetMediaId);
+      if (!isAllowedTarget) {
         return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
       }
       const checkedAtts = await validateAttachmentsInput(attachments, attachmentType, attachmentUrl);
@@ -450,10 +473,21 @@ export async function POST(request: Request) {
         attachment_type: checkedAtts.list[0]?.type || null,
         attachment_url: checkedAtts.list[0]?.url || null,
         attachments: checkedAtts.list,
-        target_media_id: targetMediaId || null,
+        target_media_id:
+          targetMediaId === "ALL_STORIES" || targetMediaId === "STORY_MENTION"
+            ? targetMediaId
+            : targetMediaId || null,
         target_media_caption: targetMediaCaption || null,
         target_media_permalink: targetMediaPermalink || null,
-        funnel_type: funnelType || (targetMediaId ? "wishlink" : "keyword"),
+        funnel_type:
+          funnelType ||
+          (targetMediaId === "STORY_MENTION"
+            ? "story_mention"
+            : targetMediaId === "ALL_STORIES"
+              ? "story_reply"
+              : targetMediaId
+                ? "wishlink"
+                : "keyword"),
         updated_at: new Date().toISOString(),
       };
 

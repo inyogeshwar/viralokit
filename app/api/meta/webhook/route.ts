@@ -172,6 +172,9 @@ export async function POST(request: Request) {
           }
 
           for (const funnel of funnels) {
+            if (funnel.funnel_type === "story_reply" || funnel.funnel_type === "story_mention") {
+              continue;
+            }
             // Specific post matching when target_media_id is bound to a specific media ID
             if (
               funnel.target_media_id &&
@@ -257,8 +260,14 @@ export async function POST(request: Request) {
         const postbackPayload = event.postback?.payload ? String(event.postback.payload) : "";
         const quickReplyPayload = event.message?.quick_reply?.payload ? String(event.message.quick_reply.payload) : "";
         const dmText = event.message?.text ? String(event.message.text) : "";
+        const storyReplyId = event.message?.reply_to?.story?.id
+          ? String(event.message.reply_to.story.id)
+          : "";
+        const isStoryMention =
+          Array.isArray(event.message?.attachments) &&
+          event.message.attachments.some((a: any) => a?.type === "story_mention");
         console.info(
-          `[Meta Webhook] Messaging event entry=${entryId} sender=${senderId} postback=${postbackPayload || "none"} qr=${quickReplyPayload || "none"} funnels=${funnels.length}`
+          `[Meta Webhook] Messaging event entry=${entryId} sender=${senderId} postback=${postbackPayload || "none"} qr=${quickReplyPayload || "none"} storyReply=${storyReplyId || "none"} storyMention=${isStoryMention} funnels=${funnels.length}`
         );
         const eventKey = event.message?.mid
           ? `dm_${event.message.mid}`
@@ -325,10 +334,50 @@ export async function POST(request: Request) {
         }
 
         const triggerCandidate = postbackPayload || quickReplyPayload || dmText;
-        if (!triggerCandidate) continue;
-
-        let matchingFunnel = funnels.find((f) => matchesTriggerText(triggerCandidate, String(f.keyword || "")));
+        let matchingFunnel: any = null;
         let matchedIbPayload = "";
+
+        if (isStoryMention) {
+          matchingFunnel = funnels.find(
+            (f) => f.funnel_type === "story_mention" || f.target_media_id === "STORY_MENTION"
+          );
+        }
+
+        if (!matchingFunnel && storyReplyId) {
+          const storyRules = funnels.filter((f) => f.funnel_type === "story_reply");
+          const matchesStoryKeyword = (f: any) => {
+            const kw = String(f.keyword || "").trim();
+            if (kw === "*" || kw.toUpperCase() === "ANY") return true;
+            return Boolean(dmText) && matchesTriggerText(dmText, kw);
+          };
+          matchingFunnel =
+            storyRules.find(
+              (f) => String(f.target_media_id || "") === storyReplyId && matchesStoryKeyword(f)
+            ) ||
+            storyRules.find(
+              (f) =>
+                (f.target_media_id === "ALL_STORIES" || !f.target_media_id) &&
+                matchesStoryKeyword(f)
+            ) ||
+            funnels.find(
+              (f) =>
+                f.funnel_type !== "story_reply" &&
+                f.funnel_type !== "story_mention" &&
+                !f.target_media_id &&
+                Boolean(dmText) &&
+                matchesTriggerText(dmText, String(f.keyword || ""))
+            );
+        }
+
+        if (!matchingFunnel && triggerCandidate) {
+          matchingFunnel = funnels.find(
+            (f) =>
+              f.funnel_type !== "story_reply" &&
+              f.funnel_type !== "story_mention" &&
+              matchesTriggerText(triggerCandidate, String(f.keyword || ""))
+          );
+        }
+
         if (!matchingFunnel && !postbackPayload && !quickReplyPayload && dmText) {
           // Instagram often delivers Ice Breaker taps as plain message.text without postback.payload
           const ibRes = await manageIceBreakers({
@@ -345,8 +394,11 @@ export async function POST(request: Request) {
           });
           if (matchedIb?.payload) {
             matchedIbPayload = String(matchedIb.payload);
-            matchingFunnel = funnels.find((f) =>
-              matchesTriggerText(matchedIbPayload, String(f.keyword || ""))
+            matchingFunnel = funnels.find(
+              (f) =>
+                f.funnel_type !== "story_reply" &&
+                f.funnel_type !== "story_mention" &&
+                matchesTriggerText(matchedIbPayload, String(f.keyword || ""))
             );
           }
         }
