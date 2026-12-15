@@ -28,6 +28,7 @@ export async function uploadImageBuffer(
   }
 
   const isVideo = Boolean(mimeType?.startsWith("video/"));
+  const isAudio = Boolean(mimeType?.startsWith("audio/"));
 
   return new Promise((resolve, reject) => {
     let finished = false;
@@ -41,8 +42,8 @@ export async function uploadImageBuffer(
     const uploadStream = cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: isVideo ? "video" : "auto",
-        ...(isVideo ? {} : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
+        resource_type: isVideo || isAudio ? "video" : "auto",
+        ...(isAudio ? { format: "m4a" } : isVideo ? {} : { transformation: [{ quality: "auto:eco" }, { fetch_format: "auto" }] }),
       },
       (error, result) => {
         if (finished) return;
@@ -89,4 +90,24 @@ export async function uploadImageFromUrl(
     format: result.format,
     bytes: result.bytes,
   };
+}
+
+/**
+ * Transcodes any public audio URL (e.g. .mp3, .ogg, .webm) to a Meta-native .m4a (AAC) URL
+ */
+export async function transcodeAudioUrlToM4a(
+  url: string,
+  folder = "viralokit/voice-notes"
+): Promise<string> {
+  if (!config.cloudinary.cloudName || !config.cloudinary.apiKey || !config.cloudinary.apiSecret) {
+    throw new Error("Cloudinary credentials are not configured.");
+  }
+
+  const result = await cloudinary.uploader.upload(url, {
+    folder,
+    resource_type: "video",
+    format: "m4a",
+  });
+
+  return result.secure_url;
 }

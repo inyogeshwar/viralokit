@@ -14,6 +14,10 @@ import {
   CornerUpLeft,
   AlertCircle,
   ChevronLeft,
+  Mic,
+  Square,
+  Upload,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -33,6 +37,11 @@ export default function MessagesPage() {
   const [attachmentUrl, setAttachmentUrl] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [activeMessageMenu, setActiveMessageMenu] = useState<string | null>(null);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
+  const [isRecording, setIsRecording] = useState(false);
+  const [isUploadingAudio, setIsUploadingAudio] = useState(false);
+  const mediaRecorderRef = React.useRef<MediaRecorder | null>(null);
+  const audioChunksRef = React.useRef<Blob[]>([]);
 
   const {
     data: convData,
@@ -52,10 +61,14 @@ export default function MessagesPage() {
     refetchInterval: 12000,
   });
 
-  const myIds = new Set<string>(
-    (Array.isArray(convData?.accountIds) ? convData.accountIds : [convData?.myId])
-      .filter(Boolean)
-      .map(String)
+  const myIds = React.useMemo(
+    () =>
+      new Set<string>(
+        (Array.isArray(convData?.accountIds) ? convData.accountIds : [convData?.myId])
+          .filter(Boolean)
+          .map(String)
+      ),
+    [convData?.accountIds, convData?.myId]
   );
   const myUsername = String(convData?.myUsername || "").toLowerCase();
 
@@ -133,13 +146,8 @@ export default function MessagesPage() {
       let finalAttachmentUrl: string | undefined = undefined;
 
       if (attachmentMode === "audio" && attachUrl) {
-        if (/\.(m4a|wav)(\?.*)?$/i.test(attachUrl)) {
-          finalAttachmentType = "audio";
-          finalAttachmentUrl = attachUrl;
-        } else {
-          finalMessageText = (finalMessageText ? `${finalMessageText}\n\n` : "") + `🎵 Audio Note: ${attachUrl}`;
-          toast.info("Delivering audio as link (native voice notes require .m4a or .wav).");
-        }
+        finalAttachmentType = "audio";
+        finalAttachmentUrl = attachUrl;
       } else if (attachmentMode === "file" && attachUrl) {
         finalAttachmentType = "file";
         finalAttachmentUrl = attachUrl;
@@ -223,8 +231,89 @@ export default function MessagesPage() {
     }
   };
 
+  const uploadAudioFile = async (file: File) => {
+    setIsUploadingAudio(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/cloudinary/upload", { method: "POST", body: form });
+      const data = await res.json();
+      const url = data?.assets?.[0]?.secureUrl || data?.asset?.secureUrl;
+      if (res.ok && data?.success && url) {
+        setAttachmentMode("audio");
+        setAttachmentUrl(url);
+        toast.success("Voice note uploaded & converted to M4A — click Send!");
+      } else {
+        toast.error(data?.error || "Failed to upload audio.");
+      }
+    } catch {
+      toast.error("Network error uploading audio.");
+    } finally {
+      setIsUploadingAudio(false);
+    }
+  };
+
+  const handleToggleRecording = async () => {
+    if (isRecording && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Microphone recording is not supported in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const mime = recorder.mimeType || "audio/webm";
+        const ext = mime.includes("mp4") || mime.includes("m4a") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
+        const blob = new Blob(audioChunksRef.current, { type: mime });
+        if (blob.size < 256) {
+          toast.error("Recording was too short.");
+          return;
+        }
+        const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mime });
+        await uploadAudioFile(file);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setAttachmentMode("audio");
+      setIsRecording(true);
+      toast.info("Recording voice note... click Stop when done.");
+    } catch {
+      toast.error("Microphone permission denied.");
+    }
+  };
+
   const conversations = convData?.conversations || [];
   const messages = msgData?.messages || [];
+
+  const dmWindowInfo = React.useMemo(() => {
+    const incoming = messages.find((m: any) => {
+      const fid = String(m.from?.id || "");
+      const fname = String(m.from?.username || "").toLowerCase();
+      return !(myIds.has(fid) || (myUsername !== "" && fname === myUsername));
+    });
+    const refIso = incoming?.created_time || (messages.length === 0 ? selectedConversation?.updated_time : null);
+    if (!refIso) return null;
+    const msElapsed = Date.now() - new Date(refIso).getTime();
+    const msLeft = 24 * 60 * 60 * 1000 - msElapsed;
+    if (msLeft > 0) {
+      return { open: true, hoursLeft: Math.max(1, Math.ceil(msLeft / (60 * 60 * 1000))) };
+    }
+    return { open: false, hoursLeft: 0 };
+  }, [messages, selectedConversation, myIds, myUsername]);
+
+  const selectedParticipant = selectedConversation ? getOtherParticipant(selectedConversation) : null;
 
   return (
     <div className="flex h-dvh bg-[#fafaf9] dark:bg-[#111110] text-[#0f0f0e] dark:text-[#f5f5f3] font-sans overflow-hidden">
@@ -327,12 +416,28 @@ export default function MessagesPage() {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-[#fc4c02] flex items-center justify-center text-white text-xs font-semibold shrink-0">
-                            {initial}
+                          <div className="w-9 h-9 rounded-full bg-[#fc4c02] flex items-center justify-center text-white text-xs font-semibold shrink-0 overflow-hidden">
+                            {participant?.profile_pic && !failedAvatars[String(participant.id || c.id)] ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={participant.profile_pic}
+                                alt={participant?.username || "User"}
+                                referrerPolicy="no-referrer"
+                                onError={() =>
+                                  setFailedAvatars((prev) => ({
+                                    ...prev,
+                                    [String(participant.id || c.id)]: true,
+                                  }))
+                                }
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              initial
+                            )}
                           </div>
                           <div className="min-w-0">
                             <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block truncate">
-                              @{participant?.username || "Instagram User"}
+                              @{participant?.username || participant?.name || "Instagram User"}
                             </span>
                             <span className="text-[11px] font-mono text-[#6b6b66] dark:text-[#8e8e88] block truncate">
                               {c.updated_time ? new Date(c.updated_time).toLocaleDateString() : `ID: ${participant?.id || c.id}`}
@@ -369,30 +474,66 @@ export default function MessagesPage() {
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
-                  <div className="min-w-0">
-                    <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block truncate">
-                      {selectedConversation
-                        ? `@${getOtherParticipant(selectedConversation)?.username || "Chat"}`
-                        : "Select a conversation"}
-                    </span>
-                    {recipientId && (
-                      <span className="text-[10px] text-[#6b6b66] dark:text-[#8e8e88] font-mono block truncate">
-                        {recipientId}
-                      </span>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {selectedParticipant && (
+                      <div className="w-8 h-8 rounded-full bg-[#fc4c02] flex items-center justify-center text-white text-xs font-semibold shrink-0 overflow-hidden">
+                        {selectedParticipant.profile_pic &&
+                        !failedAvatars[String(selectedParticipant.id || selectedConversation?.id)] ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={selectedParticipant.profile_pic}
+                            alt={selectedParticipant.username || "User"}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedAvatars((prev) => ({
+                                ...prev,
+                                [String(selectedParticipant.id || selectedConversation?.id)]: true,
+                              }))
+                            }
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          (selectedParticipant.username || "U").charAt(0).toUpperCase()
+                        )}
+                      </div>
                     )}
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block truncate">
+                        {selectedParticipant
+                          ? `@${selectedParticipant.username || selectedParticipant.name || "Chat"}`
+                          : "Select a conversation"}
+                      </span>
+                      {recipientId && (
+                        <span className="text-[10px] text-[#6b6b66] dark:text-[#8e8e88] font-mono block truncate">
+                          {selectedParticipant?.name ? `${selectedParticipant.name} · ` : ""}
+                          {recipientId}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
                 {recipientId && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleMarkSeen}
-                    className="text-[11px] h-8 px-2.5 shrink-0"
-                  >
-                    <Eye className="w-3.5 h-3.5 mr-1 text-[#fc4c02]" />
-                    Mark Seen
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {dmWindowInfo && (
+                      <Badge
+                        variant={dmWindowInfo.open ? "success" : "warning"}
+                        className="text-[10px] py-0.5 px-2 hidden sm:inline-flex gap-1 items-center"
+                      >
+                        <Clock className="w-3 h-3" />
+                        <span>{dmWindowInfo.open ? `24h Open (${dmWindowInfo.hoursLeft}h)` : "24h Period Closed"}</span>
+                      </Badge>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={handleMarkSeen}
+                      className="text-[11px] h-8 px-2.5 shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5 mr-1 text-[#fc4c02]" />
+                      Mark Seen
+                    </Button>
+                  </div>
                 )}
               </div>
 
@@ -429,11 +570,13 @@ export default function MessagesPage() {
                     const shares: any[] = m.shares?.data || [];
                     const storyMentionLink = m.story?.mention?.link;
                     const storyReplyLink = m.story?.reply_to?.link;
+                    const stickerUrl = m.sticker?.url || m.sticker?.image_data?.url;
                     const hasRichPayload =
                       attachments.length > 0 ||
                       shares.length > 0 ||
                       Boolean(storyMentionLink) ||
-                      Boolean(storyReplyLink);
+                      Boolean(storyReplyLink) ||
+                      Boolean(stickerUrl);
 
                     return (
                       <div
@@ -448,16 +591,22 @@ export default function MessagesPage() {
                               : "bg-[#f2f2f0] dark:bg-[#232320] text-[#0f0f0e] dark:text-[#f5f5f3] rounded-bl-sm border border-[#e4e4e0] dark:border-[#2e2e2a]"
                           }`}
                         >
+                          {stickerUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={stickerUrl} alt="Sticker" className="w-20 h-20 object-contain" />
+                          )}
+
                           {attachments.map((att: any, idx: number) => {
                             const mime = String(att?.mime_type || "").toLowerCase();
+                            const payloadUrl = att?.payload?.url;
                             const imageUrl =
                               att?.image_data?.url ||
                               att?.image_data?.preview_url ||
-                              (mime.startsWith("image/") ? att?.file_url : null);
+                              (mime.startsWith("image/") ? att?.file_url || payloadUrl : null);
                             const videoUrl =
                               att?.video_data?.url ||
-                              (mime.startsWith("video/") ? att?.file_url : null);
-                            const fileUrl = att?.file_url;
+                              (mime.startsWith("video/") ? att?.file_url || payloadUrl : null);
+                            const fileUrl = att?.file_url || payloadUrl;
                             const isAudio =
                               mime.startsWith("audio/") ||
                               /\.(m4a|wav|mp3|ogg|aac)(\?.*)?$/i.test(String(fileUrl || ""));
@@ -530,7 +679,7 @@ export default function MessagesPage() {
 
                             return (
                               <span key={att.id || idx} className="block text-[11px] opacity-80 italic">
-                                {att?.name || "Shared media unavailable"}
+                                {att?.name || "Instagram shared media (preview expired / restricted)"}
                               </span>
                             );
                           })}
@@ -632,6 +781,16 @@ export default function MessagesPage() {
                 </div>
               )}
 
+              {/* 24-hour Meta DM Window Expired Notice */}
+              {selectedConversation && dmWindowInfo && !dmWindowInfo.open && (
+                <div className="bg-amber-500/10 border-t border-amber-500/25 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300 flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    <strong>24h reply period closed:</strong> Instagram blocks replies after 24h of inactivity until this person messages or comments again.
+                  </span>
+                </div>
+              )}
+
               {/* Message Composer */}
               <form
                 onSubmit={handleSendDM}
@@ -648,7 +807,40 @@ export default function MessagesPage() {
                 )}
 
                 {attachmentMode !== "none" && (
-                  <div className="space-y-1">
+                  <div className="space-y-2">
+                    {attachmentMode === "audio" && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleToggleRecording}
+                          disabled={isUploadingAudio}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer ${
+                            isRecording
+                              ? "bg-red-500/20 border-red-500 text-red-400 animate-pulse"
+                              : "bg-white dark:bg-[#111110] border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02]"
+                          }`}
+                        >
+                          {isRecording ? <Square className="w-3 h-3" /> : <Mic className="w-3.5 h-3.5 text-[#fc4c02]" />}
+                          <span>{isRecording ? "Stop Recording" : "Record Voice Note"}</span>
+                        </button>
+
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
+                          <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
+                          <span>{isUploadingAudio ? "Converting to M4A..." : "Upload Audio (.mp3/.m4a/.wav)"}</span>
+                          <input
+                            type="file"
+                            accept=".m4a,.mp3,.wav,.aac,.ogg,.webm,audio/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) uploadAudioFile(file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2">
                       <input
                         type="url"
@@ -656,7 +848,7 @@ export default function MessagesPage() {
                         onChange={(e) => setAttachmentUrl(e.target.value)}
                         placeholder={
                           attachmentMode === "audio"
-                            ? "Public audio URL (.m4a, .wav, or .mp3 link)"
+                            ? "Voice note URL (.m4a, .mp3, .wav — auto-converted for IG DM)"
                             : "Public file URL (.pdf)"
                         }
                         className="w-full bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"

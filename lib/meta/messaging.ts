@@ -317,6 +317,27 @@ export async function getConversations({
 }
 
 /**
+ * Fetch Instagram Messaging User Profile (name, username, profile_pic) by IGSID
+ */
+export async function getDmUserProfile({
+  userId,
+  accessToken,
+}: {
+  userId: string;
+  accessToken: string;
+}): Promise<{ id: string; name?: string; username?: string; profile_pic?: string } | null> {
+  try {
+    const res = await graphRequest({
+      endpoint: `/${userId}?fields=id,name,username,profile_pic`,
+      accessToken,
+    });
+    return res?.id ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch messages inside a conversation thread
  */
 export async function getConversationMessages({
@@ -330,7 +351,7 @@ export async function getConversationMessages({
 }) {
   try {
     const res = await graphRequest({
-      endpoint: `/${conversationId}/messages?fields=id,message,created_time,from,attachments{id,mime_type,name,size,file_url,image_data,video_data},story,shares&limit=${limit}`,
+      endpoint: `/${conversationId}/messages?fields=id,message,created_time,from,attachments{id,mime_type,name,size,file_url,image_data,video_data},story,shares,sticker&limit=${limit}`,
       accessToken,
     });
     return res.data || [];

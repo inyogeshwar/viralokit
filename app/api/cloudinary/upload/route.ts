@@ -52,15 +52,40 @@ export async function POST(request: Request) {
     }
 
     const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50MB for video/reels
-    const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/jpg", "video/mp4", "video/quicktime"];
+    const ALLOWED_MIME_TYPES = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/heic",
+      "image/jpg",
+      "video/mp4",
+      "video/quicktime",
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/mp4",
+      "audio/m4a",
+      "audio/x-m4a",
+      "audio/wav",
+      "audio/x-wav",
+      "audio/wave",
+      "audio/webm",
+      "audio/ogg",
+      "audio/aac",
+    ];
 
     const hasValidMediaSignature = (buf: Buffer): boolean => {
       if (buf.length < 12) return false;
       const isJpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
       const isPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
-      const isWebp = buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
-      const isIsoBmff = buf.subarray(4, 8).toString("ascii") === "ftyp"; // mp4, mov, heic
-      return isJpeg || isPng || isWebp || isIsoBmff;
+      const isRiff = buf.subarray(0, 4).toString("ascii") === "RIFF";
+      const isWebp = isRiff && buf.subarray(8, 12).toString("ascii") === "WEBP";
+      const isWav = isRiff && buf.subarray(8, 12).toString("ascii") === "WAVE";
+      const isIsoBmff = buf.subarray(4, 8).toString("ascii") === "ftyp"; // mp4, mov, heic, m4a
+      const isId3Mp3 = buf.subarray(0, 3).toString("ascii") === "ID3";
+      const isMp3OrAdts = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+      const isOgg = buf.subarray(0, 4).toString("ascii") === "OggS";
+      const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+      return isJpeg || isPng || isWebp || isWav || isIsoBmff || isId3Mp3 || isMp3OrAdts || isOgg || isWebm;
     };
 
     const uploadedAssets = [];
@@ -73,10 +98,11 @@ export async function POST(request: Request) {
         );
       }
 
-      // Require and validate MIME type
-      if (!file.type || !ALLOWED_MIME_TYPES.includes(file.type.toLowerCase())) {
+      // Require and validate base MIME type (handles codecs suffix like audio/webm;codecs=opus)
+      const baseMime = (file.type || "").split(";")[0].trim().toLowerCase();
+      if (!baseMime || !ALLOWED_MIME_TYPES.includes(baseMime)) {
         return NextResponse.json(
-          { error: `File "${file.name}" has an unsupported or missing format. Supported formats: JPG, PNG, WEBP, HEIC, MP4, MOV.` },
+          { error: `File "${file.name}" has an unsupported or missing format. Supported: JPG, PNG, WEBP, MP4, MOV, M4A, MP3, WAV, WEBM.` },
           { status: 400 }
         );
       }
@@ -90,7 +116,7 @@ export async function POST(request: Request) {
         );
       }
 
-      const result = await uploadImageBuffer(buffer, userFolderInfo.folder, file.type.toLowerCase());
+      const result = await uploadImageBuffer(buffer, userFolderInfo.folder, baseMime);
       uploadedAssets.push(result);
     }
 

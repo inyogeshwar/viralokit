@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
-import { getConversations, getConversationMessages } from "@/lib/meta/messaging";
+import { getConversations, getConversationMessages, getDmUserProfile } from "@/lib/meta/messaging";
 import { isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export async function GET(request: Request) {
@@ -62,8 +62,58 @@ export async function GET(request: Request) {
       accessToken: dmToken,
     });
 
+    const myIdSet = new Set(accountIds.map(String));
+    const myUsernameLower = String(credentials.username || "").toLowerCase();
+
+    // Enrich each conversation's other participant with Instagram profile_pic & name in parallel
+    const targetIdsToFetch: string[] = [];
+    for (const conv of conversations) {
+      const list = conv?.participants?.data || [];
+      const other = list.find(
+        (p: any) =>
+          !myIdSet.has(String(p.id)) &&
+          String(p.username || "").toLowerCase() !== myUsernameLower
+      );
+      if (other?.id && !targetIdsToFetch.includes(String(other.id))) {
+        targetIdsToFetch.push(String(other.id));
+      }
+    }
+
+    const profileMap = new Map<string, { name?: string; username?: string; profile_pic?: string }>();
+    if (targetIdsToFetch.length > 0) {
+      const profileResults = await Promise.allSettled(
+        targetIdsToFetch.slice(0, 20).map((id) => getDmUserProfile({ userId: id, accessToken: dmToken }))
+      );
+      for (const r of profileResults) {
+        if (r.status === "fulfilled" && r.value?.id) {
+          profileMap.set(String(r.value.id), r.value);
+        }
+      }
+    }
+
+    const enrichedConversations = conversations.map((conv: any) => {
+      if (!conv?.participants?.data) return conv;
+      return {
+        ...conv,
+        participants: {
+          ...conv.participants,
+          data: conv.participants.data.map((p: any) => {
+            const prof = profileMap.get(String(p.id));
+            return prof
+              ? {
+                  ...p,
+                  name: prof.name || p.name,
+                  username: prof.username || p.username,
+                  profile_pic: prof.profile_pic || p.profile_pic,
+                }
+              : p;
+          }),
+        },
+      };
+    });
+
     return NextResponse.json({
-      conversations,
+      conversations: enrichedConversations,
       myId: credentials.instagramUserId,
       accountIds,
       myUsername: credentials.username,
