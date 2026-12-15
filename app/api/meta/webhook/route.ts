@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { config } from "@/lib/config";
-import { processWebhookComment, checkUserFollowsAccount } from "@/lib/meta/funnel";
-import { manageIceBreakers, sendButtonTemplate, sendInstagramDM } from "@/lib/meta/messaging";
+import { processWebhookComment, checkUserFollowsAccount, deliverFunnelDmToUser } from "@/lib/meta/funnel";
+import { manageIceBreakers, sendInstagramDM } from "@/lib/meta/messaging";
 import { getTenantCredentialsByMetaId, UserMetaCredentials } from "@/lib/meta/user-account";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { sanitizeErrorMessage } from "@/lib/security/sanitize";
@@ -72,68 +72,6 @@ function matchesTriggerText(input: string, keyword: string): boolean {
   // Support payload tokens such as GET_FREE_GUIDE matching keyword GUIDE
   const tokens = cleanInput.split(/[^a-z0-9]+/).filter(Boolean);
   return tokens.includes(cleanKeyword);
-}
-
-async function deliverFunnelDmToUser({
-  funnel,
-  recipientId,
-  pageId,
-  accessToken,
-}: {
-  funnel: any;
-  recipientId: string;
-  pageId: string;
-  accessToken: string;
-}) {
-  const unlockedText = String(funnel.unlocked_content_text || "").replace(/\{username\}/gi, "there");
-  // Instagram DM only supports image, video, audio attachments (not "file"/PDF)
-  const isFileAttachment = funnel.attachment_type === "file" && Boolean(funnel.attachment_url);
-  const effectiveBtnLabel = funnel.button_label || (isFileAttachment ? "Open PDF / File" : undefined);
-  const effectiveBtnUrl = funnel.button_url || (isFileAttachment ? funnel.attachment_url : undefined);
-  let effectiveText = unlockedText;
-  if (isFileAttachment && funnel.button_url && funnel.attachment_url && funnel.attachment_url !== funnel.button_url) {
-    effectiveText = effectiveText
-      ? `${effectiveText}\n\n📄 File: ${funnel.attachment_url}`
-      : `📄 File: ${funnel.attachment_url}`;
-  }
-
-  if (effectiveBtnLabel && effectiveBtnUrl) {
-    try {
-      await sendButtonTemplate({
-        recipientId,
-        text: effectiveText || "Here is your link!",
-        buttons: [{ type: "web_url", title: effectiveBtnLabel, url: effectiveBtnUrl }],
-        pageId,
-        accessToken,
-      });
-    } catch {
-      const combined = effectiveText
-        ? `${effectiveText}\n\n🔗 ${effectiveBtnLabel}: ${effectiveBtnUrl}`
-        : `${effectiveBtnLabel}: ${effectiveBtnUrl}`;
-      await sendInstagramDM({ recipientId, messageText: combined, pageId, accessToken });
-    }
-  } else if (effectiveText) {
-    await sendInstagramDM({ recipientId, messageText: effectiveText, pageId, accessToken });
-  }
-
-  if (!isFileAttachment && funnel.attachment_type && funnel.attachment_url) {
-    try {
-      await sendInstagramDM({
-        recipientId,
-        attachmentType: funnel.attachment_type,
-        attachmentUrl: funnel.attachment_url,
-        pageId,
-        accessToken,
-      });
-    } catch {
-      await sendInstagramDM({
-        recipientId,
-        messageText: `📎 Attachment: ${funnel.attachment_url}`,
-        pageId,
-        accessToken,
-      }).catch(() => {});
-    }
-  }
 }
 
 /**
@@ -278,6 +216,7 @@ export async function POST(request: Request) {
                   buttonUrl: funnel.button_url || undefined,
                   attachmentType: funnel.attachment_type,
                   attachmentUrl: funnel.attachment_url,
+                  attachments: Array.isArray(funnel.attachments) ? funnel.attachments : undefined,
                 },
                 pageId: targetPageOrIgId,
                 instagramId: credentials.instagramUserId,

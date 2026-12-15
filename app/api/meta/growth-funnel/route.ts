@@ -1,11 +1,54 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getUserInstagramCredentials } from "@/lib/meta/user-account";
-import { runCommentGrowthFunnel } from "@/lib/meta/funnel";
+import {
+  FunnelAttachment,
+  normalizeFunnelAttachments,
+  runCommentGrowthFunnel,
+} from "@/lib/meta/funnel";
 import { createClient } from "@/lib/supabase/server";
+import { deleteSupabaseAssetsByUrls } from "@/lib/storage/supabase-assets";
 import { isSafePublicUrl, isValidMetaId, sanitizeErrorMessage } from "@/lib/security/sanitize";
 
 export const dynamic = "force-dynamic";
+
+function collectFunnelUrls(funnel: any): string[] {
+  return normalizeFunnelAttachments(
+    funnel?.attachments,
+    funnel?.attachment_type,
+    funnel?.attachment_url
+  ).map((a) => a.url);
+}
+
+async function cleanupUnreferencedRuleAssets(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  candidateUrls: string[],
+  excludeRuleId?: string
+) {
+  if (candidateUrls.length === 0) return;
+  try {
+    const { data: otherRules } = await supabase
+      .from("growth_funnels")
+      .select("id, attachment_url, attachments")
+      .eq("user_id", userId);
+
+    const stillInUse = new Set<string>();
+    for (const rule of otherRules || []) {
+      if (excludeRuleId && rule.id === excludeRuleId) continue;
+      for (const u of collectFunnelUrls(rule)) {
+        stillInUse.add(u);
+      }
+    }
+
+    const toDelete = candidateUrls.filter((u) => !stillInUse.has(u));
+    if (toDelete.length > 0) {
+      await deleteSupabaseAssetsByUrls(toDelete, userId);
+    }
+  } catch (err) {
+    console.warn("[Funnel Asset Cleanup] Non-fatal error:", err);
+  }
+}
 
 export async function GET() {
   try {
@@ -21,6 +64,7 @@ export async function GET() {
     let dmsSent = 0;
     let followersGained = 0;
     let followGateSent = 0;
+    let existingFollowers = 0;
 
     try {
       const supabase = await createClient();
@@ -29,21 +73,59 @@ export async function GET() {
         .select("*")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
+
       if (data && data.length > 0) {
-        funnels = data;
+        funnels = data.map((row: any) => ({
+          ...row,
+          attachments: normalizeFunnelAttachments(
+            row.attachments,
+            row.attachment_type,
+            row.attachment_url
+          ),
+        }));
+
         const funnelIds = data.map((f: any) => f.id);
         const { data: logs } = await supabase
           .from("funnel_logs")
-          .select("funnel_id, status, is_follower")
-          .in("funnel_id", funnelIds);
+          .select("funnel_id, commenter_id, commenter_username, status, is_follower, created_at")
+          .in("funnel_id", funnelIds)
+          .order("created_at", { ascending: true });
+
         if (logs && logs.length > 0) {
+          // Track chronological Follow-Gate conversions per unique commenter:
+          // Only users who were gated FIRST (non-followers) and then converted count as new followers gained.
+          const gatedUsers = new Set<string>();
+          const convertedUsers = new Set<string>();
+          const preExistingUsers = new Set<string>();
+
           for (const entry of logs) {
             if (entry.status === "UNLOCKED_CONTENT_SENT" || entry.status === "FOLLOW_GATE_SENT") {
               dmsSent++;
             }
-            if (entry.is_follower) followersGained++;
-            if (entry.status === "FOLLOW_GATE_SENT") followGateSent++;
+            if (entry.status === "FOLLOW_GATE_SENT") {
+              followGateSent++;
+            }
+
+            const userKey = entry.commenter_id
+              ? `id:${entry.commenter_id}`
+              : entry.commenter_username
+              ? `u:${String(entry.commenter_username).toLowerCase()}`
+              : null;
+            if (!userKey) continue;
+
+            if (entry.status === "FOLLOW_GATE_SENT" || !entry.is_follower) {
+              gatedUsers.add(userKey);
+            } else if (entry.is_follower && entry.status === "UNLOCKED_CONTENT_SENT") {
+              if (gatedUsers.has(userKey)) {
+                convertedUsers.add(userKey);
+              } else {
+                preExistingUsers.add(userKey);
+              }
+            }
           }
+
+          followersGained = convertedUsers.size;
+          existingFollowers = preExistingUsers.size;
         }
       }
     } catch (err) {
@@ -52,11 +134,28 @@ export async function GET() {
 
     return NextResponse.json({
       funnels,
-      stats: { dmsSent, followersGained, followGateSent },
+      stats: { dmsSent, followersGained, followGateSent, existingFollowers },
     });
   } catch (err: any) {
-    return NextResponse.json({ error: sanitizeErrorMessage(err, "Failed to process growth funnel action.") }, { status: 500 });
+    return NextResponse.json(
+      { error: sanitizeErrorMessage(err, "Failed to process growth funnel action.") },
+      { status: 500 }
+    );
   }
+}
+
+async function validateAttachmentsInput(
+  attachments: unknown,
+  legacyType?: string | null,
+  legacyUrl?: string | null
+): Promise<{ ok: true; list: FunnelAttachment[] } | { ok: false; error: string }> {
+  const normalized = normalizeFunnelAttachments(attachments, legacyType, legacyUrl);
+  for (const att of normalized) {
+    if (!(await isSafePublicUrl(att.url))) {
+      return { ok: false, error: "Invalid attachment URL. Only public HTTPS URLs are allowed." };
+    }
+  }
+  return { ok: true, list: normalized };
 }
 
 export async function POST(request: Request) {
@@ -97,6 +196,7 @@ export async function POST(request: Request) {
         buttonUrl,
         attachmentType,
         attachmentUrl,
+        attachments,
       } = body;
 
       if (!keyword || !unlockedContentText) {
@@ -108,8 +208,9 @@ export async function POST(request: Request) {
       if (mediaId && String(mediaId).toLowerCase() !== "latest" && !isValidMetaId(mediaId)) {
         return NextResponse.json({ error: "Invalid mediaId format." }, { status: 400 });
       }
-      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
-        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      const checkedAtts = await validateAttachmentsInput(attachments, attachmentType, attachmentUrl);
+      if (!checkedAtts.ok) {
+        return NextResponse.json({ error: checkedAtts.error }, { status: 400 });
       }
       if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
         return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
@@ -144,8 +245,9 @@ export async function POST(request: Request) {
         unlockedContentText,
         buttonLabel,
         buttonUrl,
-        attachmentType,
-        attachmentUrl,
+        attachmentType: checkedAtts.list[0]?.type,
+        attachmentUrl: checkedAtts.list[0]?.url,
+        attachments: checkedAtts.list,
         skipCommentIds,
         pageId: targetPageOrIgId,
         instagramId: credentials.instagramUserId,
@@ -168,6 +270,7 @@ export async function POST(request: Request) {
         buttonUrl,
         attachmentType,
         attachmentUrl,
+        attachments,
         targetMediaId,
         targetMediaCaption,
         targetMediaPermalink,
@@ -183,8 +286,9 @@ export async function POST(request: Request) {
       if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
         return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
       }
-      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
-        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      const checkedAtts = await validateAttachmentsInput(attachments, attachmentType, attachmentUrl);
+      if (!checkedAtts.ok) {
+        return NextResponse.json({ error: checkedAtts.error }, { status: 400 });
       }
       if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
         return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
@@ -207,8 +311,9 @@ export async function POST(request: Request) {
         unlocked_content_text: unlockedContentText,
         button_label: buttonLabel ? String(buttonLabel).trim().slice(0, 20) : null,
         button_url: buttonUrl ? String(buttonUrl).trim() : null,
-        attachment_type: attachmentType || null,
-        attachment_url: attachmentUrl || null,
+        attachment_type: checkedAtts.list[0]?.type || null,
+        attachment_url: checkedAtts.list[0]?.url || null,
+        attachments: checkedAtts.list,
         target_media_id: targetMediaId || null,
         target_media_caption: targetMediaCaption || null,
         target_media_permalink: targetMediaPermalink || null,
@@ -246,6 +351,7 @@ export async function POST(request: Request) {
         buttonUrl,
         attachmentType,
         attachmentUrl,
+        attachments,
         targetMediaId,
         targetMediaCaption,
         targetMediaPermalink,
@@ -264,8 +370,9 @@ export async function POST(request: Request) {
       if (targetMediaId && targetMediaId !== "NEXT_POST" && !isValidMetaId(targetMediaId)) {
         return NextResponse.json({ error: "Invalid targetMediaId format." }, { status: 400 });
       }
-      if (attachmentUrl && !(await isSafePublicUrl(attachmentUrl))) {
-        return NextResponse.json({ error: "Invalid attachmentUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
+      const checkedAtts = await validateAttachmentsInput(attachments, attachmentType, attachmentUrl);
+      if (!checkedAtts.ok) {
+        return NextResponse.json({ error: checkedAtts.error }, { status: 400 });
       }
       if (buttonUrl && !(await isSafePublicUrl(buttonUrl))) {
         return NextResponse.json({ error: "Invalid buttonUrl. Only public HTTPS URLs are allowed." }, { status: 400 });
@@ -276,6 +383,13 @@ export async function POST(request: Request) {
         : [];
 
       const supabase = await createClient();
+      const { data: existingRule } = await supabase
+        .from("growth_funnels")
+        .select("attachment_type, attachment_url, attachments")
+        .eq("id", ruleId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
       const updateData: any = {
         keyword: keyword.trim().toUpperCase(),
         excluded_keywords: excludedKeywords ? String(excludedKeywords).trim() : null,
@@ -286,8 +400,9 @@ export async function POST(request: Request) {
         unlocked_content_text: unlockedContentText,
         button_label: buttonLabel ? String(buttonLabel).trim().slice(0, 20) : null,
         button_url: buttonUrl ? String(buttonUrl).trim() : null,
-        attachment_type: attachmentType || null,
-        attachment_url: attachmentUrl || null,
+        attachment_type: checkedAtts.list[0]?.type || null,
+        attachment_url: checkedAtts.list[0]?.url || null,
+        attachments: checkedAtts.list,
         target_media_id: targetMediaId || null,
         target_media_caption: targetMediaCaption || null,
         target_media_permalink: targetMediaPermalink || null,
@@ -308,6 +423,13 @@ export async function POST(request: Request) {
           { error: sanitizeErrorMessage(error, "Failed to update automation rule.") },
           { status: 500 }
         );
+      }
+
+      // Clean up any PDF/assets removed from this rule if no other rule uses them
+      if (existingRule) {
+        const nextUrlSet = new Set(checkedAtts.list.map((a) => a.url));
+        const removedUrls = collectFunnelUrls(existingRule).filter((u) => !nextUrlSet.has(u));
+        await cleanupUnreferencedRuleAssets(supabase, user.id, removedUrls, ruleId);
       }
 
       return NextResponse.json({ success: true, rule: data });
@@ -347,6 +469,13 @@ export async function POST(request: Request) {
       }
 
       const supabase = await createClient();
+      const { data: existingRule } = await supabase
+        .from("growth_funnels")
+        .select("attachment_type, attachment_url, attachments")
+        .eq("id", ruleId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
       const { error } = await supabase
         .from("growth_funnels")
         .delete()
@@ -357,6 +486,15 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: sanitizeErrorMessage(error, "Failed to delete automation rule.") },
           { status: 500 }
+        );
+      }
+
+      if (existingRule) {
+        await cleanupUnreferencedRuleAssets(
+          supabase,
+          user.id,
+          collectFunnelUrls(existingRule),
+          ruleId
         );
       }
 

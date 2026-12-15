@@ -26,6 +26,7 @@ import {
   RotateCcw,
   Pencil,
   Upload,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -118,8 +119,9 @@ function AutomationsWorkspace() {
   );
   const [buttonLabel, setButtonLabel] = useState("Open Link");
   const [buttonUrl, setButtonUrl] = useState("");
-  const [attachmentUrl, setAttachmentUrl] = useState("");
-  const [attachmentType, setAttachmentType] = useState<"file" | "audio" | "image" | "video">("file");
+  const [attachments, setAttachments] = useState<
+    Array<{ type: "file" | "image" | "video" | "audio"; url: string; name?: string }>
+  >([]);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -173,18 +175,49 @@ function AutomationsWorkspace() {
   const [isAutoReplySaving, setIsAutoReplySaving] = useState(false);
   const [isUploadingFlowMedia, setIsUploadingFlowMedia] = useState(false);
 
-  const handleUploadFlowAttachment = async (file: File) => {
+  const handleUploadFlowAttachments = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    const remainingSlots = Math.max(0, 5 - attachments.length);
+    if (remainingSlots === 0) {
+      toast.error("Maximum 5 attachments allowed per Auto-DM flow.");
+      return;
+    }
+
+    const toUpload = files.slice(0, remainingSlots);
+    if (files.length > remainingSlots) {
+      toast.info(`Uploading first ${remainingSlots} files (max 5 attachments per flow).`);
+    }
+
     setIsUploadingFlowMedia(true);
     try {
-      const uploaded = await uploadMediaDirect(file);
-      const url = uploaded.secureUrl;
-      const mime = (file.type || "").toLowerCase();
-      if (mime === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) setAttachmentType("file");
-      else if (mime.startsWith("video/")) setAttachmentType("video");
-      else if (mime.startsWith("image/")) setAttachmentType("image");
-      else if (mime.startsWith("audio/")) setAttachmentType("audio");
-      setAttachmentUrl(url);
-      toast.success("Attachment uploaded & ready!");
+      const uploadedItems: Array<{ type: "file" | "image" | "video" | "audio"; url: string; name?: string }> = [];
+      for (const file of toUpload) {
+        const uploaded = await uploadMediaDirect(file);
+        const mime = (file.type || "").toLowerCase();
+        const lowerName = file.name.toLowerCase();
+        const detectedType: "file" | "image" | "video" | "audio" =
+          mime === "application/pdf" || lowerName.endsWith(".pdf")
+            ? "file"
+            : mime.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/.test(lowerName)
+              ? "video"
+              : mime.startsWith("audio/") || /\.(m4a|mp3|wav|ogg|aac|webm)$/.test(lowerName)
+                ? "audio"
+                : "image";
+        uploadedItems.push({
+          type: detectedType,
+          url: uploaded.secureUrl,
+          name: file.name,
+        });
+      }
+      setAttachments((prev) => [...prev, ...uploadedItems].slice(0, 5));
+      setPreviewScreen("dm");
+      toast.success(
+        uploadedItems.length > 1
+          ? `${uploadedItems.length} attachments uploaded & ready!`
+          : "Attachment uploaded & ready!"
+      );
     } catch (err: any) {
       toast.error(err?.message || "Failed to upload file.");
     } finally {
@@ -259,6 +292,11 @@ function AutomationsWorkspace() {
       return;
     }
 
+    const validAttachments = attachments
+      .map((a) => ({ ...a, url: a.url.trim() }))
+      .filter((a) => a.url.length > 0)
+      .slice(0, 5);
+
     setIsSaving(true);
     try {
       const res = await fetch("/api/meta/growth-funnel", {
@@ -278,8 +316,9 @@ function AutomationsWorkspace() {
           unlockedContentText: dmText.trim(),
           buttonLabel: buttonLabel.trim() || undefined,
           buttonUrl: buttonUrl.trim() || undefined,
-          attachmentType: attachmentUrl.trim() ? attachmentType : undefined,
-          attachmentUrl: attachmentUrl.trim() || undefined,
+          attachments: validAttachments,
+          attachmentType: validAttachments[0]?.type || undefined,
+          attachmentUrl: validAttachments[0]?.url || undefined,
           targetMediaId:
             postScope === "specific"
               ? selectedPost?.id
@@ -339,8 +378,26 @@ function AutomationsWorkspace() {
     setDmText(String(funnel.unlocked_content_text || ""));
     setButtonLabel(String(funnel.button_label || "Open Link"));
     setButtonUrl(String(funnel.button_url || ""));
-    setAttachmentUrl(String(funnel.attachment_url || ""));
-    setAttachmentType((funnel.attachment_type as "file" | "audio" | "image" | "video") || "file");
+    if (Array.isArray(funnel.attachments) && funnel.attachments.length > 0) {
+      setAttachments(
+        funnel.attachments
+          .filter((a: any) => a?.url)
+          .map((a: any) => ({
+            type: (a.type as "file" | "audio" | "image" | "video") || "file",
+            url: String(a.url),
+            name: a.name ? String(a.name) : undefined,
+          }))
+      );
+    } else if (funnel.attachment_url) {
+      setAttachments([
+        {
+          type: (funnel.attachment_type as "file" | "audio" | "image" | "video") || "file",
+          url: String(funnel.attachment_url),
+        },
+      ]);
+    } else {
+      setAttachments([]);
+    }
     if (funnel.target_media_id === "NEXT_POST") {
       setPostScope("next");
       setSelectedPost(null);
@@ -479,6 +536,11 @@ function AutomationsWorkspace() {
       toast.error("Enter a trigger keyword and DM message in New Auto-DM first.");
       return;
     }
+    const validAttachments = attachments
+      .map((a) => ({ ...a, url: a.url.trim() }))
+      .filter((a) => a.url.length > 0)
+      .slice(0, 5);
+
     setIsRunningRewind(true);
     setRewindLogs(null);
     try {
@@ -497,6 +559,9 @@ function AutomationsWorkspace() {
           unlockedContentText: dmText,
           buttonLabel: buttonLabel.trim() || undefined,
           buttonUrl: buttonUrl.trim() || undefined,
+          attachments: validAttachments,
+          attachmentType: validAttachments[0]?.type || undefined,
+          attachmentUrl: validAttachments[0]?.url || undefined,
         }),
       });
       const data = await res.json();
@@ -558,8 +623,11 @@ function AutomationsWorkspace() {
                   {funnelStats.dmsSent}
                 </span>
               </div>
-              <div className="px-2.5 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] min-w-0">
-                <span className="text-[9px] sm:text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block whitespace-nowrap">Followers</span>
+              <div
+                className="px-2.5 sm:px-4 py-2.5 rounded-[12px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] min-w-0"
+                title="Unique users who converted after hitting Follow Gate"
+              >
+                <span className="text-[9px] sm:text-[10px] font-mono uppercase text-[#6b6b66] dark:text-[#8e8e88] block whitespace-nowrap">New Followers</span>
                 <span className="text-base sm:text-lg font-mono font-medium text-[#1f9d55] dark:text-[#34d399] tabular-nums">
                   {funnelStats.followersGained}
                 </span>
@@ -765,11 +833,34 @@ function AutomationsWorkspace() {
                             </div>
                           )}
 
-                          {attachmentUrl.trim() && (
-                            <div className="px-2.5 py-1.5 rounded-lg bg-black/20 text-[10px] font-mono truncate">
-                              Attached {attachmentType}: {attachmentUrl}
-                            </div>
-                          )}
+                          {attachments
+                            .filter((a) => a.type === "file" && a.url.trim())
+                            .map((att, idx, arr) => (
+                              <div
+                                key={`${att.url}-${idx}`}
+                                className="w-full py-2 px-3 rounded-xl bg-white text-[#0f0f0e] font-semibold text-center text-[11px] flex items-center justify-center gap-1.5"
+                              >
+                                <span className="truncate">
+                                  {att.name
+                                    ? att.name.replace(/\.pdf$/i, "").slice(0, 20)
+                                    : arr.length > 1
+                                      ? `Open PDF ${idx + 1}`
+                                      : "Open PDF"}
+                                </span>
+                                <ExternalLink className="w-3 h-3 shrink-0" />
+                              </div>
+                            ))}
+
+                          {attachments
+                            .filter((a) => a.type !== "file" && a.url.trim())
+                            .map((att, idx) => (
+                              <div
+                                key={`${att.url}-${idx}`}
+                                className="px-2.5 py-1.5 rounded-lg bg-black/20 text-[10px] font-mono truncate"
+                              >
+                                {att.type.toUpperCase()}: {att.name || att.url}
+                              </div>
+                            ))}
                         </div>
                       </div>
                     )}
@@ -1107,40 +1198,118 @@ function AutomationsWorkspace() {
                     </div>
                   </div>
 
-                  {/* Optional Media Attachment */}
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-[#e4e4e0] dark:border-[#262623]">
-                    <select
-                      value={attachmentType}
-                      onChange={(e) => setAttachmentType(e.target.value as any)}
-                      className="bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white"
-                    >
-                      <option value="file">Optional PDF / File</option>
-                      <option value="image">Optional Image</option>
-                      <option value="video">Optional Video (.mp4)</option>
-                      <option value="audio">Optional Voice Note (.m4a/.wav)</option>
-                    </select>
-                    <input
-                      type="url"
-                      value={attachmentUrl}
-                      onFocus={() => setPreviewScreen("dm")}
-                      onChange={(e) => setAttachmentUrl(e.target.value)}
-                      placeholder="Optional media file HTTPS URL..."
-                      className="sm:col-span-2 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
-                    />
-                    <label className="flex items-center justify-center gap-1.5 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02] rounded-[10px] px-3 py-2 text-xs font-medium text-[#0f0f0e] dark:text-white cursor-pointer">
-                      <Upload className="w-3.5 h-3.5 text-[#fc4c02] shrink-0" />
-                      <span className="truncate">{isUploadingFlowMedia ? "Uploading..." : "Upload File"}</span>
-                      <input
-                        type="file"
-                        accept=".pdf,.mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,.m4a,.mp3,.wav,application/pdf,video/*,image/*,audio/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleUploadFlowAttachment(f);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
+                  {/* Optional Multi-Attachment Builder (up to 5 PDFs / Images / Videos / Voice Notes) */}
+                  <div className="space-y-2.5 pt-3 border-t border-[#e4e4e0] dark:border-[#262623]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-medium text-[#3a3a37] dark:text-[#c9c9c4] block">
+                          Attachments ({attachments.length}/5) — PDFs, Images, Videos, Voice Notes
+                        </span>
+                        <span className="text-[11px] text-[#6b6b66] dark:text-[#8e8e88]">
+                          PDFs are sent as direct clickable DM buttons; photos, videos &amp; audio are sent in sequence.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {attachments.length < 5 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAttachments((prev) => [...prev, { type: "file", url: "" }])
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] hover:border-[#fc4c02] text-[11px] font-medium text-[#0f0f0e] dark:text-white cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3 text-[#fc4c02]" />
+                            <span>Add Link</span>
+                          </button>
+                        )}
+                        <label
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#e4e4e0] dark:border-[#262623] bg-[#fafaf9] dark:bg-[#111110] hover:border-[#fc4c02] text-[11px] font-medium text-[#0f0f0e] dark:text-white ${
+                            attachments.length >= 5 ? "opacity-50 pointer-events-none" : "cursor-pointer"
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5 text-[#fc4c02] shrink-0" />
+                          <span>{isUploadingFlowMedia ? "Uploading..." : "Upload Files"}</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept=".pdf,.mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,.m4a,.mp3,.wav,application/pdf,video/*,image/*,audio/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              if (e.target.files?.length) {
+                                handleUploadFlowAttachments(e.target.files);
+                              }
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {attachments.length > 0 && (
+                      <div className="space-y-2">
+                        {attachments.map((att, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]"
+                          >
+                            <select
+                              value={att.type}
+                              onChange={(e) => {
+                                const val = e.target.value as "file" | "image" | "video" | "audio";
+                                setAttachments((prev) =>
+                                  prev.map((item, i) => (i === idx ? { ...item, type: val } : item))
+                                );
+                                setPreviewScreen("dm");
+                              }}
+                              className="sm:col-span-3 bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg px-2.5 py-1.5 text-xs text-[#0f0f0e] dark:text-white"
+                            >
+                              <option value="file">PDF / File</option>
+                              <option value="image">Image</option>
+                              <option value="video">Video (.mp4)</option>
+                              <option value="audio">Voice Note</option>
+                            </select>
+                            <div className="sm:col-span-7 flex items-center gap-1.5 min-w-0">
+                              <input
+                                type="url"
+                                value={att.url}
+                                onFocus={() => setPreviewScreen("dm")}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setAttachments((prev) =>
+                                    prev.map((item, i) => (i === idx ? { ...item, url: val } : item))
+                                  );
+                                }}
+                                placeholder={att.type === "file" ? "PDF HTTPS URL..." : "Media HTTPS URL..."}
+                                className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg px-2.5 py-1.5 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#6b6b66] focus:outline-none focus:border-[#fc4c02]"
+                              />
+                            </div>
+                            <div className="sm:col-span-2 flex items-center justify-end gap-1.5">
+                              {att.url.trim().startsWith("https://") && (
+                                <a
+                                  href={att.url.trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Open file in new tab to test"
+                                  className="p-1.5 rounded-lg border border-[#e4e4e0] dark:border-[#262623] text-[#6b6b66] hover:text-[#fc4c02]"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                                }
+                                title="Remove attachment"
+                                className="p-1.5 rounded-lg border border-[#e4e4e0] dark:border-[#262623] text-[#6b6b66] hover:text-red-500 cursor-pointer"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1266,6 +1435,28 @@ function AutomationsWorkspace() {
                             <Link2 className="w-3 h-3 text-[#fc4c02] shrink-0" />
                             <span>{funnel.button_label || "Button"}:</span>
                             <span className="truncate text-[#0f0f0e] dark:text-[#f5f5f3]">{funnel.button_url}</span>
+                          </div>
+                        )}
+
+                        {((Array.isArray(funnel.attachments) && funnel.attachments.length > 0) ||
+                          funnel.attachment_url) && (
+                          <div className="flex flex-wrap gap-1">
+                            {(Array.isArray(funnel.attachments) && funnel.attachments.length > 0
+                              ? funnel.attachments
+                              : [{ type: funnel.attachment_type || "file", url: funnel.attachment_url }]
+                            ).map((att: any, idx: number) => (
+                              <a
+                                key={`${att.url}-${idx}`}
+                                href={att.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#3a3a37] dark:text-[#c9c9c4] hover:border-[#fc4c02]"
+                              >
+                                <span>{att.type === "file" ? "PDF" : String(att.type || "file").toUpperCase()}</span>
+                                {att.name && <span className="truncate max-w-[90px]">{att.name}</span>}
+                                <ExternalLink className="w-2.5 h-2.5 text-[#fc4c02]" />
+                              </a>
+                            ))}
                           </div>
                         )}
 

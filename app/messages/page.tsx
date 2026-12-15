@@ -19,6 +19,7 @@ import {
   Upload,
   Clock,
   Film,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -37,6 +38,9 @@ export default function MessagesPage() {
   const [isSending, setIsSending] = useState(false);
   const [attachmentMode, setAttachmentMode] = useState<"none" | "audio" | "file" | "video" | "image">("none");
   const [attachmentUrl, setAttachmentUrl] = useState("");
+  const [queuedAttachments, setQueuedAttachments] = useState<
+    Array<{ type: "audio" | "file" | "video" | "image"; url: string; name?: string }>
+  >([]);
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [activeMessageMenu, setActiveMessageMenu] = useState<string | null>(null);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
@@ -125,9 +129,17 @@ export default function MessagesPage() {
     e.preventDefault();
     const text = inputText.trim();
     const attachUrl = attachmentUrl.trim();
+    const combinedAttachments = [
+      ...queuedAttachments,
+      ...(attachmentMode !== "none" && attachUrl
+        ? [{ type: attachmentMode, url: attachUrl }]
+        : []),
+    ]
+      .filter((att, idx, arr) => arr.findIndex((x) => x.url === att.url) === idx)
+      .slice(0, 6);
 
-    if (!text && !attachUrl) {
-      toast.error("Please enter a message or attachment URL.");
+    if (!text && combinedAttachments.length === 0) {
+      toast.error("Please enter a message or attach a file.");
       return;
     }
 
@@ -143,24 +155,18 @@ export default function MessagesPage() {
 
     setIsSending(true);
     try {
-      let finalMessageText = text;
-      let finalAttachmentType: "audio" | "file" | "video" | "image" | undefined = undefined;
-      let finalAttachmentUrl: string | undefined = undefined;
-
-      if (attachmentMode !== "none" && attachUrl) {
-        finalAttachmentType = attachmentMode;
-        finalAttachmentUrl = attachUrl;
-      }
-
       const res = await fetch("/api/meta/dm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "send_dm",
           recipientId: recipientId.trim(),
-          messageText: finalMessageText || undefined,
-          attachmentType: finalAttachmentType,
-          attachmentUrl: finalAttachmentUrl,
+          messageText: text || undefined,
+          attachments: combinedAttachments.map((att) => ({
+            attachmentType: att.type,
+            attachmentUrl: att.url,
+            name: att.name,
+          })),
           replyToMessageId: replyToId || undefined,
         }),
       });
@@ -170,6 +176,7 @@ export default function MessagesPage() {
         toast.success(`Message sent to @${recipientUsername || recipientId}!`);
         setInputText("");
         setAttachmentUrl("");
+        setQueuedAttachments([]);
         setAttachmentMode("none");
         setReplyToId(null);
         refetchMessages();
@@ -230,34 +237,48 @@ export default function MessagesPage() {
     }
   };
 
-  const uploadAttachmentFile = async (
-    file: File,
+  const uploadAttachmentFiles = async (
+    fileInput: File | FileList | File[],
     preferredMode: "audio" | "file" | "video" | "image"
   ) => {
+    const files =
+      fileInput instanceof File ? [fileInput] : Array.from(fileInput);
+    if (files.length === 0) return;
+
+    const slots = Math.max(0, 6 - queuedAttachments.length);
+    if (slots === 0) {
+      toast.error("Maximum 6 attachments per message.");
+      return;
+    }
+
     setIsUploadingAttachment(true);
     try {
-      const uploaded = await uploadMediaDirect(file);
-      const url = uploaded.secureUrl;
-      const mime = (file.type || "").toLowerCase();
-      const detectedMode: "audio" | "file" | "video" | "image" =
-        mime.startsWith("image/")
-          ? "image"
-          : mime.startsWith("video/")
-            ? "video"
-            : mime.startsWith("audio/")
-              ? "audio"
-              : preferredMode;
-      setAttachmentMode(detectedMode);
-      setAttachmentUrl(url);
-      const label =
-        detectedMode === "audio"
-          ? "Voice note"
-          : detectedMode === "file"
-            ? "PDF file"
-            : detectedMode === "video"
-              ? "Video"
-              : "Photo";
-      toast.success(`${label} uploaded & ready — click Send!`);
+      const added: Array<{ type: "audio" | "file" | "video" | "image"; url: string; name?: string }> = [];
+      for (const file of files.slice(0, slots)) {
+        const uploaded = await uploadMediaDirect(file);
+        const url = uploaded.secureUrl;
+        const mime = (file.type || "").toLowerCase();
+        const lowerName = file.name.toLowerCase();
+        const detectedMode: "audio" | "file" | "video" | "image" =
+          mime === "application/pdf" || lowerName.endsWith(".pdf")
+            ? "file"
+            : mime.startsWith("image/")
+              ? "image"
+              : mime.startsWith("video/")
+                ? "video"
+                : mime.startsWith("audio/")
+                  ? "audio"
+                  : preferredMode;
+        added.push({ type: detectedMode, url, name: file.name });
+      }
+      setQueuedAttachments((prev) => [...prev, ...added].slice(0, 6));
+      setAttachmentUrl("");
+      setAttachmentMode("none");
+      toast.success(
+        added.length > 1
+          ? `${added.length} attachments queued — click Send!`
+          : `Attachment ready — click Send!`
+      );
     } catch (err: any) {
       toast.error(err?.message || "Failed to upload file.");
     } finally {
@@ -294,7 +315,7 @@ export default function MessagesPage() {
           return;
         }
         const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mime });
-        await uploadAttachmentFile(file, "audio");
+        await uploadAttachmentFiles(file, "audio");
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
@@ -818,6 +839,34 @@ export default function MessagesPage() {
                   />
                 )}
 
+                {queuedAttachments.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {queuedAttachments.map((att, idx) => (
+                      <div
+                        key={`${att.url}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[11px] text-[#0f0f0e] dark:text-white"
+                      >
+                        <span className="font-mono uppercase text-[10px] text-[#fc4c02]">
+                          {att.type === "file" ? "PDF" : att.type}
+                        </span>
+                        <span className="truncate max-w-[140px]">
+                          {att.name || att.url}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQueuedAttachments((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-[#6b6b66] hover:text-red-500 cursor-pointer"
+                          aria-label="Remove attachment"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {attachmentMode !== "none" && (
                   <div className="space-y-2">
                     {attachmentMode === "audio" && (
@@ -841,11 +890,11 @@ export default function MessagesPage() {
                           <span>{isUploadingAttachment ? "Converting to M4A..." : "Upload Audio (.mp3/.m4a/.wav)"}</span>
                           <input
                             type="file"
+                            multiple
                             accept=".m4a,.mp3,.wav,.aac,.ogg,.webm,audio/*"
                             className="hidden"
                             onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) uploadAttachmentFile(file, "audio");
+                              if (e.target.files?.length) uploadAttachmentFiles(e.target.files, "audio");
                               e.target.value = "";
                             }}
                           />
@@ -857,14 +906,14 @@ export default function MessagesPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
                           <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
-                          <span>{isUploadingAttachment ? "Uploading PDF..." : "Upload PDF (.pdf)"}</span>
+                          <span>{isUploadingAttachment ? "Uploading PDF..." : "Upload PDF(s) (.pdf)"}</span>
                           <input
                             type="file"
+                            multiple
                             accept=".pdf,application/pdf"
                             className="hidden"
                             onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) uploadAttachmentFile(file, "file");
+                              if (e.target.files?.length) uploadAttachmentFiles(e.target.files, "file");
                               e.target.value = "";
                             }}
                           />
@@ -877,15 +926,15 @@ export default function MessagesPage() {
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[#0f0f0e] dark:text-white hover:border-[#fc4c02] cursor-pointer">
                           <Upload className="w-3.5 h-3.5 text-[#fc4c02]" />
                           <span>
-                            {isUploadingAttachment ? "Uploading media..." : "Upload Video or Photo (.mp4/.mov/.jpg/.png)"}
+                            {isUploadingAttachment ? "Uploading media..." : "Upload Video(s) or Photo(s)"}
                           </span>
                           <input
                             type="file"
+                            multiple
                             accept=".mp4,.mov,.webm,.jpg,.jpeg,.png,.webp,video/*,image/*"
                             className="hidden"
                             onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) uploadAttachmentFile(file, "video");
+                              if (e.target.files?.length) uploadAttachmentFiles(e.target.files, "video");
                               e.target.value = "";
                             }}
                           />
@@ -916,15 +965,30 @@ export default function MessagesPage() {
                         onChange={(e) => setAttachmentUrl(e.target.value)}
                         placeholder={
                           attachmentMode === "audio"
-                            ? "Voice note URL (.m4a, .mp3, .wav — auto-converted for IG DM)"
+                            ? "Or paste voice note URL (.m4a, .mp3, .wav)"
                             : attachmentMode === "video"
-                              ? "Public video URL (.mp4, .mov)"
+                              ? "Or paste video URL (.mp4, .mov)"
                               : attachmentMode === "image"
-                                ? "Public image URL (.jpg, .png)"
-                                : "Public PDF URL (.pdf)"
+                                ? "Or paste image URL (.jpg, .png)"
+                                : "Or paste PDF URL (.pdf)"
                         }
                         className="w-full bg-white dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-[10px] px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-[#8e8e88] focus:outline-none focus:border-[#fc4c02]"
                       />
+                      {attachmentUrl.trim().startsWith("https://") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = attachmentUrl.trim();
+                            setQueuedAttachments((prev) =>
+                              [...prev, { type: attachmentMode as "audio" | "file" | "video" | "image", url }].slice(0, 6)
+                            );
+                            setAttachmentUrl("");
+                          }}
+                          className="text-xs font-medium text-[#fc4c02] hover:underline px-2 shrink-0 cursor-pointer"
+                        >
+                          + Queue
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -933,7 +997,7 @@ export default function MessagesPage() {
                         }}
                         className="text-xs text-[#6b6b66] hover:text-[#0f0f0e] dark:hover:text-white px-2"
                       >
-                        Cancel
+                        Close
                       </button>
                     </div>
                   </div>

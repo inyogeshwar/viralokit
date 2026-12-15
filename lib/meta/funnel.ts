@@ -1,5 +1,13 @@
 import { graphRequest, sendButtonTemplate, sendInstagramDM } from "./messaging";
 
+export type FunnelAttachmentType = "audio" | "file" | "image" | "video";
+
+export interface FunnelAttachment {
+  type: FunnelAttachmentType;
+  url: string;
+  name?: string;
+}
+
 export interface FunnelOptions {
   mediaId?: string;
   keyword: string;
@@ -12,9 +20,10 @@ export interface FunnelOptions {
   unlockedContentText: string;
   buttonLabel?: string;
   buttonUrl?: string;
-  attachmentType?: "audio" | "file" | "image" | "video";
+  attachmentType?: FunnelAttachmentType;
   attachmentUrl?: string;
   attachmentId?: string;
+  attachments?: FunnelAttachment[];
   skipCommentIds?: Set<string>;
   pageId: string;
   instagramId: string;
@@ -31,6 +40,88 @@ export interface FunnelResult {
   status: string;
   is_follower?: boolean;
   error?: string;
+}
+
+const VALID_ATT_TYPES = new Set<FunnelAttachmentType>(["file", "image", "video", "audio"]);
+
+export function inferAttachmentTypeFromUrl(url: string): FunnelAttachmentType {
+  const clean = url.split("?")[0].toLowerCase();
+  if (clean.endsWith(".pdf")) return "file";
+  if (/\.(mp4|mov|m4v|webm)$/.test(clean)) return "video";
+  if (/\.(m4a|mp3|wav|aac|ogg)$/.test(clean)) return "audio";
+  if (/\.(jpg|jpeg|png|webp|gif|heic)$/.test(clean)) return "image";
+  return "file";
+}
+
+export function normalizeFunnelAttachments(
+  attachments?: unknown,
+  legacyType?: string | null,
+  legacyUrl?: string | null
+): FunnelAttachment[] {
+  const result: FunnelAttachment[] = [];
+  const seenUrls = new Set<string>();
+
+  const pushItem = (rawType: unknown, rawUrl: unknown, rawName?: unknown) => {
+    const url = typeof rawUrl === "string" ? rawUrl.trim() : "";
+    if (!url || seenUrls.has(url)) return;
+    seenUrls.add(url);
+
+    const candidateType = typeof rawType === "string" ? rawType.trim().toLowerCase() : "";
+    const resolvedType: FunnelAttachmentType = VALID_ATT_TYPES.has(
+      candidateType as FunnelAttachmentType
+    )
+      ? (candidateType as FunnelAttachmentType)
+      : inferAttachmentTypeFromUrl(url);
+
+    const name =
+      typeof rawName === "string" && rawName.trim()
+        ? rawName.trim().slice(0, 60)
+        : undefined;
+
+    result.push(name ? { type: resolvedType, url, name } : { type: resolvedType, url });
+  };
+
+  if (Array.isArray(attachments)) {
+    for (const item of attachments) {
+      if (item && typeof item === "object") {
+        const obj = item as Record<string, unknown>;
+        pushItem(obj.type, obj.url, obj.name);
+      }
+    }
+  }
+
+  if (legacyUrl) {
+    pushItem(legacyType, legacyUrl);
+  }
+
+  return result.slice(0, 5);
+}
+
+function makeFileButtonTitle(att: FunnelAttachment, index: number, totalFiles: number): string {
+  if (att.name) {
+    const clean = att.name.replace(/\.pdf$/i, "").trim();
+    if (clean.length > 0) {
+      return clean.slice(0, 20);
+    }
+  }
+  return totalFiles > 1 ? `Open PDF ${index + 1}` : "Open PDF";
+}
+
+function isWindowError(err: any): boolean {
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    msg.includes("outside of allowed window") ||
+    msg.includes("2018278") ||
+    msg.includes("(#10)")
+  );
+}
+
+function chunkButtons<T>(items: T[], size = 3): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
 }
 
 /**
@@ -65,6 +156,104 @@ export async function likeComment(_commentId: string, _instagramId: string, _acc
   return { unsupported: true };
 }
 
+/**
+ * Delivers unlocked Auto-DM content (buttons, PDF links, images, videos, voice notes)
+ * inside an open 24h DM conversation (Postback, Ice Breaker, or "DONE" follow-gate reply).
+ */
+export async function deliverFunnelDmToUser({
+  funnel,
+  recipientId,
+  pageId,
+  accessToken,
+}: {
+  funnel: any;
+  recipientId: string;
+  pageId: string;
+  accessToken: string;
+}) {
+  const unlockedText = String(
+    funnel.unlocked_content_text || funnel.unlockedContentText || ""
+  ).replace(/\{username\}/gi, "there");
+
+  const resolvedAttachments = normalizeFunnelAttachments(
+    funnel.attachments,
+    funnel.attachment_type || funnel.attachmentType,
+    funnel.attachment_url || funnel.attachmentUrl
+  );
+
+  const fileAttachments = resolvedAttachments.filter((a) => a.type === "file");
+  const mediaAttachments = resolvedAttachments.filter((a) => a.type !== "file");
+
+  const buttons: Array<{ type: "web_url"; title: string; url: string }> = [];
+  const btnLabel = funnel.button_label || funnel.buttonLabel;
+  const btnUrl = funnel.button_url || funnel.buttonUrl;
+  const seenButtonUrls = new Set<string>();
+
+  if (btnLabel && btnUrl) {
+    buttons.push({
+      type: "web_url",
+      title: String(btnLabel).trim().slice(0, 20),
+      url: String(btnUrl).trim(),
+    });
+    seenButtonUrls.add(String(btnUrl).trim());
+  }
+
+  fileAttachments.forEach((att, idx) => {
+    if (!seenButtonUrls.has(att.url)) {
+      seenButtonUrls.add(att.url);
+      buttons.push({
+        type: "web_url",
+        title: makeFileButtonTitle(att, idx, fileAttachments.length),
+        url: att.url,
+      });
+    }
+  });
+
+  const buttonBatches = chunkButtons(buttons, 3);
+
+  if (buttonBatches.length > 0) {
+    for (let i = 0; i < buttonBatches.length; i++) {
+      const batch = buttonBatches[i];
+      const batchText = i === 0 ? unlockedText || "Here is your link!" : "Additional files:";
+      try {
+        await sendButtonTemplate({
+          recipientId,
+          text: batchText,
+          buttons: batch,
+          pageId,
+          accessToken,
+        });
+      } catch {
+        const lines = batch.map((b) => `🔗 ${b.title}: ${b.url}`).join("\n");
+        const combined = i === 0 && unlockedText ? `${unlockedText}\n\n${lines}` : lines;
+        await sendInstagramDM({ recipientId, messageText: combined, pageId, accessToken });
+      }
+    }
+  } else if (unlockedText) {
+    await sendInstagramDM({ recipientId, messageText: unlockedText, pageId, accessToken });
+  }
+
+  for (const mediaAtt of mediaAttachments) {
+    try {
+      await sendInstagramDM({
+        recipientId,
+        attachmentType: mediaAtt.type,
+        attachmentUrl: mediaAtt.url,
+        pageId,
+        accessToken,
+      });
+    } catch (attErr: any) {
+      if (isWindowError(attErr)) break;
+      await sendInstagramDM({
+        recipientId,
+        messageText: `📎 Attachment: ${mediaAtt.url}`,
+        pageId,
+        accessToken,
+      }).catch(() => {});
+    }
+  }
+}
+
 async function sendCommentPrivateMessages(params: {
   pageId: string;
   commentId: string;
@@ -73,9 +262,10 @@ async function sendCommentPrivateMessages(params: {
   text: string;
   buttonLabel?: string;
   buttonUrl?: string;
-  attachmentType?: "audio" | "file" | "image" | "video";
+  attachmentType?: FunnelAttachmentType;
   attachmentUrl?: string;
   attachmentId?: string;
+  attachments?: FunnelAttachment[];
 }) {
   const sendPrivateReply = (message: any) =>
     graphRequest({
@@ -89,74 +279,109 @@ async function sendCommentPrivateMessages(params: {
       accessToken: params.accessToken,
     });
 
-  const isFileAttachment = params.attachmentType === "file" && Boolean(params.attachmentUrl);
-  const effectiveButtonLabel = params.buttonLabel || (isFileAttachment ? "Open PDF / File" : undefined);
-  const effectiveButtonUrl = params.buttonUrl || (isFileAttachment ? params.attachmentUrl : undefined);
-  let effectiveText = params.text || "";
-  if (isFileAttachment && params.buttonUrl && params.attachmentUrl && params.attachmentUrl !== params.buttonUrl) {
-    effectiveText = effectiveText
-      ? `${effectiveText}\n\n📄 File: ${params.attachmentUrl}`
-      : `📄 File: ${params.attachmentUrl}`;
+  const resolvedAttachments = normalizeFunnelAttachments(
+    params.attachments,
+    params.attachmentType,
+    params.attachmentUrl
+  );
+  const fileAttachments = resolvedAttachments.filter((a) => a.type === "file");
+  const mediaAttachments = resolvedAttachments.filter((a) => a.type !== "file");
+
+  const buttons: Array<{ type: "web_url"; title: string; url: string }> = [];
+  const seenButtonUrls = new Set<string>();
+  if (params.buttonLabel && params.buttonUrl) {
+    buttons.push({
+      type: "web_url",
+      title: params.buttonLabel.trim().slice(0, 20),
+      url: params.buttonUrl.trim(),
+    });
+    seenButtonUrls.add(params.buttonUrl.trim());
   }
+  fileAttachments.forEach((att, idx) => {
+    if (!seenButtonUrls.has(att.url)) {
+      seenButtonUrls.add(att.url);
+      buttons.push({
+        type: "web_url",
+        title: makeFileButtonTitle(att, idx, fileAttachments.length),
+        url: att.url,
+      });
+    }
+  });
+
+  // Instagram allows ONLY 1 Private Reply referencing `comment_id`.
+  // Pack up to 3 Web URL buttons (CTA + PDFs) in that first guaranteed card.
+  const firstBatch = buttons.slice(0, 3);
+  const overflowButtons = buttons.slice(3);
+  const overflowText =
+    overflowButtons.length > 0
+      ? "\n\n" + overflowButtons.map((b) => `📄 ${b.title}: ${b.url}`).join("\n")
+      : "";
+  const effectiveText = (params.text || "") + overflowText;
 
   let usedCommentReply = false;
 
-  if (effectiveButtonLabel && effectiveButtonUrl) {
+  if (firstBatch.length > 0) {
     try {
       await sendButtonTemplate({
         commentId: params.commentId,
-        text: effectiveText || "Here is your link!",
-        buttons: [{ type: "web_url", title: effectiveButtonLabel, url: effectiveButtonUrl }],
+        text: effectiveText || "Here are your files & links!",
+        buttons: firstBatch,
         pageId: params.pageId,
         accessToken: params.accessToken,
       });
       usedCommentReply = true;
     } catch {
-      const combinedText = effectiveText
-        ? `${effectiveText}\n\n🔗 ${effectiveButtonLabel}: ${effectiveButtonUrl}`
-        : `${effectiveButtonLabel}: ${effectiveButtonUrl}`;
+      const lines = firstBatch.map((b) => `🔗 ${b.title}: ${b.url}`).join("\n");
+      const combinedText = effectiveText ? `${effectiveText}\n\n${lines}` : lines;
       await sendPrivateReply({ text: combinedText });
       usedCommentReply = true;
     }
-  } else if (effectiveText) {
+  } else if (effectiveText.trim()) {
     await sendPrivateReply({ text: effectiveText });
     usedCommentReply = true;
   }
 
-  // Instagram DM only supports image, video, audio attachments (not "file"/PDF) and only 1 comment_id Private Reply per comment.
-  if (!isFileAttachment && params.attachmentType && (params.attachmentId || params.attachmentUrl)) {
-    if (!usedCommentReply) {
+  // Send native media attachments (image, video, audio) sequentially
+  for (let i = 0; i < mediaAttachments.length; i++) {
+    const mediaAtt = mediaAttachments[i];
+    if (!usedCommentReply && i === 0) {
       await sendPrivateReply({
         attachment: {
-          type: params.attachmentType,
-          payload: params.attachmentId
-            ? { attachment_id: params.attachmentId }
-            : { url: params.attachmentUrl, is_reusable: true },
+          type: mediaAtt.type,
+          payload:
+            params.attachmentId && mediaAttachments.length === 1
+              ? { attachment_id: params.attachmentId }
+              : { url: mediaAtt.url, is_reusable: true },
         },
       });
-    } else if (params.commenterId) {
-      try {
-        await sendInstagramDM({
-          recipientId: params.commenterId,
-          attachmentType: params.attachmentType,
-          attachmentUrl: params.attachmentUrl,
-          attachmentId: params.attachmentId,
-          pageId: params.pageId,
-          accessToken: params.accessToken,
-        });
-      } catch (attErr: any) {
-        // Fallback: send direct URL text if media attachment or 24h DM window rejects
-        if (params.attachmentUrl) {
-          await sendInstagramDM({
-            recipientId: params.commenterId,
-            messageText: `📎 Attachment: ${params.attachmentUrl}`,
-            pageId: params.pageId,
-            accessToken: params.accessToken,
-          }).catch(() => {
-            console.warn("[funnel] Secondary attachment DM skipped:", attErr?.message);
-          });
-        }
+      usedCommentReply = true;
+      continue;
+    }
+
+    if (!params.commenterId) continue;
+
+    try {
+      await sendInstagramDM({
+        recipientId: params.commenterId,
+        attachmentType: mediaAtt.type,
+        attachmentUrl: mediaAtt.url,
+        attachmentId: i === 0 ? params.attachmentId : undefined,
+        pageId: params.pageId,
+        accessToken: params.accessToken,
+      });
+    } catch (attErr: any) {
+      if (isWindowError(attErr)) {
+        console.warn("[funnel] Secondary media DM skipped (no 24h DM window yet):", attErr?.message);
+        break;
       }
+      await sendInstagramDM({
+        recipientId: params.commenterId,
+        messageText: `📎 Attachment: ${mediaAtt.url}`,
+        pageId: params.pageId,
+        accessToken: params.accessToken,
+      }).catch(() => {
+        console.warn("[funnel] Secondary attachment DM skipped:", attErr?.message);
+      });
     }
   }
 }
@@ -192,8 +417,7 @@ export async function replyToComment(commentId: string, message: string, accessT
 }
 
 /**
- * Executes a ManyChat/Superprofile-style Follow-to-Unlock Growth Funnel
- * across comments of a post or Reel.
+ * Executes a Follow-to-Unlock Growth Funnel across comments of a post or Reel.
  */
 export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
   mediaId: string;
@@ -307,6 +531,7 @@ export async function runCommentGrowthFunnel(opts: FunnelOptions): Promise<{
           attachmentType: opts.attachmentType,
           attachmentUrl: opts.attachmentUrl,
           attachmentId: opts.attachmentId,
+          attachments: opts.attachments,
         });
         log.dm_sent = true;
         log.status = "UNLOCKED_CONTENT_SENT";
@@ -356,8 +581,9 @@ export async function processWebhookComment({
     unlockedContentText: string;
     buttonLabel?: string;
     buttonUrl?: string;
-    attachmentType?: "audio" | "file" | "image" | "video";
+    attachmentType?: FunnelAttachmentType;
     attachmentUrl?: string;
+    attachments?: FunnelAttachment[];
   };
   pageId: string;
   instagramId: string;
@@ -425,6 +651,7 @@ export async function processWebhookComment({
       buttonUrl: funnel.buttonUrl,
       attachmentType: funnel.attachmentType,
       attachmentUrl: funnel.attachmentUrl,
+      attachments: funnel.attachments,
     });
     return { matched: true, status: "UNLOCKED_CONTENT_SENT", isFollower: isFollowing };
   }

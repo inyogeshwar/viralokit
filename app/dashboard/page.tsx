@@ -124,7 +124,7 @@ export default function DashboardPage() {
       value: formatNumber(dmsSent),
       icon: Send,
       color: "text-[#fc4c02]",
-      sub: `${followersGained} follow-verified`,
+      sub: `${followersGained} gained via Follow Gate`,
     },
     {
       title: "28-Day Reach",

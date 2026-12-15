@@ -35,6 +35,7 @@ describe("Unauthenticated Rejection", () => {
     { method: "GET", path: "/api/mcp/vk_mcp_invalid_key" },
     { method: "GET", path: "/api/cloudinary/storage" },
     { method: "POST", path: "/api/cloudinary/sign" },
+    { method: "POST", path: "/api/storage/sign" },
     { method: "GET", path: "/api/ai/analyze-image" },
   ];
 

@@ -29,7 +29,7 @@ export async function middleware(request: NextRequest) {
       tier = RATE_LIMIT_TIERS.AUTH;
     } else if (pathname.startsWith("/api/ai/")) {
       tier = RATE_LIMIT_TIERS.AI_PROXY;
-    } else if (pathname.startsWith("/api/cloudinary/")) {
+    } else if (pathname.startsWith("/api/cloudinary/") || pathname.startsWith("/api/storage/")) {
       tier = RATE_LIMIT_TIERS.UPLOADS;
     }
 
@@ -106,6 +106,7 @@ export async function middleware(request: NextRequest) {
       !pathname.startsWith("/api/meta/webhook") &&
       !pathname.startsWith("/api/meta/docs")) ||
     pathname.startsWith("/api/cloudinary") ||
+    pathname.startsWith("/api/storage") ||
     pathname.startsWith("/api/ai") ||
     pathname === "/api/mcp/key";
 
@@ -143,6 +144,7 @@ export const config = {
     "/api/auth/:path*",
     "/api/meta/:path*",
     "/api/cloudinary/:path*",
+    "/api/storage/:path*",
     "/api/ai/:path*",
     "/api/mcp/:path*",
   ],
