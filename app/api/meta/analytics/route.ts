@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     }
     const { searchParams } = new URL(request.url);
     const range = searchParams.get("range");
-    const days = range === "7d" ? 7 : 30;
+    const days = range === "7d" ? 7 : range === "14d" ? 14 : 30;
     const analytics = await fetchAccountAnalytics(credentials.instagramUserId, credentials.accessToken, days);
     if (!analytics) {
       return NextResponse.json(

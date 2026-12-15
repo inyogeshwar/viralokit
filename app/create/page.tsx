@@ -967,7 +967,9 @@ export default function CreatePostPage() {
                         </Badge>
                       )}
                     </h2>
-                    <p className="text-xs text-zinc-400 mt-1">Upload high-resolution images or carousels (25 GB isolated CDN)</p>
+                    <p className="text-xs text-[#6b6b66] dark:text-zinc-400 mt-1">
+                      Upload photos, carousels, reels, or stories to publish or schedule
+                    </p>
                   </div>
 
                   {/* Post Type Selector (Single Image vs Carousel) */}
@@ -1247,7 +1249,7 @@ export default function CreatePostPage() {
                         {isUploading && (
                           <span className="text-[10px] text-[#fc4c02] font-normal animate-pulse flex items-center gap-1">
                             <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                            Syncing to CDN...
+                            Uploading...
                           </span>
                         )}
                       </span>
@@ -1257,10 +1259,10 @@ export default function CreatePostPage() {
                           size="sm"
                           onClick={handlePurgeFromCloudinary}
                           className="text-[11px] text-zinc-400 hover:text-red-400 border-[#e4e4e0] dark:border-[#262623] hover:border-red-500/40 h-6 px-2 gap-1"
-                          title="Permanently delete uploaded images from Cloudinary to keep 25 GB CDN storage free"
+                          title="Delete uploaded media files from workspace storage"
                         >
                           <Trash2 className="w-3 h-3 text-zinc-500 hover:text-red-400" />
-                          <span>Purge CDN</span>
+                          <span>Clear Storage</span>
                         </Button>
                         <Button
                           variant="ghost"

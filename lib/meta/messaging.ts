@@ -328,11 +328,19 @@ export async function getConversationMessages({
   limit?: number;
   accessToken: string;
 }) {
-  const res = await graphRequest({
-    endpoint: `/${conversationId}/messages?fields=id,message,created_time,from,attachments&limit=${limit}`,
-    accessToken,
-  });
-  return res.data || [];
+  try {
+    const res = await graphRequest({
+      endpoint: `/${conversationId}/messages?fields=id,message,created_time,from,attachments{id,mime_type,name,size,file_url,image_data,video_data},story,shares&limit=${limit}`,
+      accessToken,
+    });
+    return res.data || [];
+  } catch {
+    const fallback = await graphRequest({
+      endpoint: `/${conversationId}/messages?fields=id,message,created_time,from,attachments{id,mime_type,name,size,file_url,image_data,video_data}&limit=${limit}`,
+      accessToken,
+    });
+    return fallback.data || [];
+  }
 }
 
 /**

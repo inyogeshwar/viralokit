@@ -27,9 +27,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatNumber, formatDate } from "@/lib/utils";
+import { PostInsightsModal } from "@/components/posts/post-insights-modal";
 
 export default function AnalyticsPage() {
-  const [timeRange, setTimeRange] = useState("30d");
+  const [timeRange, setTimeRange] = useState<"7d" | "14d" | "30d">("30d");
+  const [selectedPostForInsights, setSelectedPostForInsights] = useState<any | null>(null);
 
   const { data: analytics, isLoading, error } = useQuery({
     queryKey: ["meta-analytics", timeRange],
@@ -75,6 +77,9 @@ export default function AnalyticsPage() {
   const profileTaps = analytics?.insights?.profileViews ?? 0;
   const accountsEngaged = analytics?.insights?.accountsEngaged ?? (totalLikes + totalComments);
   const avgEngagementRate = analytics?.summaryMetrics?.averageEngagementRate ?? (mediaCount > 0 ? (totalInteractions / mediaCount).toFixed(1) : "0.0");
+  const viewsFollowSplit = analytics?.insights?.viewsByFollowType;
+  const viewsContentSplit = analytics?.insights?.viewsByContentType;
+  const interactionsContentSplit = analytics?.insights?.interactionsByContentType;
   const demographics = analytics?.demographics;
 
   return (
@@ -110,7 +115,7 @@ export default function AnalyticsPage() {
             <div className="flex items-center gap-2.5 flex-wrap">
               {/* Date Range Selector */}
               <div className="flex items-center bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-md p-1 text-xs">
-                {(["7d", "30d", "90d", "year"] as const).map((range) => (
+                {(["7d", "14d", "30d"] as const).map((range) => (
                   <button
                     key={range}
                     onClick={() => setTimeRange(range)}
@@ -121,9 +126,8 @@ export default function AnalyticsPage() {
                     }`}
                   >
                     {range === "7d" && "7D"}
+                    {range === "14d" && "14D"}
                     {range === "30d" && "30D"}
-                    {range === "90d" && "90D"}
-                    {range === "year" && "Year"}
                   </button>
                 ))}
               </div>
@@ -224,10 +228,10 @@ export default function AnalyticsPage() {
               <div className="flex items-center justify-between pb-3 border-b border-[#e4e4e0] dark:border-[#262623]">
                 <div>
                   <h3 className="text-base sm:text-lg font-bold text-[#0f0f0e] dark:text-white font-headline">Audience & Reach</h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">Aggregated metrics from Meta Graph API</p>
+                  <p className="text-xs text-zinc-400 mt-0.5">Last {timeRange.toUpperCase()} account performance</p>
                 </div>
                 <Badge variant="secondary" className="text-[10px] py-0.5 px-2 bg-[#fc4c02]/10 text-[#fc4c02] border border-[#fc4c02]/20 rounded">
-                  Telemetry Scope
+                  Live Sync
                 </Badge>
               </div>
 
@@ -326,6 +330,136 @@ export default function AnalyticsPage() {
               </div>
             </div>
           </div>
+
+          {/* Account Breakdowns: Followers vs Non-followers, By Content Type & Most Active Times */}
+          {(viewsFollowSplit || viewsContentSplit || interactionsContentSplit || (demographics?.onlineFollowers && Object.keys(demographics.onlineFollowers).length > 0)) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {(viewsFollowSplit || viewsContentSplit) && (
+                <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
+                  <div className="pb-3 border-b border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between">
+                    <h3 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Views Breakdown</h3>
+                    <span className="text-[11px] font-mono text-zinc-500">{formatNumber(views)}</span>
+                  </div>
+                  {viewsFollowSplit && (() => {
+                    const total = viewsFollowSplit.follower + viewsFollowSplit.nonFollower;
+                    const folPct = total > 0 ? ((viewsFollowSplit.follower / total) * 100).toFixed(1) : "0.0";
+                    const nonPct = total > 0 ? ((viewsFollowSplit.nonFollower / total) * 100).toFixed(1) : "0.0";
+                    return (
+                      <div className="space-y-2 text-xs">
+                        <div className="flex justify-between">
+                          <span className="text-zinc-400">Followers</span>
+                          <span className="font-semibold text-[#0f0f0e] dark:text-white">{folPct}%</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
+                          <div style={{ width: `${folPct}%` }} className="h-full bg-[#fc4c02] rounded-full" />
+                        </div>
+                        <div className="flex justify-between pt-1">
+                          <span className="text-zinc-400">Non-followers</span>
+                          <span className="font-semibold text-[#0f0f0e] dark:text-white">{nonPct}%</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
+                          <div style={{ width: `${nonPct}%` }} className="h-full bg-purple-500 rounded-full" />
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {viewsContentSplit && (() => {
+                    const total = viewsContentSplit.reels + viewsContentSplit.stories + viewsContentSplit.posts;
+                    const rows = [
+                      { label: "Reels", val: viewsContentSplit.reels },
+                      { label: "Stories", val: viewsContentSplit.stories },
+                      { label: "Posts", val: viewsContentSplit.posts },
+                    ];
+                    return (
+                      <div className="pt-2 border-t border-[#e4e4e0] dark:border-[#262623] space-y-2 text-xs">
+                        <span className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider block">By Content Type</span>
+                        {rows.map((r) => {
+                          const pct = total > 0 ? ((r.val / total) * 100).toFixed(1) : "0.0";
+                          return (
+                            <div key={r.label} className="space-y-1">
+                              <div className="flex justify-between">
+                                <span className="text-[#3a3a37] dark:text-zinc-300">{r.label}</span>
+                                <span className="font-semibold text-[#0f0f0e] dark:text-white">{pct}%</span>
+                              </div>
+                              <div className="w-full h-1.5 rounded-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
+                                <div style={{ width: `${pct}%` }} className="h-full bg-indigo-500 rounded-full" />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {interactionsContentSplit && (() => {
+                const total = interactionsContentSplit.reels + interactionsContentSplit.stories + interactionsContentSplit.posts;
+                const rows = [
+                  { label: "Posts", val: interactionsContentSplit.posts },
+                  { label: "Reels", val: interactionsContentSplit.reels },
+                  { label: "Stories", val: interactionsContentSplit.stories },
+                ];
+                return (
+                  <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
+                    <div className="pb-3 border-b border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between">
+                      <h3 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Interactions by Format</h3>
+                      <span className="text-[11px] font-mono text-zinc-500">{formatNumber(total)}</span>
+                    </div>
+                    <div className="space-y-3 text-xs">
+                      {rows.map((r) => {
+                        const pct = total > 0 ? ((r.val / total) * 100).toFixed(1) : "0.0";
+                        return (
+                          <div key={r.label} className="space-y-1">
+                            <div className="flex justify-between">
+                              <span className="text-[#3a3a37] dark:text-zinc-300">{r.label}</span>
+                              <span className="font-semibold text-[#0f0f0e] dark:text-white">
+                                {formatNumber(r.val)} ({pct}%)
+                              </span>
+                            </div>
+                            <div className="w-full h-2 rounded-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
+                              <div style={{ width: `${pct}%` }} className="h-full bg-emerald-500 rounded-full" />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {demographics?.onlineFollowers && Object.keys(demographics.onlineFollowers).length > 0 && (() => {
+                const hours = [0, 3, 6, 9, 12, 15, 18, 21];
+                const entries = hours.map((h) => {
+                  const val = Number(demographics.onlineFollowers[String(h)]) || 0;
+                  const label = h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`;
+                  return { h, label, val };
+                });
+                const maxVal = Math.max(...entries.map((e) => e.val), 1);
+                return (
+                  <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-5 space-y-4">
+                    <div className="pb-3 border-b border-[#e4e4e0] dark:border-[#262623]">
+                      <h3 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Most Active Times</h3>
+                    </div>
+                    <div className="space-y-2.5 text-xs">
+                      {entries.map((e) => (
+                        <div key={e.h} className="flex items-center gap-2.5">
+                          <span className="w-8 text-[11px] font-mono text-zinc-400 shrink-0">{e.label}</span>
+                          <div className="flex-1 h-2 rounded-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
+                            <div
+                              style={{ width: `${Math.max(4, Math.round((e.val / maxVal) * 100))}%` }}
+                              className="h-full bg-pink-500 rounded-full"
+                            />
+                          </div>
+                          <span className="w-10 text-right font-mono text-[11px] text-[#0f0f0e] dark:text-white">{formatNumber(e.val)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Audience Demographics */}
           {demographics && (
@@ -444,7 +578,8 @@ export default function AnalyticsPage() {
                 {analytics.topPosts.map((post: any, idx: number) => (
                   <div
                     key={post.id}
-                    className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg overflow-hidden group hover:border-zinc-700 transition-colors flex flex-col"
+                    onClick={() => setSelectedPostForInsights(post)}
+                    className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg overflow-hidden group hover:border-[#fc4c02]/60 transition-colors flex flex-col cursor-pointer"
                   >
                     {/* Post Image / Video Cover with Rank Badge */}
                     <div className="relative aspect-[4/3] w-full bg-[#fafaf9] dark:bg-[#111110] overflow-hidden">
@@ -502,7 +637,8 @@ export default function AnalyticsPage() {
                             href={post.permalink}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md bg-zinc-800 border border-zinc-700 text-[#3a3a37] dark:text-zinc-300 hover:text-white hover:border-[#fc4c02] transition-colors"
+                            onClick={(e) => e.stopPropagation()}
+                            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-md bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-white hover:border-[#fc4c02] transition-colors"
                             title="Open on Instagram"
                           >
                             <ExternalLink className="w-4 h-4" />
@@ -529,6 +665,13 @@ export default function AnalyticsPage() {
           </div>
         </main>
       </div>
+
+      {selectedPostForInsights && (
+        <PostInsightsModal
+          post={selectedPostForInsights}
+          onClose={() => setSelectedPostForInsights(null)}
+        />
+      )}
 
       <MobileNav />
     </div>

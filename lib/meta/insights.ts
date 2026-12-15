@@ -106,6 +106,10 @@ export async function fetchAccountAnalytics(
       // Metric not supported for this account type
     }
 
+    let viewsByFollowType: { follower: number; nonFollower: number } | undefined;
+    let viewsByContentType: { reels: number; stories: number; posts: number } | undefined;
+    let interactionsByContentType: { reels: number; stories: number; posts: number } | undefined;
+
     try {
       const interactionsTarget = accessToken.startsWith("IG") ? "me/insights" : `${userId}/insights`;
       const interactionsUrl = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=views,accounts_engaged,total_interactions,profile_links_taps&period=day&metric_type=total_value&since=${sinceTs}&until=${untilTs}&access_token=${encodeURIComponent(accessToken)}`;
@@ -117,6 +121,56 @@ export async function fetchAccountAnalytics(
         accountsEngaged = extractMetricValue(interData.data, "accounts_engaged");
         totalInteractions = extractMetricValue(interData.data, "total_interactions");
       }
+
+      const fetchMetricBreakdown = async (metric: string, breakdown: string) => {
+        try {
+          const url = `${getMetaGraphUrl(interactionsTarget, accessToken)}?metric=${metric}&period=day&metric_type=total_value&breakdown=${breakdown}&since=${sinceTs}&until=${untilTs}&access_token=${encodeURIComponent(accessToken)}`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (!res.ok || !Array.isArray(json.data)) return null;
+          return json.data?.[0]?.total_value?.breakdowns?.[0]?.results || null;
+        } catch {
+          return null;
+        }
+      };
+
+      const [followRows, viewTypeRows, interactionTypeRows] = await Promise.all([
+        fetchMetricBreakdown("views", "follower_type"),
+        fetchMetricBreakdown("views", "media_product_type"),
+        fetchMetricBreakdown("total_interactions", "media_product_type"),
+      ]);
+
+      if (Array.isArray(followRows) && followRows.length > 0) {
+        let follower = 0;
+        let nonFollower = 0;
+        for (const r of followRows) {
+          const dim = String(r?.dimension_values?.[0] || "").toUpperCase();
+          const val = Number(r?.value) || 0;
+          if (dim === "FOLLOWER") follower += val;
+          else if (dim === "NON_FOLLOWER") nonFollower += val;
+        }
+        if (follower + nonFollower > 0) {
+          viewsByFollowType = { follower, nonFollower };
+        }
+      }
+
+      const groupByContentType = (rows: any[] | null) => {
+        if (!Array.isArray(rows) || rows.length === 0) return undefined;
+        let reels = 0;
+        let stories = 0;
+        let posts = 0;
+        for (const r of rows) {
+          const dim = String(r?.dimension_values?.[0] || "").toUpperCase();
+          const val = Number(r?.value) || 0;
+          if (dim === "REEL" || dim === "REELS") reels += val;
+          else if (dim === "STORY" || dim === "STORIES") stories += val;
+          else if (dim === "POST" || dim === "FEED" || dim === "CAROUSEL_CONTAINER") posts += val;
+        }
+        return reels + stories + posts > 0 ? { reels, stories, posts } : undefined;
+      };
+
+      viewsByContentType = groupByContentType(viewTypeRows);
+      interactionsByContentType = groupByContentType(interactionTypeRows);
     } catch {
       // Metric not supported
     }
@@ -177,8 +231,8 @@ export async function fetchAccountAnalytics(
       // Demographics need 100+ followers and the instagram_manage_insights scope
     }
 
-    // 3. Fetch Recent Media & Top Posts
-    const recentMedia = await fetchRecentMedia(20, userId, accessToken);
+    // 3. Fetch Recent Media & Top Posts (50 posts so full 30-day top content appears)
+    const recentMedia = await fetchRecentMedia(50, userId, accessToken);
 
     // Rank top posts by sum of likes and comments where available
     const topPosts = [...recentMedia]
@@ -218,6 +272,9 @@ export async function fetchAccountAnalytics(
         totalInteractions: totalInteractions ?? totalInteractionsCalculated,
         accountsEngaged: accountsEngaged ?? (totalLikes + totalComments),
         followerGrowth,
+        viewsByFollowType,
+        viewsByContentType,
+        interactionsByContentType,
       },
       summaryMetrics: {
         totalLikes,

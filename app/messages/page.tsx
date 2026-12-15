@@ -425,25 +425,157 @@ export default function MessagesPage() {
                     const fromName = String(m.from?.username || "").toLowerCase();
                     const isFromMe = myIds.has(fromId) || (myUsername !== "" && fromName === myUsername);
                     const showActions = activeMessageMenu === m.id;
+                    const attachments: any[] = m.attachments?.data || [];
+                    const shares: any[] = m.shares?.data || [];
+                    const storyMentionLink = m.story?.mention?.link;
+                    const storyReplyLink = m.story?.reply_to?.link;
+                    const hasRichPayload =
+                      attachments.length > 0 ||
+                      shares.length > 0 ||
+                      Boolean(storyMentionLink) ||
+                      Boolean(storyReplyLink);
 
                     return (
                       <div
                         key={m.id}
                         className={`flex flex-col ${isFromMe ? "items-end" : "items-start"}`}
                       >
-                        <button
-                          type="button"
+                        <div
                           onClick={() => setActiveMessageMenu(showActions ? null : m.id)}
-                          className={`text-left max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer ${
+                          className={`text-left max-w-[85%] sm:max-w-[75%] rounded-2xl px-3.5 py-2.5 text-xs transition-colors cursor-pointer space-y-2 ${
                             isFromMe
                               ? "bg-[#fc4c02] text-white rounded-br-sm"
                               : "bg-[#f2f2f0] dark:bg-[#232320] text-[#0f0f0e] dark:text-[#f5f5f3] rounded-bl-sm border border-[#e4e4e0] dark:border-[#2e2e2a]"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap break-words leading-relaxed">
-                            {m.message || "(Media / Attachment)"}
-                          </p>
-                        </button>
+                          {attachments.map((att: any, idx: number) => {
+                            const mime = String(att?.mime_type || "").toLowerCase();
+                            const imageUrl =
+                              att?.image_data?.url ||
+                              att?.image_data?.preview_url ||
+                              (mime.startsWith("image/") ? att?.file_url : null);
+                            const videoUrl =
+                              att?.video_data?.url ||
+                              (mime.startsWith("video/") ? att?.file_url : null);
+                            const fileUrl = att?.file_url;
+                            const isAudio =
+                              mime.startsWith("audio/") ||
+                              /\.(m4a|wav|mp3|ogg|aac)(\?.*)?$/i.test(String(fileUrl || ""));
+
+                            if (imageUrl) {
+                              return (
+                                <a
+                                  key={att.id || idx}
+                                  href={imageUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="block overflow-hidden rounded-lg border border-black/15 dark:border-white/10"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={imageUrl}
+                                    alt={att?.name || "DM image"}
+                                    className="max-h-56 w-auto max-w-full object-cover"
+                                  />
+                                </a>
+                              );
+                            }
+
+                            if (videoUrl) {
+                              return (
+                                <video
+                                  key={att.id || idx}
+                                  src={videoUrl}
+                                  poster={att?.video_data?.preview_url || undefined}
+                                  controls
+                                  playsInline
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="max-h-60 max-w-full rounded-lg bg-black"
+                                />
+                              );
+                            }
+
+                            if (isAudio && fileUrl) {
+                              return (
+                                <audio
+                                  key={att.id || idx}
+                                  src={fileUrl}
+                                  controls
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="max-w-[230px] h-8"
+                                />
+                              );
+                            }
+
+                            if (fileUrl) {
+                              return (
+                                <a
+                                  key={att.id || idx}
+                                  href={fileUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium underline ${
+                                    isFromMe
+                                      ? "bg-white/15 border-white/25 text-white"
+                                      : "bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#32322e]"
+                                  }`}
+                                >
+                                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="truncate max-w-[180px]">{att?.name || "Open attachment"}</span>
+                                </a>
+                              );
+                            }
+
+                            return (
+                              <span key={att.id || idx} className="block text-[11px] opacity-80 italic">
+                                {att?.name || "Shared media unavailable"}
+                              </span>
+                            );
+                          })}
+
+                          {(storyMentionLink || storyReplyLink) && (
+                            <a
+                              href={storyMentionLink || storyReplyLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className={`block px-2.5 py-1.5 rounded-lg border text-[11px] font-medium underline ${
+                                isFromMe
+                                  ? "bg-white/15 border-white/25 text-white"
+                                  : "bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#32322e]"
+                              }`}
+                            >
+                              {storyMentionLink ? "Mentioned you in their story ↗" : "Replied to story ↗"}
+                            </a>
+                          )}
+
+                          {shares.map((s: any, idx: number) =>
+                            s?.link ? (
+                              <a
+                                key={s.id || idx}
+                                href={s.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className={`block px-2.5 py-1.5 rounded-lg border text-[11px] font-medium underline ${
+                                  isFromMe
+                                    ? "bg-white/15 border-white/25 text-white"
+                                    : "bg-white dark:bg-[#181816] border-[#e4e4e0] dark:border-[#32322e]"
+                                }`}
+                              >
+                                View shared post / reel ↗
+                              </a>
+                            ) : null
+                          )}
+
+                          {(m.message || !hasRichPayload) && (
+                            <p className="whitespace-pre-wrap break-words leading-relaxed">
+                              {m.message || "Attachment"}
+                            </p>
+                          )}
+                        </div>
 
                         {showActions && (
                           <div className="mt-1 flex items-center gap-1 bg-white dark:bg-[#1f1f1c] border border-[#e4e4e0] dark:border-[#2e2e2a] rounded-full px-1.5 py-0.5 shadow-sm">

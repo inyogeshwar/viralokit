@@ -57,6 +57,20 @@ export interface NormalizedAccountAnalytics {
     totalInteractions: number | null;
     accountsEngaged: number | null;
     followerGrowth: number | null;
+    viewsByFollowType?: {
+      follower: number;
+      nonFollower: number;
+    };
+    viewsByContentType?: {
+      reels: number;
+      stories: number;
+      posts: number;
+    };
+    interactionsByContentType?: {
+      reels: number;
+      stories: number;
+      posts: number;
+    };
   };
   recentMedia: InstagramMediaItem[];
   topPosts: InstagramMediaItem[];
