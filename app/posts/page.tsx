@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   LayoutGrid,
   List,
@@ -18,7 +18,6 @@ import {
   Plus,
   BarChart3,
   CheckCircle2,
-  AlertTriangle,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +34,6 @@ export default function PostsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"published" | "scheduled">("published");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [postToDelete, setPostToDelete] = useState<InstagramMediaItem | null>(null);
   const [selectedPostForInsights, setSelectedPostForInsights] = useState<InstagramMediaItem | null>(null);
   const [publishingScheduledId, setPublishingScheduledId] = useState<string | null>(null);
 
@@ -106,33 +104,7 @@ export default function PostsPage() {
     }
   }, [scheduledPosts, publishingScheduledId]);
 
-  // 3. Single Published Post Deletion
-  const singleDeleteMutation = useMutation({
-    mutationFn: async (mediaId: string) => {
-      const res = await fetch("/api/meta/delete", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mediaId }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.reason || "Deletion failed on Meta API");
-      }
-      return data;
-    },
-    onSuccess: () => {
-      toast.success("Post deleted from Instagram!");
-      setPostToDelete(null);
-      queryClient.invalidateQueries({ queryKey: ["meta-posts"] });
-      queryClient.invalidateQueries({ queryKey: ["meta-analytics"] });
-    },
-    onError: (err: any) => {
-      toast.error(err?.message || "Failed to delete post");
-      setPostToDelete(null);
-    },
-  });
-
-  // 4. Cancel a Scheduled Post
+  // 3. Cancel a Scheduled Post
   const handleCancelScheduled = async (postId: string) => {
     if (!confirm("Are you sure you want to cancel this scheduled post?")) return;
     try {
@@ -409,19 +381,6 @@ export default function PostsPage() {
                               <Zap className="w-3 h-3" />
                               <span>Auto-DM</span>
                             </Link>
-
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPostToDelete(post);
-                              }}
-                              className="text-[11px] h-7 px-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10 gap-1"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Delete</span>
-                            </Button>
                           </div>
                         </div>
                       </div>
@@ -499,14 +458,13 @@ export default function PostsPage() {
                           </span>
                         </div>
 
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setPostToDelete(post)}
-                          className="h-8 px-2 text-zinc-400 hover:text-red-400 hover:bg-red-500/10"
+                        <Link
+                          href={`/automations?mediaId=${post.id}`}
+                          className="inline-flex items-center gap-1 text-xs h-8 px-2.5 rounded-md text-[#fc4c02] hover:bg-[#fc4c02]/10 font-medium"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                          <Zap className="w-3.5 h-3.5" />
+                          <span>Auto-DM</span>
+                        </Link>
                       </div>
                     </div>
                   ))}
@@ -643,39 +601,6 @@ export default function PostsPage() {
       </div>
 
       <MobileNav />
-
-      {/* Single Post Delete Confirmation Modal */}
-      {postToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#0C0C0C] border border-white/[0.1] rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 text-red-400">
-              <AlertTriangle className="w-6 h-6" />
-              <h3 className="text-base font-bold text-[#0f0f0e] dark:text-white font-headline">Delete Instagram Post</h3>
-            </div>
-            <p className="text-xs text-[#3a3a37] dark:text-zinc-300 leading-relaxed">
-              Are you sure you want to delete this post from Instagram? This permanently removes the post from Meta servers.
-            </p>
-            <div className="flex justify-end gap-2.5 pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPostToDelete(null)}
-                className="text-xs border-white/[0.1]"
-              >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => singleDeleteMutation.mutate(postToDelete.id)}
-                disabled={singleDeleteMutation.isPending}
-                className="text-xs bg-red-600 hover:bg-red-700 text-white"
-              >
-                {singleDeleteMutation.isPending ? "Deleting..." : "Confirm Delete"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Insights Modal */}
       {selectedPostForInsights && (
