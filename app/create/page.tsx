@@ -855,9 +855,19 @@ export default function CreatePostPage() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Publishing rejected by Meta Graph API");
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status === 504 || rawText.includes("An error occurred")
+            ? "Instagram took longer than 60s to finish processing the Reel. Wait 30 seconds and check your Posts/Reels tab — it may have already published!"
+            : rawText.slice(0, 180) || "Publishing failed."
+        );
+      }
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || "Publishing rejected by Meta Graph API");
       }
 
       if (data.status === "scheduled") {

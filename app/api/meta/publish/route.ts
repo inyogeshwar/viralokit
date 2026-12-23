@@ -141,11 +141,28 @@ export async function POST(request: Request) {
       if (imageUrls.length < 1) {
         return NextResponse.json({ error: "Reel requires 1 video URL." }, { status: 400 });
       }
+      // Meta's official Reels Audio API (audio_configuration) ONLY works on graph.facebook.com
+      // with a Facebook Login / Unified Login token (NOT graph.instagram.com IG-only tokens).
+      const isIgOnly = !credentials.accessToken || credentials.accessToken.startsWith("IG") || credentials.accessToken.startsWith("AQ");
+      const hasFbToken = Boolean(
+        credentials.pageAccessToken &&
+          !credentials.pageAccessToken.startsWith("IG") &&
+          !credentials.pageAccessToken.startsWith("AQ")
+      );
+      const reelToken =
+        audioConfig?.audioId && isIgOnly && hasFbToken
+          ? credentials.pageAccessToken!
+          : credentials.accessToken;
+      const reelUserId =
+        audioConfig?.audioId && (!isIgOnly || hasFbToken)
+          ? credentials.igProfessionalId || credentials.instagramUserId
+          : credentials.instagramUserId;
+
       result = await publishReel(
         imageUrls[0],
         caption,
-        credentials.instagramUserId,
-        credentials.accessToken,
+        reelUserId,
+        reelToken,
         locationId,
         isAiGenerated,
         audioConfig

@@ -285,8 +285,8 @@ export async function publishReel(
 
   const containerId = container.id;
 
-  // 2. Poll for processing completion
-  await waitForContainer(containerId, accessToken, 30, 2000);
+  // 2. Poll for processing completion (stay safely under Vercel 60s maxDuration so errors return clean JSON)
+  await waitForContainer(containerId, accessToken, 22, 2000);
 
   // 3. Publish
   const published = await postMeta(
