@@ -6,6 +6,10 @@ import {
   getFacebookPageProfile,
   publishFacebookPost,
   publishFacebookPhoto,
+  publishFacebookVideo,
+  updateFacebookPost,
+  updatePostAiDisclosure,
+  deleteFacebookPost,
   getFacebookPosts,
 } from "@/lib/meta/facebook";
 
@@ -102,6 +106,67 @@ export async function POST(request: Request) {
         pageId: credentials.pageId,
         photoUrl,
         caption,
+        accessToken: credentials.pageAccessToken,
+      });
+
+      return NextResponse.json(res);
+    }
+
+    if (action === "video") {
+      const { videoUrl, title, description } = body;
+      if (!videoUrl) {
+        return NextResponse.json({ error: "videoUrl is required." }, { status: 400 });
+      }
+
+      const res = await publishFacebookVideo({
+        pageId: credentials.pageId,
+        videoUrl,
+        title,
+        description,
+        accessToken: credentials.pageAccessToken,
+      });
+
+      return NextResponse.json(res);
+    }
+
+    if (action === "edit") {
+      const { postId, message } = body;
+      if (!postId || !message) {
+        return NextResponse.json({ error: "postId and message are required." }, { status: 400 });
+      }
+
+      const res = await updateFacebookPost({
+        postId: String(postId),
+        message: String(message),
+        accessToken: credentials.pageAccessToken,
+      });
+
+      return NextResponse.json(res);
+    }
+
+    if (action === "ai_disclosure") {
+      const { postId, isAiGenerated } = body;
+      if (!postId) {
+        return NextResponse.json({ error: "postId is required." }, { status: 400 });
+      }
+
+      const res = await updatePostAiDisclosure({
+        postId: String(postId),
+        isAiGenerated: Boolean(isAiGenerated),
+        accessToken: credentials.pageAccessToken,
+      });
+
+      return NextResponse.json(res);
+    }
+
+    if (action === "delete") {
+      const { postId } = body;
+      if (!postId) {
+        return NextResponse.json({ error: "postId is required." }, { status: 400 });
+      }
+
+      const res = await deleteFacebookPost({
+        postId: String(postId),
         accessToken: credentials.pageAccessToken,
       });
 

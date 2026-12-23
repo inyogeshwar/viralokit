@@ -15,6 +15,10 @@ export interface FacebookPost {
   message?: string;
   created_time: string;
   permalink_url?: string;
+  full_picture?: string;
+  reactions?: { summary?: { total_count?: number } };
+  comments?: { summary?: { total_count?: number } };
+  shares?: { count?: number };
 }
 
 /**
@@ -139,7 +143,59 @@ export async function updatePostAiDisclosure({
 }
 
 /**
- * Fetch recent Facebook Page posts
+ * Publish a video with optional description to a Facebook Page
+ */
+export async function publishFacebookVideo({
+  pageId,
+  videoUrl,
+  description,
+  title,
+  accessToken,
+}: {
+  pageId: string;
+  videoUrl: string;
+  description?: string;
+  title?: string;
+  accessToken: string;
+}) {
+  const data: Record<string, string> = { file_url: videoUrl };
+  if (description) data.description = description;
+  if (title) data.title = title;
+
+  const res = await graphRequest({
+    endpoint: `/${pageId}/videos`,
+    method: "POST",
+    data,
+    accessToken,
+  });
+
+  return {
+    success: true,
+    videoId: res.id,
+    message: "Facebook video published successfully!",
+  };
+}
+
+/**
+ * Delete a Facebook Page post (supported by Meta Graph API)
+ */
+export async function deleteFacebookPost({
+  postId,
+  accessToken,
+}: {
+  postId: string;
+  accessToken: string;
+}): Promise<{ success: boolean; postId: string }> {
+  await graphRequest({
+    endpoint: `/${postId}`,
+    method: "DELETE",
+    accessToken,
+  });
+  return { success: true, postId };
+}
+
+/**
+ * Fetch recent Facebook Page posts with thumbnails and engagement counts
  */
 export async function getFacebookPosts({
   pageId,
@@ -151,7 +207,7 @@ export async function getFacebookPosts({
   accessToken: string;
 }): Promise<FacebookPost[]> {
   const res = await graphRequest({
-    endpoint: `/${pageId}/posts?fields=id,message,created_time,permalink_url&limit=${limit}`,
+    endpoint: `/${pageId}/posts?fields=id,message,created_time,permalink_url,full_picture,shares,reactions.summary(true).limit(0),comments.summary(true).limit(0)&limit=${limit}`,
     accessToken,
   });
   return res.data || [];

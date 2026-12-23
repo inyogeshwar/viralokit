@@ -17,6 +17,10 @@ import {
   Repeat,
   Quote,
   Eye,
+  Trash2,
+  Pencil,
+  Video,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -69,8 +73,14 @@ export default function ChannelsPage() {
   const [fbLink, setFbLink] = useState("");
   const [fbPhotoUrl, setFbPhotoUrl] = useState("");
   const [fbPhotoCaption, setFbPhotoCaption] = useState("");
+  const [fbVideoUrl, setFbVideoUrl] = useState("");
+  const [fbVideoTitle, setFbVideoTitle] = useState("");
+  const [fbVideoDescription, setFbVideoDescription] = useState("");
   const [isPostingFb, setIsPostingFb] = useState(false);
-  const [fbMode, setFbMode] = useState<"post" | "photo">("post");
+  const [fbMode, setFbMode] = useState<"post" | "photo" | "video">("post");
+  const [editingFbPostId, setEditingFbPostId] = useState<string | null>(null);
+  const [editingFbMessage, setEditingFbMessage] = useState("");
+  const [savingFbEdit, setSavingFbEdit] = useState(false);
   const [fbPageIdInput, setFbPageIdInput] = useState("");
   const [fbPageTokenInput, setFbPageTokenInput] = useState("");
   const [isConnectingFb, setIsConnectingFb] = useState(false);
@@ -840,25 +850,70 @@ export default function ChannelsPage() {
                     Publish to Facebook Page
                   </h3>
 
-                  <div className="flex items-center bg-white dark:bg-[#181816] p-1 rounded-xl text-xs">
+                  <div className="flex items-center bg-[#f2f2f0] dark:bg-[#111110] p-1 rounded-xl text-xs gap-1">
                     <button
                       type="button"
                       onClick={() => setFbMode("post")}
-                      className={`px-3 py-1 rounded-lg ${fbMode === "post" ? "bg-blue-600 text-white font-semibold" : "text-zinc-400"}`}
+                      className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${fbMode === "post" ? "bg-blue-600 text-white font-semibold" : "text-zinc-500 dark:text-zinc-400"}`}
                     >
                       Status / Link
                     </button>
                     <button
                       type="button"
                       onClick={() => setFbMode("photo")}
-                      className={`px-3 py-1 rounded-lg ${fbMode === "photo" ? "bg-blue-600 text-white font-semibold" : "text-zinc-400"}`}
+                      className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${fbMode === "photo" ? "bg-blue-600 text-white font-semibold" : "text-zinc-500 dark:text-zinc-400"}`}
                     >
-                      Photo Post
+                      Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFbMode("video")}
+                      className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${fbMode === "video" ? "bg-blue-600 text-white font-semibold" : "text-zinc-500 dark:text-zinc-400"}`}
+                    >
+                      Video
                     </button>
                   </div>
                 </div>
 
-                <form onSubmit={handlePostFb} className="space-y-3">
+                <form
+                  onSubmit={async (e) => {
+                    if (fbMode === "video") {
+                      e.preventDefault();
+                      if (!fbVideoUrl.trim()) {
+                        toast.error("Please enter a public HTTPS video URL.");
+                        return;
+                      }
+                      setIsPostingFb(true);
+                      try {
+                        const res = await fetch("/api/meta/facebook", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "video",
+                            videoUrl: fbVideoUrl.trim(),
+                            title: fbVideoTitle.trim() || undefined,
+                            description: fbVideoDescription.trim() || undefined,
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                          toast.error(data.error || "Failed to publish video.");
+                          return;
+                        }
+                        toast.success("Facebook video published!");
+                        setFbVideoUrl("");
+                        setFbVideoTitle("");
+                        setFbVideoDescription("");
+                        refetchFb();
+                      } finally {
+                        setIsPostingFb(false);
+                      }
+                      return;
+                    }
+                    return handlePostFb(e);
+                  }}
+                  className="space-y-3"
+                >
                   {fbMode === "post" ? (
                     <>
                       <textarea
@@ -866,31 +921,55 @@ export default function ChannelsPage() {
                         value={fbPostText}
                         onChange={(e) => setFbPostText(e.target.value)}
                         placeholder="Write an announcement or post for your Facebook Page..."
-                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
                       />
                       <input
                         type="url"
                         value={fbLink}
                         onChange={(e) => setFbLink(e.target.value)}
                         placeholder="Optional web link to attach to post"
-                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                     </>
-                  ) : (
+                  ) : fbMode === "photo" ? (
                     <>
                       <input
                         type="url"
                         value={fbPhotoUrl}
                         onChange={(e) => setFbPhotoUrl(e.target.value)}
                         placeholder="Public photo URL (HTTPS)"
-                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                       />
                       <textarea
                         rows={3}
                         value={fbPhotoCaption}
                         onChange={(e) => setFbPhotoCaption(e.target.value)}
                         placeholder="Write a photo caption..."
-                        className="w-full bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <input
+                        type="url"
+                        value={fbVideoUrl}
+                        onChange={(e) => setFbVideoUrl(e.target.value)}
+                        placeholder="Public video URL (HTTPS .mp4)"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="text"
+                        value={fbVideoTitle}
+                        onChange={(e) => setFbVideoTitle(e.target.value)}
+                        placeholder="Video title (optional)"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                      />
+                      <textarea
+                        rows={3}
+                        value={fbVideoDescription}
+                        onChange={(e) => setFbVideoDescription(e.target.value)}
+                        placeholder="Video description..."
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
                       />
                     </>
                   )}
@@ -919,22 +998,157 @@ export default function ChannelsPage() {
                   {fbData?.posts?.map((p: any) => (
                     <div
                       key={p.id}
-                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 space-y-2"
+                      className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 space-y-3"
                     >
-                      <p className="text-xs text-[#3a3a37] dark:text-zinc-200 whitespace-pre-wrap">{p.message || "Photo / Media Post"}</p>
-                      <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-2 border-t border-white/[0.04]">
-                        <span>{new Date(p.created_time).toLocaleDateString()}</span>
-                        {p.permalink_url && (
-                          <a
-                            href={p.permalink_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-blue-400 hover:underline inline-flex items-center gap-1"
-                          >
-                            <span>Open on Facebook</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
+                      <div className="flex gap-3">
+                        {p.full_picture && (
+                          <img
+                            src={p.full_picture}
+                            alt="Facebook post"
+                            className="w-16 h-16 rounded-lg object-cover border border-[#e4e4e0] dark:border-[#262623] shrink-0"
+                          />
                         )}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          {editingFbPostId === p.id ? (
+                            <div className="space-y-2">
+                              <textarea
+                                rows={3}
+                                value={editingFbMessage}
+                                onChange={(e) => setEditingFbMessage(e.target.value)}
+                                className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-blue-500 rounded-lg p-2.5 text-xs text-[#0f0f0e] dark:text-white outline-none"
+                              />
+                              <div className="flex gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={savingFbEdit}
+                                  onClick={async () => {
+                                    setSavingFbEdit(true);
+                                    try {
+                                      const res = await fetch("/api/meta/facebook", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({
+                                          action: "edit",
+                                          postId: p.id,
+                                          message: editingFbMessage,
+                                        }),
+                                      });
+                                      const data = await res.json();
+                                      if (!res.ok) {
+                                        toast.error(data.error || "Could not edit post.");
+                                        return;
+                                      }
+                                      toast.success("Facebook post updated!");
+                                      setEditingFbPostId(null);
+                                      refetchFb();
+                                    } finally {
+                                      setSavingFbEdit(false);
+                                    }
+                                  }}
+                                  className="h-7 px-3 text-[11px] bg-blue-600 hover:bg-blue-500 text-white"
+                                >
+                                  {savingFbEdit ? "Saving..." : "Save"}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setEditingFbPostId(null)}
+                                  className="h-7 px-3 text-[11px]"
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-[#3a3a37] dark:text-zinc-200 whitespace-pre-wrap">
+                              {p.message || "Photo / Media Post"}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 font-mono">
+                            <span className="inline-flex items-center gap-1">
+                              <ThumbsUp className="w-3 h-3" /> {p.reactions?.summary?.total_count || 0}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <MessageCircle className="w-3 h-3" /> {p.comments?.summary?.total_count || 0}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                              <Repeat className="w-3 h-3" /> {p.shares?.count || 0}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500 pt-2 border-t border-[#e4e4e0] dark:border-white/[0.06]">
+                        <span>{new Date(p.created_time).toLocaleDateString()}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingFbPostId(p.id);
+                              setEditingFbMessage(p.message || "");
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#e4e4e0] dark:border-[#262623] hover:border-blue-500 text-[#3a3a37] dark:text-zinc-300 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch("/api/meta/facebook", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  action: "ai_disclosure",
+                                  postId: p.id,
+                                  isAiGenerated: true,
+                                }),
+                              });
+                              const data = await res.json();
+                              if (!res.ok) {
+                                toast.error(data.error || "Could not update AI label.");
+                                return;
+                              }
+                              toast.success("AI-generated disclosure flag applied (v27.0)!");
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#e4e4e0] dark:border-[#262623] hover:border-[#fc4c02] text-[#3a3a37] dark:text-zinc-300 cursor-pointer"
+                          >
+                            <Sparkles className="w-3 h-3 text-[#fc4c02]" /> Mark AI
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await fetch("/api/meta/facebook", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ action: "delete", postId: p.id }),
+                              });
+                              const data = await res.json();
+                              if (!res.ok) {
+                                toast.error(data.error || "Could not delete post.");
+                                return;
+                              }
+                              toast.success("Facebook post deleted!");
+                              refetchFb();
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-red-500/25 text-red-400 hover:bg-red-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" /> Delete
+                          </button>
+                          {p.permalink_url && (
+                            <a
+                              href={p.permalink_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-blue-400 hover:underline inline-flex items-center gap-1 ml-1"
+                            >
+                              <span>Open</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
                   ))}
