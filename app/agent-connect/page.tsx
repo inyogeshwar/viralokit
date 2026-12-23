@@ -234,8 +234,8 @@ export default function AgentConnectPage() {
             <div className="p-6 rounded-[14px] bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#34d399]" />
-                  <span>Endpoint &amp; Supported Capabilities ({serverInfo?.toolsCount || 31} Tools)</span>
+                  <ShieldCheck className="w-4 h-4 text-[#1f9d55] dark:text-[#34d399]" />
+                  <span>Endpoint &amp; Supported Capabilities ({serverInfo?.toolsCount || 37} Tools)</span>
                 </h2>
                 <Button
                   type="button"
@@ -248,26 +248,42 @@ export default function AgentConnectPage() {
                   <span>Copy URL</span>
                 </Button>
               </div>
-              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] font-mono text-xs text-[#fc4c02] break-all">
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] font-mono text-xs text-[#fc4c02] break-all">
                 POST {mcpEndpoint}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#c9c9c4] pt-1">
-                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
-                  <strong className="text-[#0f0f0e] dark:text-white block">Publish &amp; Cross-Post</strong>
-                  Photos, Carousels, Reels, Stories, Threads, Facebook Pages
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-[#52524e] dark:text-[#c9c9c4] pt-1">
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Publish, Audio &amp; Locations</strong>
+                  Photos, Carousels, Reels (+ Audio API), Stories, Locations, Threads &amp; FB Pages
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
-                  <strong className="text-[#0f0f0e] dark:text-white block">Auto-DM &amp; Basics</strong>
-                  Create/Run Funnels, Button DMs, Ice Breakers, DM Menu
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]">
+                  <strong className="text-[#0f0f0e] dark:text-white block">Auto-DM &amp; Story Flows</strong>
+                  Comment &amp; Story Reply/Mention Funnels, Generic Cards, Multi-PDF/Media, Ice Breakers
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]">
                   <strong className="text-[#0f0f0e] dark:text-white block">Analytics &amp; Schema</strong>
-                  Windsor Instagram Fields, Post Insights, Quota Check
+                  Windsor Instagram Fields, Account/Post Insights, Live Stories &amp; Quota Check
                 </div>
-                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623]">
+                <div className="p-2.5 rounded-[8px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623]">
                   <strong className="text-[#0f0f0e] dark:text-white block">Discovery &amp; Comments</strong>
-                  Competitor Profiles, Hashtags, Hide/Delete Comments
+                  Competitor Profiles, Hashtags, Hide/Delete Comments, Reply &amp; Mentions
                 </div>
+              </div>
+              <div className="p-2.5 rounded-[8px] bg-[#fc4c02]/5 border border-[#fc4c02]/25 text-[11px] text-[#52524e] dark:text-[#c9c9c4] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <strong className="text-[#0f0f0e] dark:text-white block">Meta Discovery MCP (Zero-Auth Official Docs)</strong>
+                  <span className="font-mono text-[#fc4c02]">https://mcp.meta.com/discovery</span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => copyText("meta-discovery", "https://mcp.meta.com/discovery", "Meta Discovery MCP URL")}
+                  className="text-xs h-7 px-2.5 gap-1 shrink-0"
+                >
+                  {copiedId === "meta-discovery" ? <Check className="w-3 h-3 text-[#34d399]" /> : <Copy className="w-3 h-3" />}
+                  <span>Copy</span>
+                </Button>
               </div>
             </div>
           </div>
@@ -296,12 +312,12 @@ export default function AgentConnectPage() {
               </Button>
             </div>
 
-            <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] font-mono text-[11px] sm:text-xs text-[#fc4c02] break-all">
+            <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] font-mono text-[11px] sm:text-xs text-[#fc4c02] break-all">
               {hostedConnectorUrl}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] space-y-1.5">
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] space-y-1.5">
                 <strong className="block text-[#0f0f0e] dark:text-white">ChatGPT</strong>
                 <ol className="list-decimal list-inside space-y-1 text-[#6b6b66] dark:text-[#8e8e88]">
                   <li>Open chatgpt.com/plugins and press +.</li>
@@ -310,7 +326,7 @@ export default function AgentConnectPage() {
                   <li>Choose no authentication, then Create as a plugin.</li>
                 </ol>
               </div>
-              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] space-y-1.5">
+              <div className="p-3 rounded-[10px] bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] space-y-1.5">
                 <strong className="block text-[#0f0f0e] dark:text-white">Claude</strong>
                 <ol className="list-decimal list-inside space-y-1 text-[#6b6b66] dark:text-[#8e8e88]">
                   <li>Open Customize → Connectors → Add.</li>
@@ -343,7 +359,7 @@ export default function AgentConnectPage() {
                   Normalized Windsor-compatible metrics and dimensions queryable via <code className="font-mono text-[#0f0f0e] dark:text-white">get_instagram_data_fields</code> and insights tools.
                 </p>
               </div>
-              <div className="flex gap-1 p-1 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#262623] text-[11px] max-w-full overflow-x-auto no-scrollbar">
+              <div className="flex gap-1 p-1 rounded-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[11px] max-w-full overflow-x-auto no-scrollbar">
                 {[
                   { id: "all", label: "All" },
                   { id: "account_insights", label: "Account Insights" },
@@ -357,8 +373,8 @@ export default function AgentConnectPage() {
                     onClick={() => setFieldScopeFilter(s.id)}
                     className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
                       fieldScopeFilter === s.id
-                        ? "bg-[#fafaf9] text-[#0f0f0e] font-medium"
-                        : "text-[#8e8e88] hover:text-white"
+                        ? "bg-[#0f0f0e] text-[#fafaf9] dark:bg-[#fafaf9] dark:text-[#0f0f0e] font-medium"
+                        : "text-[#6b6b66] dark:text-[#8e8e88] hover:text-[#0f0f0e] dark:hover:text-white"
                     }`}
                   >
                     {s.label}
@@ -367,9 +383,9 @@ export default function AgentConnectPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto border border-[#262623] rounded-[10px]">
+            <div className="overflow-x-auto border border-[#e4e4e0] dark:border-[#262623] rounded-[10px]">
               <table className="w-full min-w-[720px] text-left text-xs">
-                <thead className="bg-[#fafaf9] dark:bg-[#111110] text-[#8e8e88] font-mono text-[11px] uppercase border-b border-[#e4e4e0] dark:border-[#262623]">
+                <thead className="bg-[#fafaf9] dark:bg-[#111110] text-[#6b6b66] dark:text-[#8e8e88] font-mono text-[11px] uppercase border-b border-[#e4e4e0] dark:border-[#262623]">
                   <tr>
                     <th className="py-2.5 px-3.5">Field ID</th>
                     <th className="py-2.5 px-3.5">Name</th>
@@ -378,9 +394,9 @@ export default function AgentConnectPage() {
                     <th className="py-2.5 px-3.5">Description</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#262623]">
+                <tbody className="divide-y divide-[#e4e4e0] dark:divide-[#262623]">
                   {filteredFields.map((field) => (
-                    <tr key={field.id} className="hover:bg-[#1c1c1a]/60">
+                    <tr key={field.id} className="hover:bg-[#f2f2f0]/70 dark:hover:bg-[#1c1c1a]/60">
                       <td className="py-2.5 px-3.5 font-mono text-[#fc4c02] whitespace-nowrap">
                         {field.id}
                       </td>
@@ -395,10 +411,10 @@ export default function AgentConnectPage() {
                           {field.type}
                         </Badge>
                       </td>
-                      <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#8e8e88] whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 font-mono text-[11px] text-[#6b6b66] dark:text-[#8e8e88] whitespace-nowrap">
                         {field.scope}
                       </td>
-                      <td className="py-2.5 px-3.5 text-[#c9c9c4]">{field.description}</td>
+                      <td className="py-2.5 px-3.5 text-[#52524e] dark:text-[#c9c9c4]">{field.description}</td>
                     </tr>
                   ))}
                 </tbody>
