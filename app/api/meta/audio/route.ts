@@ -73,7 +73,7 @@ export async function GET(request: Request) {
       const data = await res.json();
 
       if (res.ok && !data.error) {
-        const tracks = (Array.isArray(data.audio) ? data.audio : []).map((t: any) => ({
+        let tracks = (Array.isArray(data.audio) ? data.audio : []).map((t: any) => ({
           audio_id: String(t.audio_id || ""),
           title: String(t.title || "Untitled Audio"),
           display_artist: t.display_artist || (t.ig_username ? `@${t.ig_username}` : "Instagram Audio"),
@@ -84,10 +84,44 @@ export async function GET(request: Request) {
           on_platform_audio_preview_link: t.on_platform_audio_preview_link || null,
         }));
 
+        let fallbackUsed: string | null = null;
+
+        // If licensed "music" returns 0 tracks for a query, automatically try "original_sound"
+        // (Meta often returns trending song edits & remixes under original_sound).
+        if (tracks.length === 0 && audioType === "music") {
+          try {
+            const fallbackUrl = new URL(`https://graph.facebook.com/${version}/ig_audio`);
+            fallbackUrl.searchParams.set("audio_type", "original_sound");
+            fallbackUrl.searchParams.set("user_id", targetIgId);
+            if (query) fallbackUrl.searchParams.set("search_query", query);
+            fallbackUrl.searchParams.set("access_token", token);
+
+            const fbRes = await fetch(fallbackUrl.toString());
+            const fbData = await fbRes.json();
+            if (fbRes.ok && !fbData.error && Array.isArray(fbData.audio) && fbData.audio.length > 0) {
+              tracks = fbData.audio.map((t: any) => ({
+                audio_id: String(t.audio_id || ""),
+                title: String(t.title || "Untitled Audio"),
+                display_artist: t.display_artist || (t.ig_username ? `@${t.ig_username}` : "Instagram Audio"),
+                duration_in_ms: Number(t.duration_in_ms || 0),
+                audio_type: String(t.audio_type || "original_sound"),
+                cover_artwork_thumbnail_uri: t.cover_artwork_thumbnail_uri || t.profile_picture_url || null,
+                download_url: t.download_url || null,
+                on_platform_audio_preview_link: t.on_platform_audio_preview_link || null,
+              }));
+              fallbackUsed = "original_sound";
+            }
+          } catch {
+            // keep empty result cleanly
+          }
+        }
+
         return NextResponse.json({
           tracks,
-          message:
-            tracks.length === 0
+          fallbackUsed,
+          message: fallbackUsed
+            ? `Meta returned 0 licensed music tracks${query ? ` for "${query}"` : ""} — showing matching Original Sounds instead.`
+            : tracks.length === 0
               ? `No ${audioType === "music" ? "music tracks" : "original sounds"} matched${query ? ` "${query}"` : ""}. Try a shorter keyword.`
               : undefined,
         });
