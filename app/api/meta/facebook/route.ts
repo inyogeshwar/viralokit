@@ -212,9 +212,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `Unknown action: ${action}` }, { status: 400 });
   } catch (err: any) {
     console.error("[Facebook Publish Error]:", err);
+    const rawMsg = String(err?.message || "");
+    const isPermErr =
+      rawMsg.toLowerCase().includes("permission") || rawMsg.includes('"code":200') || rawMsg.includes('"code":10');
     return NextResponse.json(
-      { error: sanitizeErrorMessage(err, "Failed to publish to Facebook.") },
-      { status: 500 }
+      {
+        error: isPermErr
+          ? "Missing Facebook permission ('publish_video'). Disconnect & reconnect Facebook Page via OAuth in Channels to grant Video & Live permissions."
+          : sanitizeErrorMessage(err, "Failed to publish to Facebook."),
+      },
+      { status: isPermErr ? 403 : 500 }
     );
   }
 }
