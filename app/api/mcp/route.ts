@@ -46,8 +46,13 @@ import { publishThreadsPost, getThreadsPosts, replyToThreadsPost } from "@/lib/m
 import {
   publishFacebookPost,
   publishFacebookPhoto,
+  publishFacebookVideo,
   updateFacebookPost,
   updatePostAiDisclosure,
+  deleteFacebookPost,
+  createFacebookLiveVideo,
+  getFacebookLiveVideos,
+  endFacebookLiveVideo,
 } from "@/lib/meta/facebook";
 import { generateCaptionWithAi } from "@/lib/ai/caption-generator";
 import { lintInstagramCaption } from "@/lib/ai/caption-linter";
@@ -573,6 +578,78 @@ const MCP_TOOLS: McpToolDef[] = [
         postId: { type: "string" },
         isAiGenerated: { type: "boolean" },
       },
+    },
+  },
+  {
+    name: "publish_facebook_video",
+    description: "Publish a video (HTTPS .mp4 URL) to the connected Facebook Page (requires publish_video scope).",
+    inputSchema: {
+      type: "object",
+      required: ["videoUrl"],
+      properties: {
+        videoUrl: { type: "string" },
+        title: { type: "string" },
+        description: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "delete_facebook_post",
+    description: "Delete a published Facebook Page post by postId.",
+    inputSchema: {
+      type: "object",
+      required: ["postId"],
+      properties: { postId: { type: "string" } },
+    },
+  },
+  {
+    name: "manage_facebook_live",
+    description:
+      "Create, list, or end Facebook Page Live Video broadcasts (returns RTMPS server URL & stream key on create; requires publish_video scope).",
+    inputSchema: {
+      type: "object",
+      required: ["action"],
+      properties: {
+        action: { type: "string", enum: ["create", "list", "end"] },
+        title: { type: "string" },
+        description: { type: "string" },
+        liveVideoId: { type: "string" },
+        limit: { type: "number", default: 10 },
+      },
+    },
+  },
+  {
+    name: "list_short_links",
+    description: "List tracked /r/[code] short links and their click counts for this ViraloKit workspace.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "create_short_link",
+    description: "Create a new tracked /r/[code] short link for Auto-DM buttons or Stories.",
+    inputSchema: {
+      type: "object",
+      required: ["title", "targetUrl"],
+      properties: {
+        title: { type: "string" },
+        targetUrl: { type: "string" },
+        code: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "list_creator_leads",
+    description: "List captured email/phone leads from Instagram DMs and manual entries in the ViraloKit CRM.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "number", default: 50 } },
+    },
+  },
+  {
+    name: "get_webhook_event_logs",
+    description: "Inspect recent live Instagram/Meta webhook delivery logs for debugging Auto-DM and Story flows.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "number", default: 50 } },
     },
   },
 ];
@@ -1393,6 +1470,115 @@ async function executeMcpTool(
         isAiGenerated: args.isAiGenerated,
         accessToken: credentials.pageAccessToken,
       });
+    }
+    case "publish_facebook_video": {
+      if (!credentials.pageId || !credentials.pageAccessToken) {
+        throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
+      }
+      const videoUrl = String(args.videoUrl || "").trim();
+      if (!videoUrl || !(await isSafePublicUrl(videoUrl))) throw new Error("Valid public HTTPS videoUrl is required.");
+      return await publishFacebookVideo({
+        pageId: credentials.pageId,
+        videoUrl,
+        title: args.title ? String(args.title) : undefined,
+        description: args.description ? String(args.description) : undefined,
+        accessToken: credentials.pageAccessToken,
+      });
+    }
+    case "delete_facebook_post": {
+      if (!credentials.pageAccessToken) {
+        throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
+      }
+      const postId = String(args.postId || "").trim();
+      if (!/^[0-9_]+$/.test(postId)) throw new Error("Invalid postId");
+      return await deleteFacebookPost({
+        postId,
+        accessToken: credentials.pageAccessToken,
+      });
+    }
+    case "manage_facebook_live": {
+      if (!credentials.pageId || !credentials.pageAccessToken) {
+        throw new Error("No Facebook Page connected for this user. Connect a Facebook Page in ViraloKit Channels.");
+      }
+      const action = String(args.action || "").trim();
+      if (action === "list") {
+        const liveVideos = await getFacebookLiveVideos({
+          pageId: credentials.pageId,
+          limit: Number(args.limit || 10),
+          accessToken: credentials.pageAccessToken,
+        });
+        return { liveVideos };
+      }
+      if (action === "create") {
+        return await createFacebookLiveVideo({
+          pageId: credentials.pageId,
+          title: args.title ? String(args.title) : undefined,
+          description: args.description ? String(args.description) : undefined,
+          accessToken: credentials.pageAccessToken,
+        });
+      }
+      if (action === "end") {
+        const liveVideoId = String(args.liveVideoId || "").trim();
+        if (!/^[0-9_]+$/.test(liveVideoId)) throw new Error("Valid liveVideoId is required.");
+        return await endFacebookLiveVideo({
+          liveVideoId,
+          accessToken: credentials.pageAccessToken,
+        });
+      }
+      throw new Error(`Invalid manage_facebook_live action: ${action}`);
+    }
+    case "list_short_links": {
+      const supabase = createServiceRoleClient();
+      const { data, error } = await supabase
+        .from("short_links")
+        .select("id, code, title, target_url, clicks, last_clicked_at, created_at")
+        .eq("user_id", credentials.userId)
+        .order("created_at", { ascending: false });
+      if (error) throw new Error(error.message);
+      return { links: data || [] };
+    }
+    case "create_short_link": {
+      const title = String(args.title || "").trim().slice(0, 120);
+      const targetUrl = String(args.targetUrl || "").trim();
+      if (!title || !(await isSafePublicUrl(targetUrl))) {
+        throw new Error("Provide a title and valid public HTTPS targetUrl.");
+      }
+      const customCode = String(args.code || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, "")
+        .slice(0, 32);
+      const code = customCode || Math.random().toString(36).slice(2, 8);
+      const supabase = createServiceRoleClient();
+      const { data, error } = await supabase
+        .from("short_links")
+        .insert({ user_id: credentials.userId, code, title, target_url: targetUrl })
+        .select("id, code, title, target_url, clicks, created_at")
+        .single();
+      if (error) throw new Error(error.message);
+      return { link: data, shortUrl: `${appConfig.app.url}/r/${data.code}` };
+    }
+    case "list_creator_leads": {
+      const supabase = createServiceRoleClient();
+      const { data, error } = await supabase
+        .from("creator_leads")
+        .select("id, username, email, phone, source_type, source_keyword, notes, created_at")
+        .eq("user_id", credentials.userId)
+        .order("created_at", { ascending: false })
+        .limit(Math.min(200, Math.max(1, Number(args.limit || 50))));
+      if (error) throw new Error(error.message);
+      return { leads: data || [] };
+    }
+    case "get_webhook_event_logs": {
+      const supabase = createServiceRoleClient();
+      const { data, error } = await supabase
+        .from("webhook_event_logs")
+        .select("id, event_type, sender_username, media_id, keyword_matched, status, detail, created_at")
+        .eq("user_id", credentials.userId)
+        .order("created_at", { ascending: false })
+        .limit(Math.min(200, Math.max(1, Number(args.limit || 50))));
+      if (error) throw new Error(error.message);
+      return { logs: data || [] };
     }
     default:
       throw new Error(`Unknown ViraloKit MCP tool: ${name}`);

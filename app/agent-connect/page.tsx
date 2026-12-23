@@ -235,7 +235,7 @@ export default function AgentConnectPage() {
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-medium text-[#0f0f0e] dark:text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#1f9d55] dark:text-[#34d399]" />
-                  <span>Endpoint &amp; Supported Capabilities ({serverInfo?.toolsCount || 37} Tools)</span>
+                  <span>Endpoint &amp; Supported Capabilities ({serverInfo?.toolsCount || 44} Tools)</span>
                 </h2>
                 <Button
                   type="button"
