@@ -354,9 +354,17 @@ export async function GET(request: NextRequest) {
         } catch {}
 
         if (pages.length === 0) {
-          fbDiagnosticError = declinedPerms.length > 0
-            ? `Facebook permissions declined (${declinedPerms.join(", ")}). Reconnect and allow Page permissions.`
-            : "Facebook returned 0 Pages for this login. In the Facebook prompt, click 'Edit settings' and tick your Facebook Page (or make sure this Facebook profile owns/admins a Page).";
+          const apiErrCode = accountsData?.error?.code;
+          const apiErrMsg = String(accountsData?.error?.message || "");
+          if (apiErrCode === 4 || apiErrCode === 17 || apiErrMsg.toLowerCase().includes("rate limit") || apiErrMsg.toLowerCase().includes("request limit")) {
+            fbDiagnosticError =
+              "Meta API rate limit reached (#4 Application request limit). Please wait 5-15 minutes and try reconnecting your Facebook Page again.";
+          } else if (declinedPerms.length > 0) {
+            fbDiagnosticError = `Facebook permissions declined (${declinedPerms.join(", ")}). Reconnect and allow Page permissions.`;
+          } else {
+            fbDiagnosticError =
+              "Facebook returned 0 Pages for this login. In the Facebook prompt, click 'Edit settings' and tick your Facebook Page (or make sure this Facebook profile owns/admins a Page).";
+          }
         } else {
           fbDiagnosticError =
             "Facebook returned a Page, but no Instagram Professional account is linked to it yet. Connect Instagram first in Settings, or link this Page to your IG Professional account.";
