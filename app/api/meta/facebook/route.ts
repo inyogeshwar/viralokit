@@ -10,6 +10,9 @@ import {
   updateFacebookPost,
   updatePostAiDisclosure,
   deleteFacebookPost,
+  createFacebookLiveVideo,
+  getFacebookLiveVideos,
+  endFacebookLiveVideo,
   getFacebookPosts,
 } from "@/lib/meta/facebook";
 
@@ -42,6 +45,15 @@ export async function GET(request: Request) {
         accessToken: credentials.pageAccessToken,
       });
       return NextResponse.json({ posts });
+    }
+
+    if (type === "live") {
+      const liveVideos = await getFacebookLiveVideos({
+        pageId: credentials.pageId,
+        limit,
+        accessToken: credentials.pageAccessToken,
+      });
+      return NextResponse.json({ liveVideos });
     }
 
     const profile = await getFacebookPageProfile({
@@ -170,6 +182,30 @@ export async function POST(request: Request) {
         accessToken: credentials.pageAccessToken,
       });
 
+      return NextResponse.json(res);
+    }
+
+    if (action === "live_create") {
+      const { title, description, status } = body;
+      const res = await createFacebookLiveVideo({
+        pageId: credentials.pageId,
+        title: title ? String(title) : undefined,
+        description: description ? String(description) : undefined,
+        status: status === "UNPUBLISHED" ? "UNPUBLISHED" : "LIVE_NOW",
+        accessToken: credentials.pageAccessToken,
+      });
+      return NextResponse.json(res);
+    }
+
+    if (action === "live_end") {
+      const { liveVideoId } = body;
+      if (!liveVideoId) {
+        return NextResponse.json({ error: "liveVideoId is required." }, { status: 400 });
+      }
+      const res = await endFacebookLiveVideo({
+        liveVideoId: String(liveVideoId),
+        accessToken: credentials.pageAccessToken,
+      });
       return NextResponse.json(res);
     }
 

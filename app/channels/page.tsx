@@ -22,6 +22,8 @@ import {
   Video,
   Sparkles,
   Upload,
+  Radio,
+  Copy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -79,8 +81,19 @@ export default function ChannelsPage() {
   const [fbVideoTitle, setFbVideoTitle] = useState("");
   const [fbVideoDescription, setFbVideoDescription] = useState("");
   const [isUploadingFbMedia, setIsUploadingFbMedia] = useState(false);
+  const [fbLiveTitle, setFbLiveTitle] = useState("");
+  const [fbLiveDescription, setFbLiveDescription] = useState("");
+  const [fbLiveResult, setFbLiveResult] = useState<{
+    id: string;
+    serverUrl: string;
+    streamKey: string;
+    secureStreamUrl: string;
+    permalinkUrl?: string;
+    status: string;
+  } | null>(null);
+  const [showFbStreamKey, setShowFbStreamKey] = useState(false);
   const [isPostingFb, setIsPostingFb] = useState(false);
-  const [fbMode, setFbMode] = useState<"post" | "photo" | "video">("post");
+  const [fbMode, setFbMode] = useState<"post" | "photo" | "video" | "live">("post");
   const [editingFbPostId, setEditingFbPostId] = useState<string | null>(null);
   const [editingFbMessage, setEditingFbMessage] = useState("");
   const [savingFbEdit, setSavingFbEdit] = useState(false);
@@ -913,11 +926,46 @@ export default function ChannelsPage() {
                     >
                       Video
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setFbMode("live")}
+                      className={`px-3 py-1 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1 ${fbMode === "live" ? "bg-red-600 text-white font-semibold" : "text-red-500 dark:text-red-400"}`}
+                    >
+                      <Radio className="w-3 h-3" />
+                      <span>Go Live</span>
+                    </button>
                   </div>
                 </div>
 
                 <form
                   onSubmit={async (e) => {
+                    if (fbMode === "live") {
+                      e.preventDefault();
+                      setIsPostingFb(true);
+                      try {
+                        const res = await fetch("/api/meta/facebook", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "live_create",
+                            title: fbLiveTitle.trim() || undefined,
+                            description: fbLiveDescription.trim() || undefined,
+                            status: "LIVE_NOW",
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok || !data.id) {
+                          toast.error(data.error || "Failed to create Facebook Live broadcast.");
+                          return;
+                        }
+                        setFbLiveResult(data);
+                        setShowFbStreamKey(false);
+                        toast.success("Facebook Live created! Copy the RTMPS URL & Stream Key into OBS.");
+                      } finally {
+                        setIsPostingFb(false);
+                      }
+                      return;
+                    }
                     if (fbMode === "video") {
                       e.preventDefault();
                       if (!fbVideoUrl.trim()) {
@@ -1015,6 +1063,113 @@ export default function ChannelsPage() {
                         className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-4 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 resize-none"
                       />
                     </>
+                  ) : fbMode === "live" ? (
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        value={fbLiveTitle}
+                        onChange={(e) => setFbLiveTitle(e.target.value)}
+                        placeholder="Live stream title (e.g. Q&A Session)"
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-red-500"
+                      />
+                      <textarea
+                        rows={3}
+                        value={fbLiveDescription}
+                        onChange={(e) => setFbLiveDescription(e.target.value)}
+                        placeholder="Live stream description..."
+                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-3.5 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-red-500 resize-none"
+                      />
+                      {fbLiveResult && (
+                        <div className="p-3.5 rounded-xl bg-red-500/5 border border-red-500/30 space-y-2.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-red-500 inline-flex items-center gap-1.5">
+                              <Radio className="w-3.5 h-3.5 animate-pulse" />
+                              Live Session Ready ({fbLiveResult.status})
+                            </span>
+                            <div className="flex items-center gap-2">
+                              {fbLiveResult.permalinkUrl && (
+                                <a
+                                  href={fbLiveResult.permalinkUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-blue-500 hover:underline inline-flex items-center gap-1 text-[11px]"
+                                >
+                                  Watch <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  const res = await fetch("/api/meta/facebook", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      action: "live_end",
+                                      liveVideoId: fbLiveResult.id,
+                                    }),
+                                  });
+                                  const data = await res.json();
+                                  if (!res.ok) {
+                                    toast.error(data.error || "Could not end live broadcast.");
+                                    return;
+                                  }
+                                  setFbLiveResult(null);
+                                  toast.success("Facebook Live broadcast ended!");
+                                }}
+                                className="px-2.5 py-1 rounded bg-red-600 hover:bg-red-500 text-white text-[11px] font-medium cursor-pointer"
+                              >
+                                End Live
+                              </button>
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-mono text-zinc-500 uppercase">RTMPS Server URL (paste in OBS)</span>
+                            <div className="flex gap-1.5">
+                              <code className="flex-1 p-2 rounded bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] font-mono text-[11px] break-all">
+                                {fbLiveResult.serverUrl}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(fbLiveResult.serverUrl);
+                                  toast.success("Server URL copied!");
+                                }}
+                                className="px-2.5 rounded bg-zinc-200 dark:bg-[#262623] hover:opacity-80 cursor-pointer"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          {fbLiveResult.streamKey && (
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-mono text-zinc-500 uppercase">Stream Key (keep secret!)</span>
+                              <div className="flex gap-1.5">
+                                <code className="flex-1 p-2 rounded bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] font-mono text-[11px] break-all">
+                                  {showFbStreamKey ? fbLiveResult.streamKey : "••••••••••••••••••••••••"}
+                                </code>
+                                <button
+                                  type="button"
+                                  onClick={() => setShowFbStreamKey((v) => !v)}
+                                  className="px-2.5 rounded bg-zinc-200 dark:bg-[#262623] hover:opacity-80 text-[11px] cursor-pointer"
+                                >
+                                  {showFbStreamKey ? "Hide" : "Show"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(fbLiveResult.streamKey);
+                                    toast.success("Stream Key copied!");
+                                  }}
+                                  className="px-2.5 rounded bg-zinc-200 dark:bg-[#262623] hover:opacity-80 cursor-pointer"
+                                >
+                                  <Copy className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <>
                       <div className="flex flex-col sm:flex-row gap-2">
@@ -1092,10 +1247,10 @@ export default function ChannelsPage() {
                     <Button
                       type="submit"
                       disabled={isPostingFb}
-                      className="bg-blue-600 hover:bg-blue-500 text-white text-xs px-5 py-2 rounded-xl shadow-lg shadow-blue-500/20 font-semibold"
+                      className={`${fbMode === "live" ? "bg-red-600 hover:bg-red-500 shadow-red-500/20" : "bg-blue-600 hover:bg-blue-500 shadow-blue-500/20"} text-white text-xs px-5 py-2 rounded-xl shadow-lg font-semibold`}
                     >
-                      {isPostingFb ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <Send className="w-3.5 h-3.5 mr-1.5" />}
-                      Publish to Facebook
+                      {isPostingFb ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : fbMode === "live" ? <Radio className="w-3.5 h-3.5 mr-1.5" /> : <Send className="w-3.5 h-3.5 mr-1.5" />}
+                      {fbMode === "live" ? "Create Live Broadcast" : "Publish to Facebook"}
                     </Button>
                   </div>
                 </form>
@@ -1141,6 +1296,20 @@ export default function ChannelsPage() {
                       alt="Facebook preview"
                       className="w-full max-h-56 object-cover rounded-lg border border-[#e4e4e0] dark:border-[#262623]"
                     />
+                  )}
+
+                  {fbMode === "live" && (
+                    <div className="p-6 rounded-lg bg-[#111110] border border-red-500/30 text-center space-y-2">
+                      <Radio className={`w-7 h-7 text-red-500 mx-auto ${fbLiveResult ? "animate-pulse" : ""}`} />
+                      <span className="text-xs text-white font-semibold block">
+                        {fbLiveTitle || "Facebook Live Broadcast"}
+                      </span>
+                      <span className="text-[11px] text-zinc-400 block">
+                        {fbLiveResult
+                          ? "Stream ready — paste Server URL & Stream Key in OBS / StreamYard / Prism Live."
+                          : "Click 'Create Live Broadcast' to get your private RTMPS Server URL & Stream Key."}
+                      </span>
+                    </div>
                   )}
 
                   {fbMode === "video" && (

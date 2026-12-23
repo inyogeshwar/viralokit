@@ -195,6 +195,99 @@ export async function deleteFacebookPost({
 }
 
 /**
+ * Create a Facebook Live Video broadcast and return its RTMPS ingest URL.
+ */
+export async function createFacebookLiveVideo({
+  pageId,
+  title,
+  description,
+  status = "LIVE_NOW",
+  accessToken,
+}: {
+  pageId: string;
+  title?: string;
+  description?: string;
+  status?: "LIVE_NOW" | "UNPUBLISHED";
+  accessToken: string;
+}): Promise<{
+  success: boolean;
+  id: string;
+  status: string;
+  secureStreamUrl: string;
+  serverUrl: string;
+  streamKey: string;
+  permalinkUrl?: string;
+}> {
+  const data: Record<string, string> = { status };
+  if (title) data.title = title;
+  if (description) data.description = description;
+
+  const res = await graphRequest({
+    endpoint: `/${pageId}/live_videos`,
+    method: "POST",
+    data,
+    accessToken,
+  });
+
+  const fullUrl = String(res.secure_stream_url || res.stream_url || "");
+  let serverUrl = fullUrl;
+  let streamKey = "";
+  const splitIdx = fullUrl.lastIndexOf("/rtmp/");
+  if (splitIdx !== -1) {
+    serverUrl = fullUrl.slice(0, splitIdx + 6);
+    streamKey = fullUrl.slice(splitIdx + 6);
+  }
+
+  return {
+    success: true,
+    id: String(res.id),
+    status: String(res.status || status),
+    secureStreamUrl: fullUrl,
+    serverUrl,
+    streamKey,
+    permalinkUrl: res.permalink_url,
+  };
+}
+
+/**
+ * List active & recent Facebook Live Videos for a Page.
+ */
+export async function getFacebookLiveVideos({
+  pageId,
+  limit = 10,
+  accessToken,
+}: {
+  pageId: string;
+  limit?: number;
+  accessToken: string;
+}) {
+  const res = await graphRequest({
+    endpoint: `/${pageId}/live_videos?fields=id,title,description,status,live_views,permalink_url,creation_time&limit=${limit}`,
+    accessToken,
+  });
+  return res.data || [];
+}
+
+/**
+ * End an active Facebook Live Video broadcast.
+ */
+export async function endFacebookLiveVideo({
+  liveVideoId,
+  accessToken,
+}: {
+  liveVideoId: string;
+  accessToken: string;
+}): Promise<{ success: boolean; liveVideoId: string }> {
+  await graphRequest({
+    endpoint: `/${liveVideoId}`,
+    method: "POST",
+    data: { end_live_video: "true" },
+    accessToken,
+  });
+  return { success: true, liveVideoId };
+}
+
+/**
  * Fetch recent Facebook Page posts with thumbnails and engagement counts
  */
 export async function getFacebookPosts({
