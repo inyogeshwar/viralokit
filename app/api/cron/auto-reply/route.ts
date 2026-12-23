@@ -11,6 +11,15 @@ export const maxDuration = 300; // max 5 min for Vercel Cron
 const MAX_REPLIES_PER_RUN = 5;
 const GEMINI_PACE_DELAY_MS = 1500;
 
+function isDeletedMediaError(message: string): boolean {
+  return (
+    message.includes("error_subcode\":33") ||
+    message.includes("subcode\":33") ||
+    message.includes("Object with ID") ||
+    message.includes("does not exist")
+  );
+}
+
 function isTokenInvalidError(message: string): boolean {
   return (
     message.includes('"code":190') ||
@@ -237,6 +246,19 @@ Context of the post caption: "${safeCaption}"`;
               skippedInvalidTokenAccounts++;
               console.warn(`[Auto-Reply] Skipping account @${account.username || account.instagram_user_id} due to invalidated/expired Meta token (reconnect in Settings).`);
               break; // Abort remaining posts for this invalid-token account immediately
+            }
+            if (isDeletedMediaError(msg)) {
+              console.warn(`[Auto-Reply] Post ${post.instagram_media_id} appears deleted/inaccessible (code 100/33) — pausing any flows targeting it.`);
+              try {
+                await supabase
+                  .from("growth_funnels")
+                  .update({ is_active: false })
+                  .eq("user_id", account.user_id)
+                  .eq("target_media_id", String(post.instagram_media_id));
+              } catch {
+                // non-blocking auto-heal
+              }
+              continue;
             }
             console.error(`Failed checking comments for post ${post.instagram_media_id}:`, msg);
           }

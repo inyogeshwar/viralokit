@@ -14,6 +14,8 @@ import {
   Sparkles,
   Settings,
   Bot,
+  Link2,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +27,8 @@ const navItems = [
   { name: "Create Post", href: "/create", icon: PlusSquare },
   { name: "Posts & Reels", href: "/posts", icon: Images },
   { name: "Channels", href: "/channels", icon: Share2 },
+  { name: "Links & Bio", href: "/links", icon: Link2 },
+  { name: "Leads & Logs", href: "/leads", icon: Users },
   { name: "Agent Connect", href: "/agent-connect", icon: Bot },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
   { name: "Settings", href: "/settings", icon: Settings },

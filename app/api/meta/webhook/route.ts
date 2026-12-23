@@ -161,6 +161,23 @@ export async function POST(request: Request) {
             `[Meta Webhook] Comment event entry=${entryId} media=${mediaId || "none"} comment=${commentId || "none"} funnels=${funnels.length}`
           );
 
+          if (supabase && credentials.userId && commentId) {
+            try {
+              await supabase.from("webhook_event_logs").insert({
+                user_id: credentials.userId,
+                instagram_account_id: credentials.instagramUserId,
+                event_type: "comment",
+                sender_id: commenterId ? String(commenterId) : null,
+                sender_username: commenterUsername,
+                media_id: mediaId,
+                status: funnels.length > 0 ? "received" : "skipped",
+                detail: String(commentText).slice(0, 140),
+              });
+            } catch {
+              // non-blocking log
+            }
+          }
+
           if (funnels.length === 0 || !commentId) continue;
 
           // Don't auto-process our own comments
@@ -269,6 +286,47 @@ export async function POST(request: Request) {
         console.info(
           `[Meta Webhook] Messaging event entry=${entryId} sender=${senderId} postback=${postbackPayload || "none"} qr=${quickReplyPayload || "none"} storyReply=${storyReplyId || "none"} storyMention=${isStoryMention} funnels=${funnels.length}`
         );
+
+        // Best-effort live webhook debug log & email/phone lead capture into Supabase
+        if (supabase && credentials.userId) {
+          try {
+            const eventType = isStoryMention
+              ? "story_mention"
+              : storyReplyId
+              ? "story_reply"
+              : postbackPayload
+              ? "postback"
+              : "dm";
+            await supabase.from("webhook_event_logs").insert({
+              user_id: credentials.userId,
+              instagram_account_id: credentials.instagramUserId,
+              event_type: eventType,
+              sender_id: senderId,
+              media_id: storyReplyId || null,
+              keyword_matched: postbackPayload || quickReplyPayload || null,
+              status: funnels.length > 0 ? "received" : "skipped",
+              detail: dmText ? dmText.slice(0, 140) : eventType,
+            });
+
+            if (dmText) {
+              const emailMatch = dmText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+              const phoneMatch = dmText.match(/(?:\+?\d[\d\s-]{8,14}\d)/);
+              if (emailMatch || phoneMatch) {
+                await supabase.from("creator_leads").insert({
+                  user_id: credentials.userId,
+                  instagram_account_id: credentials.instagramUserId,
+                  ig_user_id: senderId,
+                  email: emailMatch ? emailMatch[0] : null,
+                  phone: phoneMatch ? phoneMatch[0].trim() : null,
+                  source_type: storyReplyId ? "story" : "dm",
+                  notes: dmText.slice(0, 200),
+                });
+              }
+            }
+          } catch {
+            // Never block webhook delivery on analytics/CRM logging
+          }
+        }
         const eventKey = event.message?.mid
           ? `dm_${event.message.mid}`
           : postbackPayload

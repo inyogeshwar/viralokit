@@ -11,6 +11,7 @@ export async function middleware(request: NextRequest) {
   if (
     pathname.startsWith("/api/meta/webhook") ||
     pathname.startsWith("/api/cron/") ||
+    pathname.startsWith("/r/") ||
     pathname === "/api/mcp" ||
     (pathname.startsWith("/api/mcp/") && pathname !== "/api/mcp/key")
   ) {
@@ -98,6 +99,8 @@ export async function middleware(request: NextRequest) {
     "/discovery",
     "/messages",
     "/agent-connect",
+    "/links",
+    "/leads",
   ];
 
   const isPageProtected = protectedRoutes.some((route) => pathname.startsWith(route));
