@@ -21,6 +21,7 @@ import {
   Pencil,
   Video,
   Sparkles,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -28,6 +29,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { Header } from "@/components/layout/header";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { uploadMediaDirect } from "@/lib/cloudinary/client-upload";
 
 export default function ChannelsPage() {
   const [activeTab, setActiveTab] = useState<"threads" | "facebook">("threads");
@@ -76,6 +78,7 @@ export default function ChannelsPage() {
   const [fbVideoUrl, setFbVideoUrl] = useState("");
   const [fbVideoTitle, setFbVideoTitle] = useState("");
   const [fbVideoDescription, setFbVideoDescription] = useState("");
+  const [isUploadingFbMedia, setIsUploadingFbMedia] = useState(false);
   const [isPostingFb, setIsPostingFb] = useState(false);
   const [fbMode, setFbMode] = useState<"post" | "photo" | "video">("post");
   const [editingFbPostId, setEditingFbPostId] = useState<string | null>(null);
@@ -971,13 +974,39 @@ export default function ChannelsPage() {
                     </>
                   ) : fbMode === "photo" ? (
                     <>
-                      <input
-                        type="url"
-                        value={fbPhotoUrl}
-                        onChange={(e) => setFbPhotoUrl(e.target.value)}
-                        placeholder="Public photo URL (HTTPS)"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
-                      />
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="url"
+                          value={fbPhotoUrl}
+                          onChange={(e) => setFbPhotoUrl(e.target.value)}
+                          placeholder="Paste HTTPS photo URL or upload →"
+                          className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        />
+                        <label className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-500/40 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 text-xs font-medium cursor-pointer shrink-0 transition-colors ${isUploadingFbMedia ? "opacity-60 pointer-events-none" : ""}`}>
+                          {isUploadingFbMedia ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                          <span>{isUploadingFbMedia ? "Uploading..." : "Upload Photo"}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              setIsUploadingFbMedia(true);
+                              try {
+                                const uploaded = await uploadMediaDirect(file);
+                                setFbPhotoUrl(uploaded.secureUrl);
+                                toast.success("Photo uploaded & ready to publish!");
+                              } catch (err: any) {
+                                toast.error(err?.message || "Photo upload failed.");
+                              } finally {
+                                setIsUploadingFbMedia(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
                       <textarea
                         rows={3}
                         value={fbPhotoCaption}
@@ -988,13 +1017,39 @@ export default function ChannelsPage() {
                     </>
                   ) : (
                     <>
-                      <input
-                        type="url"
-                        value={fbVideoUrl}
-                        onChange={(e) => setFbVideoUrl(e.target.value)}
-                        placeholder="Public video URL (HTTPS .mp4)"
-                        className="w-full bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
-                      />
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="url"
+                          value={fbVideoUrl}
+                          onChange={(e) => setFbVideoUrl(e.target.value)}
+                          placeholder="Paste HTTPS .mp4 URL or upload →"
+                          className="flex-1 bg-[#fafaf9] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] rounded-xl px-3 py-2 text-xs text-[#0f0f0e] dark:text-white placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
+                        />
+                        <label className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-500/40 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 text-xs font-medium cursor-pointer shrink-0 transition-colors ${isUploadingFbMedia ? "opacity-60 pointer-events-none" : ""}`}>
+                          {isUploadingFbMedia ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                          <span>{isUploadingFbMedia ? "Uploading..." : "Upload Video"}</span>
+                          <input
+                            type="file"
+                            accept="video/mp4,video/quicktime,video/webm,video/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              setIsUploadingFbMedia(true);
+                              try {
+                                const uploaded = await uploadMediaDirect(file);
+                                setFbVideoUrl(uploaded.secureUrl);
+                                toast.success("Video uploaded & ready to publish!");
+                              } catch (err: any) {
+                                toast.error(err?.message || "Video upload failed.");
+                              } finally {
+                                setIsUploadingFbMedia(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
                       <input
                         type="text"
                         value={fbVideoTitle}
@@ -1089,15 +1144,23 @@ export default function ChannelsPage() {
                   )}
 
                   {fbMode === "video" && (
-                    <div className="p-6 rounded-lg bg-[#111110] border border-[#262623] text-center space-y-1">
-                      <Video className="w-7 h-7 text-blue-400 mx-auto" />
-                      <span className="text-xs text-white font-medium block">
-                        {fbVideoTitle || "Facebook Video Preview"}
-                      </span>
-                      <span className="text-[10px] font-mono text-zinc-400 truncate block">
-                        {fbVideoUrl || "Paste an HTTPS .mp4 URL"}
-                      </span>
-                    </div>
+                    fbVideoUrl.trim() ? (
+                      <video
+                        src={fbVideoUrl}
+                        controls
+                        className="w-full max-h-56 rounded-lg border border-[#e4e4e0] dark:border-[#262623] bg-black"
+                      />
+                    ) : (
+                      <div className="p-6 rounded-lg bg-[#111110] border border-[#262623] text-center space-y-1">
+                        <Video className="w-7 h-7 text-blue-400 mx-auto" />
+                        <span className="text-xs text-white font-medium block">
+                          {fbVideoTitle || "Facebook Video Preview"}
+                        </span>
+                        <span className="text-[10px] font-mono text-zinc-400 truncate block">
+                          Upload a video or paste an HTTPS .mp4 URL
+                        </span>
+                      </div>
+                    )
                   )}
 
                   <div className="pt-2.5 border-t border-[#e4e4e0] dark:border-[#262623] flex items-center justify-around text-[11px] text-zinc-500 font-medium">
