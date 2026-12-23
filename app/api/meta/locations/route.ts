@@ -157,17 +157,29 @@ export async function GET(request: Request) {
 
       const code = data?.error?.code;
       const errMsg = String(data?.error?.message || "");
-      if (code === 10 || code === 200 || errMsg.toLowerCase().includes("page public content")) {
+      const lowerErr = errMsg.toLowerCase();
+      if (
+        code === 10 ||
+        code === 200 ||
+        code === 100 ||
+        lowerErr.includes("page public content") ||
+        lowerErr.includes("authorization") ||
+        lowerErr.includes("permission") ||
+        lowerErr.includes("app review")
+      ) {
         needsAppReview = true;
       }
       lastErrorMessage = errMsg || lastErrorMessage;
     }
 
+    const facebookSearchUrl = `https://www.facebook.com/search/pages/?q=${encodeURIComponent(query)}`;
+
     return NextResponse.json({
       places: [],
       requiresAppReview: needsAppReview,
+      facebookSearchUrl,
       message: needsAppReview
-        ? "Meta requires 'Page Public Content Access' approval on this app for live search. Paste a Facebook Place URL or numeric Page ID (like in Make.com) to tag that location."
+        ? `Live keyword search ("${query}") needs Meta's "Page Public Content Access" App Review. Workaround (same as Make.com): open Facebook Pages search, copy the Place URL or numeric Page ID, and paste it here.`
         : sanitizeErrorMessage(lastErrorMessage, "Could not search locations."),
     });
   } catch (err: any) {

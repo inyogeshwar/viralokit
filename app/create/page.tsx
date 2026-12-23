@@ -169,6 +169,7 @@ export default function CreatePostPage() {
   const [locationId, setLocationId] = useState<string>("");
   const [locationQuery, setLocationQuery] = useState<string>("");
   const [locationResults, setLocationResults] = useState<Array<{ id: string; name: string; city?: string; country?: string; hasCoordinates?: boolean }>>([]);
+  const [locationSearchUrl, setLocationSearchUrl] = useState("");
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [locationNote, setLocationNote] = useState<string>("");
   const [audioQuery, setAudioQuery] = useState<string>("");
@@ -592,15 +593,20 @@ export default function CreatePostPage() {
     if (trimmed.length < 2) {
       setLocationResults([]);
       setLocationNote("");
+      setLocationSearchUrl("");
       return;
     }
     setIsSearchingLocation(true);
     setLocationNote("");
+    setLocationSearchUrl("");
     try {
       const res = await fetch(`/api/meta/locations?q=${encodeURIComponent(trimmed)}`);
       const data = await res.json();
       const places = data.places || [];
       setLocationResults(places);
+      if (data.facebookSearchUrl) {
+        setLocationSearchUrl(String(data.facebookSearchUrl));
+      }
       if (places.length === 1 && (trimmed.includes("facebook.com") || trimmed.includes("fb.com"))) {
         setLocationId(places[0].id);
         setLocationNote(`Selected: ${places[0].name} (ID: ${places[0].id})`);
@@ -1666,7 +1672,19 @@ export default function CreatePostPage() {
                       </div>
                     )}
                     {locationNote && (
-                      <p className="text-[11px] text-[#fc4c02]">{locationNote}</p>
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] text-[#fc4c02]">{locationNote}</p>
+                        {locationSearchUrl && (
+                          <a
+                            href={locationSearchUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md border border-[#fc4c02]/40 bg-[#fc4c02]/10 text-[#fc4c02] hover:bg-[#fc4c02]/20 transition-colors"
+                          >
+                            <span>Search &quot;{locationQuery}&quot; on Facebook Pages →</span>
+                          </a>
+                        )}
+                      </div>
                     )}
                 </div>
 

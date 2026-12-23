@@ -34,56 +34,88 @@ export async function GET(request: Request) {
     }
 
     // Meta's official /ig_audio endpoint is available ONLY via Facebook Login / Unified Login
-    const fbUserToken = !isIgOnlyToken(credentials.accessToken)
-      ? credentials.accessToken
-      : !isIgOnlyToken(credentials.pageAccessToken) && credentials.pageAccessToken
-        ? credentials.pageAccessToken
-        : null;
+    const candidateTokens: string[] = [];
+    if (!isIgOnlyToken(credentials.accessToken)) {
+      candidateTokens.push(credentials.accessToken);
+    }
+    if (
+      !isIgOnlyToken(credentials.pageAccessToken) &&
+      credentials.pageAccessToken &&
+      !candidateTokens.includes(credentials.pageAccessToken)
+    ) {
+      candidateTokens.push(credentials.pageAccessToken);
+    }
 
-    if (!fbUserToken) {
+    if (candidateTokens.length === 0) {
       return NextResponse.json({
         tracks: [],
         requiresFacebookLogin: true,
         message:
-          "Meta's official Reels Audio API (/ig_audio) only works when connected via Facebook Login (not Instagram-only login). Connect your Facebook Page in Channels/Settings to search trending Reels songs.",
+          "Meta's official Reels Audio API (/ig_audio) only works when connected via Facebook Login (not Instagram-only login). Connect your Facebook Page in Channels → Facebook tab first.",
       });
     }
 
     const version = getMetaGraphVersion();
     const targetIgId = credentials.igProfessionalId || credentials.instagramUserId;
-    const url = new URL(`https://graph.facebook.com/${version}/ig_audio`);
-    url.searchParams.set("audio_type", audioType);
-    url.searchParams.set("user_id", targetIgId);
-    if (query) {
-      url.searchParams.set("search_query", query);
+    let lastError = "";
+    let needsFbUserToken = false;
+
+    for (const token of candidateTokens) {
+      const url = new URL(`https://graph.facebook.com/${version}/ig_audio`);
+      url.searchParams.set("audio_type", audioType);
+      url.searchParams.set("user_id", targetIgId);
+      if (query) {
+        url.searchParams.set("search_query", query);
+      }
+      url.searchParams.set("access_token", token);
+
+      const res = await fetch(url.toString());
+      const data = await res.json();
+
+      if (res.ok && !data.error) {
+        const tracks = (Array.isArray(data.audio) ? data.audio : []).map((t: any) => ({
+          audio_id: String(t.audio_id || ""),
+          title: String(t.title || "Untitled Audio"),
+          display_artist: t.display_artist || (t.ig_username ? `@${t.ig_username}` : "Instagram Audio"),
+          duration_in_ms: Number(t.duration_in_ms || 0),
+          audio_type: String(t.audio_type || audioType),
+          cover_artwork_thumbnail_uri: t.cover_artwork_thumbnail_uri || t.profile_picture_url || null,
+          download_url: t.download_url || null,
+          on_platform_audio_preview_link: t.on_platform_audio_preview_link || null,
+        }));
+
+        return NextResponse.json({
+          tracks,
+          message:
+            tracks.length === 0
+              ? `No ${audioType === "music" ? "music tracks" : "original sounds"} matched${query ? ` "${query}"` : ""}. Try a shorter keyword.`
+              : undefined,
+        });
+      }
+
+      const code = data?.error?.code;
+      const errMsg = String(data?.error?.message || "");
+      const lower = errMsg.toLowerCase();
+      if (
+        code === 10 ||
+        code === 200 ||
+        lower.includes("authorization") ||
+        lower.includes("permission") ||
+        lower.includes("user access token") ||
+        lower.includes("unsupported")
+      ) {
+        needsFbUserToken = true;
+      }
+      lastError = errMsg || lastError;
     }
-    url.searchParams.set("access_token", fbUserToken);
 
-    const res = await fetch(url.toString());
-    const data = await res.json();
-
-    if (!res.ok || data.error) {
-      return NextResponse.json({
-        tracks: [],
-        message: sanitizeErrorMessage(
-          data?.error?.message || "Could not load Reels audio from Meta.",
-          "Could not load Reels audio."
-        ),
-      });
-    }
-
-    const tracks = (Array.isArray(data.audio) ? data.audio : []).map((t: any) => ({
-      audio_id: String(t.audio_id || ""),
-      title: String(t.title || "Untitled Audio"),
-      display_artist: t.display_artist || (t.ig_username ? `@${t.ig_username}` : "Instagram Audio"),
-      duration_in_ms: Number(t.duration_in_ms || 0),
-      audio_type: String(t.audio_type || audioType),
-      cover_artwork_thumbnail_uri: t.cover_artwork_thumbnail_uri || t.profile_picture_url || null,
-      download_url: t.download_url || null,
-      on_platform_audio_preview_link: t.on_platform_audio_preview_link || null,
-    }));
-
-    return NextResponse.json({ tracks });
+    return NextResponse.json({
+      tracks: [],
+      requiresFacebookLogin: needsFbUserToken,
+      message: needsFbUserToken
+        ? "Meta's /ig_audio Reels Music API requires a verified Facebook Login User Token (not an unreviewed app or Page token). On this testing app, upload your video with audio baked in — it will publish normally as a Reel!"
+        : sanitizeErrorMessage(lastError || "Could not load Reels audio from Meta.", "Could not load Reels audio."),
+    });
   } catch (err: any) {
     return NextResponse.json(
       { tracks: [], message: sanitizeErrorMessage(err, "Audio search failed.") },
