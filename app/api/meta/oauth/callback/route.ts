@@ -182,7 +182,88 @@ export async function GET(request: NextRequest) {
       const accountsRes = await fetch(accountsUrl);
       const accountsData = await accountsRes.json();
 
-      const pages: any[] = Array.isArray(accountsData?.data) ? accountsData.data : [];
+      let pages: any[] = Array.isArray(accountsData?.data) ? accountsData.data : [];
+      let debugGranularPageIds: string[] = [];
+
+      // Fallback A: Facebook Login for Business ("Opt in to current Pages only")
+      // frequently returns empty /me/accounts. Recover the explicitly selected Page IDs
+      // directly from /debug_token -> granular_scopes[].target_ids.
+      if (pages.length === 0) {
+        try {
+          const debugRes = await fetch(
+            `${getMetaGraphUrl("debug_token")}?input_token=${encodeURIComponent(
+              longLivedToken
+            )}&access_token=${encodeURIComponent(`${appId}|${appSecret}`)}`
+          );
+          const debugJson = await debugRes.json();
+          const granularScopes: any[] = Array.isArray(debugJson?.data?.granular_scopes)
+            ? debugJson.data.granular_scopes
+            : [];
+          const idSet = new Set<string>();
+          for (const gs of granularScopes) {
+            if (
+              ["pages_show_list", "pages_manage_posts", "pages_read_engagement"].includes(
+                String(gs?.scope || "")
+              ) &&
+              Array.isArray(gs?.target_ids)
+            ) {
+              for (const tid of gs.target_ids) {
+                if (isValidMetaId(String(tid))) idSet.add(String(tid));
+              }
+            }
+          }
+          debugGranularPageIds = Array.from(idSet);
+
+          for (const pid of debugGranularPageIds) {
+            try {
+              const pRes = await fetch(
+                `${getMetaGraphUrl(pid)}?fields=id,name,access_token,instagram_business_account{id,username,profile_picture_url},connected_instagram_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
+                  longLivedToken
+                )}`
+              );
+              const pData = await pRes.json();
+              if (pRes.ok && pData?.id && !pData?.error) {
+                pages.push(pData);
+              }
+            } catch {
+              // continue checking next selected page id
+            }
+          }
+        } catch (debugErr) {
+          console.warn("[OAuth Callback] debug_token granular_scopes fallback error:", debugErr);
+        }
+      }
+
+      // Fallback B: Check Business Manager owned/client pages if still empty
+      if (pages.length === 0) {
+        try {
+          const bizRes = await fetch(
+            `${getMetaGraphUrl("me/businesses")}?fields=id,name&access_token=${encodeURIComponent(longLivedToken)}`
+          );
+          const bizJson = await bizRes.json();
+          const businesses: any[] = Array.isArray(bizJson?.data) ? bizJson.data : [];
+          for (const biz of businesses.slice(0, 5)) {
+            for (const edge of ["owned_pages", "client_pages"]) {
+              const bpRes = await fetch(
+                `${getMetaGraphUrl(`${biz.id}/${edge}`)}?fields=id,name,access_token,instagram_business_account{id,username,profile_picture_url},connected_instagram_account{id,username,profile_picture_url}&access_token=${encodeURIComponent(
+                  longLivedToken
+                )}`
+              );
+              const bpJson = await bpRes.json();
+              if (Array.isArray(bpJson?.data) && bpJson.data.length > 0) {
+                pages.push(...bpJson.data);
+              }
+            }
+            if (pages.length > 0) break;
+          }
+        } catch {
+          // ignore if business_management scope not granted
+        }
+      }
+
+      console.info(
+        `[OAuth Callback] Facebook pages resolved: count=${pages.length} granularIds=${debugGranularPageIds.length} apiErr=${accountsData?.error?.message || "none"}`
+      );
 
       if (stateNext === "channels") {
         // Channel connect mode: preserve existing Instagram account & token, attach Facebook Page
