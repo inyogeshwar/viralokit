@@ -819,34 +819,72 @@ export default function ChannelsPage() {
                 )}
               </div>
 
-              {/* Facebook Profile Bar */}
-              {fbData?.profile && (
-                <div className="bg-white dark:bg-[#181816] border border-blue-500/20 rounded-lg p-5 flex items-center justify-between">
-                  <div>
-                    <span className="font-bold text-[#0f0f0e] dark:text-white text-base block">{fbData.profile.name}</span>
-                    <div className="flex items-center gap-3 text-xs text-zinc-400 mt-1">
-                      <span>Followers: <strong>{fbData.profile.followers_count || fbData.profile.fan_count || 0}</strong></span>
-                      {fbData.profile.category && <span>Category: {fbData.profile.category}</span>}
+              {/* Facebook Profile Bar + Live Engagement KPIs */}
+              {fbData?.profile && (() => {
+                const fbPosts: any[] = Array.isArray(fbData?.posts) ? fbData.posts : [];
+                const totalReactions = fbPosts.reduce((s, p) => s + Number(p?.reactions?.summary?.total_count || 0), 0);
+                const totalComments = fbPosts.reduce((s, p) => s + Number(p?.comments?.summary?.total_count || 0), 0);
+                const totalShares = fbPosts.reduce((s, p) => s + Number(p?.shares?.count || 0), 0);
+                return (
+                  <div className="space-y-3">
+                    <div className="bg-white dark:bg-[#181816] border border-blue-500/25 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-600 to-blue-400 text-white font-bold text-lg flex items-center justify-center shrink-0">
+                          {(fbData.profile.name || "F").slice(0, 1).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-[#0f0f0e] dark:text-white text-base">{fbData.profile.name}</span>
+                            <Badge variant="success" className="text-[10px] font-mono">Live</Badge>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {fbData.profile.category && <span>{fbData.profile.category}</span>}
+                            {fbData.profile.link && (
+                              <a href={fbData.profile.link} target="_blank" rel="noreferrer" className="text-blue-500 hover:underline inline-flex items-center gap-1">
+                                Open Page <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => refetchFb()}
+                        disabled={isFbLoading}
+                        className="text-xs border-[#e4e4e0] dark:border-white/[0.08] gap-1.5 self-start sm:self-auto"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${isFbLoading ? "animate-spin" : ""}`} />
+                        <span>Refresh</span>
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      {[
+                        { label: "Followers", value: fbData.profile.followers_count || fbData.profile.fan_count || 0, color: "text-blue-500" },
+                        { label: "Reactions", value: totalReactions, color: "text-[#fc4c02]" },
+                        { label: "Comments", value: totalComments, color: "text-emerald-500" },
+                        { label: "Shares", value: totalShares, color: "text-purple-500" },
+                      ].map((kpi) => (
+                        <div key={kpi.label} className="p-3.5 rounded-xl bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623]">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 block">{kpi.label}</span>
+                          <span className={`text-xl font-mono font-semibold mt-0.5 block ${kpi.color}`}>
+                            {Number(kpi.value).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                );
+              })()}
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => refetchFb()}
-                    disabled={isFbLoading}
-                    className="text-xs border-[#e4e4e0] dark:border-white/[0.08]"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isFbLoading ? "animate-spin" : ""}`} />
-                  </Button>
-                </div>
-              )}
-
+              {/* 2-Column Facebook Studio: Composer + Live Feed Preview */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               {/* Facebook Composer */}
-              <div className="bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-lg p-6 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between border-b border-[#e4e4e0] dark:border-white/[0.08] pb-3">
+              <div className="lg:col-span-7 bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e4e4e0] dark:border-white/[0.08] pb-3">
                   <h3 className="text-sm font-bold text-[#0f0f0e] dark:text-white flex items-center gap-2">
-                    <Send className="w-4 h-4 text-blue-400" />
+                    <Send className="w-4 h-4 text-blue-500" />
                     Publish to Facebook Page
                   </h3>
 
@@ -974,7 +1012,28 @@ export default function ChannelsPage() {
                     </>
                   )}
 
-                  <div className="flex justify-end pt-2">
+                  {/* Quick Hashtag Chips */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {["#trending", "#viral", "#creator", "#reels", "#explore", "#motivation"].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          if (fbMode === "post") setFbPostText((prev) => `${prev ? prev + " " : ""}${tag}`);
+                          else if (fbMode === "photo") setFbPhotoCaption((prev) => `${prev ? prev + " " : ""}${tag}`);
+                          else setFbVideoDescription((prev) => `${prev ? prev + " " : ""}${tag}`);
+                        }}
+                        className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#f2f2f0] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-zinc-600 dark:text-zinc-400 hover:border-blue-500 hover:text-blue-500 transition-colors cursor-pointer"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-[11px] font-mono text-zinc-500">
+                      {(fbMode === "post" ? fbPostText : fbMode === "photo" ? fbPhotoCaption : fbVideoDescription).length} chars
+                    </span>
                     <Button
                       type="submit"
                       disabled={isPostingFb}
@@ -985,6 +1044,69 @@ export default function ChannelsPage() {
                     </Button>
                   </div>
                 </form>
+              </div>
+
+              {/* Live Facebook Feed Preview Card */}
+              <div className="lg:col-span-5 bg-white dark:bg-[#181816] border border-[#e4e4e0] dark:border-[#262623] rounded-xl overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[#e4e4e0] dark:border-[#262623] flex items-center justify-between text-[11px] font-mono text-zinc-500">
+                  <span>LIVE FEED PREVIEW</span>
+                  <span className="text-blue-500">{fbMode.toUpperCase()}</span>
+                </div>
+                <div className="p-4 space-y-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-blue-400 text-white font-bold text-sm flex items-center justify-center shrink-0">
+                      {(fbData?.profile?.name || capabilities?.facebookPageName || "P").slice(0, 1).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="text-xs font-semibold text-[#0f0f0e] dark:text-white block leading-tight">
+                        {fbData?.profile?.name || capabilities?.facebookPageName || "Your Facebook Page"}
+                      </span>
+                      <span className="text-[10px] text-zinc-500">Just now · Public</span>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#3a3a37] dark:text-zinc-200 whitespace-pre-wrap leading-relaxed min-h-[36px]">
+                    {(fbMode === "post"
+                      ? fbPostText
+                      : fbMode === "photo"
+                      ? fbPhotoCaption
+                      : fbVideoDescription) || "Your Facebook post preview will appear here as you type..."}
+                  </p>
+
+                  {fbMode === "post" && fbLink.trim() && (
+                    <div className="p-3 rounded-lg bg-[#f2f2f0] dark:bg-[#111110] border border-[#e4e4e0] dark:border-[#262623] text-[11px]">
+                      <span className="font-mono text-zinc-500 block truncate">{fbLink}</span>
+                      <span className="font-semibold text-[#0f0f0e] dark:text-white">Attached Link Card</span>
+                    </div>
+                  )}
+
+                  {fbMode === "photo" && fbPhotoUrl.trim() && (
+                    <img
+                      src={fbPhotoUrl}
+                      alt="Facebook preview"
+                      className="w-full max-h-56 object-cover rounded-lg border border-[#e4e4e0] dark:border-[#262623]"
+                    />
+                  )}
+
+                  {fbMode === "video" && (
+                    <div className="p-6 rounded-lg bg-[#111110] border border-[#262623] text-center space-y-1">
+                      <Video className="w-7 h-7 text-blue-400 mx-auto" />
+                      <span className="text-xs text-white font-medium block">
+                        {fbVideoTitle || "Facebook Video Preview"}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-400 truncate block">
+                        {fbVideoUrl || "Paste an HTTPS .mp4 URL"}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="pt-2.5 border-t border-[#e4e4e0] dark:border-[#262623] flex items-center justify-around text-[11px] text-zinc-500 font-medium">
+                    <span className="inline-flex items-center gap-1"><ThumbsUp className="w-3.5 h-3.5" /> Like</span>
+                    <span className="inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> Comment</span>
+                    <span className="inline-flex items-center gap-1"><Repeat className="w-3.5 h-3.5" /> Share</span>
+                  </div>
+                </div>
+              </div>
               </div>
 
               {/* Recent Facebook Posts */}
