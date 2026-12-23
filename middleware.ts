@@ -101,6 +101,7 @@ export async function middleware(request: NextRequest) {
     "/agent-connect",
     "/links",
     "/leads",
+    "/whatsapp",
   ];
 
   const isPageProtected = protectedRoutes.some((route) => pathname.startsWith(route));
